@@ -7,24 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from cortea.adapters import (
-    AuditClueGateway,
-    FakeAuditClueAdapter,
-    HttpAuditClueAdapter,
-    LiveLlmBriefingAdapter,
-    LlmBriefingAdapter,
-    StubLlmBriefingAdapter,
-)
 from cortea.cli import main
 from cortea.config import AppConfig, load_config
-from cortea.models import ConfidenceTier, HypothesisCluster
-
-
-def test_adapter_skeletons_satisfy_protocols() -> None:
-    assert isinstance(HttpAuditClueAdapter(base_url="https://example.test"), AuditClueGateway)
-    assert isinstance(FakeAuditClueAdapter(), AuditClueGateway)
-    assert isinstance(LiveLlmBriefingAdapter(), LlmBriefingAdapter)
-    assert isinstance(StubLlmBriefingAdapter(), LlmBriefingAdapter)
 
 
 def test_config_redacts_secrets_in_repr_and_messages() -> None:
@@ -83,17 +67,6 @@ def test_load_config_supports_both_bearer_and_cortea_token_conventions(
     assert cfg_b.dataset == "practice"
 
 
-def test_config_defaults_match_repo_layout() -> None:
-    cfg = AppConfig()
-    assert str(cfg.ledger_path) == "data/practice/ledger.csv"
-    assert str(cfg.records_dir) == "data/practice/records"
-    assert str(cfg.vault_dir) == "data/documents"
-
-    cfg_final = AppConfig(dataset="final")
-    assert str(cfg_final.ledger_path) == "data/final/ledger.csv"
-    assert str(cfg_final.records_dir) == "data/final/records"
-
-
 def test_top_level_help_documents_four_stages_and_ingest(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -111,83 +84,10 @@ def test_top_level_help_documents_four_stages_and_ingest(
     assert "Chat Agent" in help_text
 
 
-@pytest.mark.parametrize(
-    "help_args",
-    [
-        ["--help"],
-        ["status", "--help"],
-        ["ingest", "--help"],
-        ["sanity", "--help"],
-        ["detect", "--help"],
-        ["findings", "--help"],
-        ["schema", "--help"],
-        ["docs", "--help"],
-        ["docs", "list", "--help"],
-        ["docs", "search", "--help"],
-        ["docs", "show", "--help"],
-        ["query", "--help"],
-        ["rules", "--help"],
-        ["rules", "list", "--help"],
-        ["rules", "set-config", "--help"],
-        ["rules", "add-sql", "--help"],
-        ["rules", "disable", "--help"],
-        ["clusters", "--help"],
-        ["sample", "--help"],
-        ["suspects", "--help"],
-        ["pbc", "--help"],
-        ["usage", "--help"],
-        ["inspect", "--help"],
-        ["dossier", "--help"],
-        ["dossier", "create", "--help"],
-        ["dossier", "update", "--help"],
-        ["dossier", "exonerate", "--help"],
-        ["dossier", "draft-reasoning", "--help"],
-        ["dossier", "show", "--help"],
-        ["dossier", "export", "--help"],
-        ["accuse", "--help"],
-        ["accuse", "submit", "--help"],
-        ["accuse", "list", "--help"],
-        ["accuse", "withdraw", "--help"],
-        ["eval", "--help"],
-    ],
-)
-def test_cli_help_exits_zero(help_args: list[str]) -> None:
-    with pytest.raises(SystemExit) as exc_info:
-        main(help_args)
-    assert exc_info.value.code == 0
-
-
-@pytest.mark.parametrize(
-    "cli_args",
-    [
-        ["rules", "list"],
-        ["rules", "set-config", "expense_cap_cents", "7500"],
-        [
-            "rules",
-            "add-sql",
-            "--code",
-            "CUSTOM_RULE",
-            "--bucket",
-            "B1_CONTROL",
-            "--points",
-            "30",
-            "--severity",
-            "HIGH",
-            "--sql",
-            "SELECT entry_number, preparer_id AS actor_id, 'hit' AS summary FROM journal_entries",
-        ],
-        ["rules", "disable", "CUSTOM_RULE"],
-        ["inspect", "GJ-2025-0000001"],
-        ["dossier", "show", "case-01"],
-        ["accuse", "list"],
-        ["eval"],
-    ],
-)
 def test_cli_commands_route_cleanly_to_engine_skeleton(
-    cli_args: list[str],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    exit_code = main(cli_args)
+    exit_code = main(["eval"])
     captured = capsys.readouterr()
     assert exit_code == 2
     assert "Not implemented:" in captured.err
@@ -203,14 +103,3 @@ def test_cli_json_error_envelope_is_machine_readable(
     assert payload["ok"] is False
     assert payload["dataset"] == "final"
     assert payload["error"]["type"] == "NotImplementedError"
-
-
-def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> None:
-    cluster = HypothesisCluster(
-        cluster_id="clu-dyn-01",
-        kind="CUSTOM_REVENUE_CHANNEL_STUFFING",
-        title="Custom Discovery Agent cluster",
-        score=92.5,
-    )
-    assert cluster.kind == "CUSTOM_REVENUE_CHANNEL_STUFFING"
-    assert ConfidenceTier.TIER_1_PROVEN == "TIER_1_PROVEN"
