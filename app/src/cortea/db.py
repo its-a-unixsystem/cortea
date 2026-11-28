@@ -20,6 +20,13 @@ _RESERVED_SCHEMAS = frozenset({
     "cortea_pbc_protocol", _PBC_RESET_SCHEMA,
 })
 _PBC_TABLES = {"pbc_entry_cache", "pbc_documents", "pbc_pending_batches"}
+_DURABLE_TABLES = _PBC_TABLES | {
+    "pbc_document_actors",
+    "dossiers",
+    "accusations",
+    "dynamic_rules",
+    "rule_config",
+}
 
 
 def validate_schema_name(dataset: str) -> str:
@@ -76,16 +83,16 @@ def lock_pbc(conn: psycopg.Connection[Any], *, transaction_only: bool = False) -
 
 def _reset_schema(conn: psycopg.Connection[Any], schema_name: str, ident: sql.Identifier) -> None:
     lock_pbc(conn, transaction_only=True)
-    vault_tables = sorted(_PBC_TABLES & existing_tables(conn, schema_name))
-    if not vault_tables:
+    durable_tables = sorted(_DURABLE_TABLES & existing_tables(conn, schema_name))
+    if not durable_tables:
         conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
         return
-    # Move (don't copy) the durable vault and unfinished requests before dropping ingest data.
+    # Move (don't copy) durable vault, dossiers, accusations, and rules before dropping ingest data.
     previous = sql.Identifier(_PBC_RESET_SCHEMA)
     conn.execute(sql.SQL("ALTER SCHEMA {} RENAME TO {}").format(ident, previous))
     conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
-    for table in vault_tables:
+    for table in durable_tables:
         conn.execute(sql.SQL("ALTER TABLE {} SET SCHEMA {}").format(
             sql.Identifier(_PBC_RESET_SCHEMA, table), ident,
         ))
