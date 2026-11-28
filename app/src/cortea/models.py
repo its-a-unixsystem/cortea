@@ -235,6 +235,7 @@ class SampleProposal:
     kind: str
     proposed_entry_numbers: tuple[str, ...]
     net_new_unit_cost: int
+    cached_entry_numbers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,7 +7,7 @@ from typing import Any
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
-from cortea import clustering, db, reconcilers, scoring, static_controls
+from cortea import clustering, db, dynamic_rules, reconcilers, scoring, static_controls
 from cortea.models import DetectionReport, Finding, Severity
 
 _STORAGE_DDL = """
@@ -38,6 +38,7 @@ _SEVERITY_ORDER = [severity.value for severity in Severity]
 def ensure_storage(conn: Connection[Any]) -> None:
     """Create per-Dataset storage and seed missing policy parameters, not overrides."""
     conn.execute(_STORAGE_DDL)
+    dynamic_rules.ensure_storage(conn)
     scoring.ensure_storage(conn)
     with conn.cursor() as cur:
         cur.executemany(
@@ -72,6 +73,10 @@ def detect(conn: Connection[Any], schema_name: str) -> DetectionReport:
             f"Re-ingest with 'cortea --dataset {schema_name} --ingest'."
         )
     ensure_storage(conn)
+    conn.commit()
+    dynamic_hits = dynamic_rules.execute_enabled_rules(conn, schema_name)
+    db.set_search_path(conn, schema_name)
+
     # Serialize runs without blocking readers of the previous committed snapshot.
     conn.execute("LOCK TABLE findings IN SHARE ROW EXCLUSIVE MODE")
     config = dict(conn.execute("SELECT key, value_json FROM rule_config"))
@@ -79,28 +84,51 @@ def detect(conn: Connection[Any], schema_name: str) -> DetectionReport:
     if not isinstance(tolerance, int) or isinstance(tolerance, bool) or tolerance < 0:
         raise ValueError("reconciliation_tolerance_cents must be a non-negative integer")
 
-    findings = static_controls.run_controls(conn, config)
+    static_findings = static_controls.run_controls(conn, config)
     reconciliation_findings, reconciliations = reconcilers.reconcile(conn, tolerance)
-    findings.extend(reconciliation_findings)
+    static_findings.extend(reconciliation_findings)
+    dynamic_findings = dynamic_rules.hits_to_findings(dynamic_hits)
+    all_findings = [*static_findings, *dynamic_findings]
+    dynamic_signals = [
+        scoring.RiskSignal(
+            entry_number=hit.entry_number,
+            bucket=hit.rule.bucket,
+            rule_code=hit.rule.code,
+            points=hit.rule.points,
+            explanation=hit.summary,
+            actor_id=hit.actor_id,
+        )
+        for hit in dynamic_hits
+        if hit.entry_number is not None
+    ]
+
     clear_findings(conn)
     with conn.cursor() as cur:
-        count = db.stream_copy_rows(
+        db.stream_copy_rows(
             cur,
             "findings",
             _FINDING_COLUMNS,
             (
                 (f.code, f.severity, f.summary, f.entry_number, f.actor_id, f.record_ref)
-                for f in findings
+                for f in all_findings
             ),
         )
-    risk_results, entry_map = scoring.score_entries(conn, config, findings)
+    risk_results, entry_map = scoring.score_entries(
+        conn, config, all_findings, dynamic_signals=dynamic_signals
+    )
     suspects, clusters = clustering.rollup_and_cluster(
-        conn, schema_name, config, findings, risk_results, entry_map
+        conn,
+        schema_name,
+        config,
+        all_findings,
+        risk_results,
+        entry_map,
+        dynamic_hits=dynamic_hits,
     )
     return DetectionReport(
         dataset=schema_name,
-        static_findings_count=count,
-        dynamic_hits_count=0,
+        static_findings_count=len(static_findings),
+        dynamic_hits_count=len(dynamic_hits),
         scored_entries_count=len(risk_results),
         clusters_count=len(clusters),
         suspects_count=len(suspects),

@@ -8,8 +8,12 @@ See [`GLOSSARY.md`](GLOSSARY.md) for canonical domain terms (**Chat Agent**, **D
 
 ```text
 app/            Pure-Python PostgreSQL CLI engine (`cortea`), invoked by agents via subprocess
-  src/cortea/   cli.py (--help, --ingest, --json), engine.py (Stages 1-4), config.py, models.py, adapters/
-  tests/        pytest suite for CLI, config, and engine seams
+  src/cortea/   cli.py (--help, --ingest, --json), engine.py (Stages 1-4), config.py, models.py,
+                db.py, ledger.py, records.py, discovery.py, static_rules.py, static_controls.py,
+                reconcilers.py, scoring.py, clustering.py, dynamic_rules.py, pbc.py,
+                pbc_protocol.py, attribution.py, inspection.py, dossiers.py, accusations.py,
+                adapters/
+  tests/        pytest suite for CLI, config, and Stages 1-4 PostgreSQL engine seams
 agents/         Gemini agent layer:
                   - Chat Agent (Abaidullah889): orchestrates CLI, PBC sampling, dossiers, accusations
                   - Discovery Agent (AmitSharmamad): inspects new company docs/schemas, adds Dynamic Rules
@@ -57,7 +61,8 @@ Every **Dataset** (`practice`, `final`, or ephemeral test schemas) is isolated i
 - **Dynamic Company Records:** `record_meta` (preamble `JSONB` per CSV) + auto-created `rec_<kind>_<slug>` tables for every CSV listed in `records/index.csv` (35 tables on `practice`)
 - **Full-Text Company Documents:** `company_documents` (extracted `.html` and `.pdf` text, `kv_json`, `tables_json`, and `search_tsv` with `GIN` index)
 - **Canonical Master Tables:** `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items`
-- **Metered PBC Vault:** `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`), plus shared cross-process rate-limit tracking in `cortea_pbc_protocol.request_slots`
+- **Detection, Scoring & Clustering:** `rule_config`, `dynamic_rules`, `findings`, `entry_risk_signals`, `entry_risk_scores`, `actor_suspects`, `hypothesis_clusters`, `cluster_entries`
+- **Metered PBC Vault & Blaming:** `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`), `pbc_document_actors`, `dossiers`, `accusations`, plus shared cross-process rate-limit tracking in `cortea_pbc_protocol.request_slots`
 
 See [`app/README.md`](app/README.md) for CLI examples and vault details.
 

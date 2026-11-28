@@ -13,21 +13,32 @@ Pure-Python PostgreSQL investigation CLI operated by the **Chat Agent** (`Abaidu
 
 ```text
 app/
-├── pyproject.toml        # uv project configuration & dependencies (Python 3.12+)
+├── pyproject.toml         # uv project configuration & dependencies (Python 3.12+)
 ├── src/cortea/
-│   ├── cli.py            # Self-discoverable CLI (--help, --ingest, --json)
-│   ├── config.py         # AppConfig & root .env loader (BEARER_TOKEN / CORTEA_TOKEN + PG*)
-│   ├── db.py             # Isolated per-dataset PostgreSQL schema & chunked COPY helpers
-│   ├── engine.py         # Deep InvestigationEngine interface (Stages 1–4)
-│   ├── ledger.py         # Stage 1 ledger COPY ingest, SQL aggregation & sanity checks
-│   ├── models.py         # Public domain dataclasses & enums
-│   ├── pbc.py            # Stage 4 deduplicated PBC vault & document text/table extraction
-│   ├── pbc_protocol.py   # Cross-process rate-limit & concurrency guardrails for PBC API
-│   ├── records.py        # Stage 1 dynamic rec_* CSV loader, HTML/PDF & master normalization
+│   ├── cli.py             # Self-discoverable CLI (--help, --ingest, --json, rules run)
+│   ├── config.py          # AppConfig & root .env loader (BEARER_TOKEN / CORTEA_TOKEN + PG*)
+│   ├── db.py              # Isolated per-dataset PostgreSQL schema, durable reset & chunked COPY
+│   ├── engine.py          # Deep InvestigationEngine interface (Stages 1–4)
+│   ├── models.py          # Public domain dataclasses & enums
+│   ├── ledger.py          # Stage 1 ledger COPY ingest, SQL aggregation & sanity checks
+│   ├── records.py         # Stage 1 dynamic rec_* CSV loader, HTML/PDF & master normalization
+│   ├── discovery.py       # Stage 3 Discovery Agent schema, doc search & read-only SQL queries
+│   ├── static_rules.py    # Stage 2 rule runner, findings snapshot & rule_config seeding
+│   ├── static_controls.py # Stage 2 governance, SoD, DoA, delegation, access & counterparty rules
+│   ├── reconcilers.py     # Stage 2 Trial Balance, schedule & opening subledger tie-outs
+│   ├── scoring.py         # Stage 2/4 3-bucket risk scoring, synergy & resolution discounting
+│   ├── clustering.py      # Stage 4 Actor roll-up, Preparer-Trap guard, clustering & sampling
+│   ├── dynamic_rules.py   # Stage 3 live rule_config overrides & read-only SQL Dynamic Rules
+│   ├── pbc.py             # Stage 4 deduplicated PBC vault & document text/table extraction
+│   ├── pbc_protocol.py    # Cross-process rate-limit & concurrency guardrails for PBC API
+│   ├── attribution.py     # Stage 4 PBC actor extraction, re-attribution & Confidence Tiers
+│   ├── inspection.py      # Stage 4 universal inspect view (actor, counterparty, entry, cluster, doc)
+│   ├── dossiers.py        # Stage 4 Case Dossier CRUD, 3-gate blaming & Markdown export
+│   ├── accusations.py     # Stage 4 Accusation pre-validation, submit, withdraw & score eval
 │   └── adapters/
-│       ├── gateway.py    # Audit Clue protocol, HTTP adapter, and offline fake
-│       └── briefing.py   # LlmBriefingAdapter protocol + Live/Stub skeletons
-└── tests/                # Bootstrap & PostgreSQL integration tests
+│       ├── gateway.py     # Audit Clue protocol, HTTP adapter, and offline fake
+│       └── briefing.py    # LlmBriefingAdapter protocol + Live/Stub reasoning drafters
+└── tests/                 # Bootstrap & PostgreSQL integration tests (Tickets 01–10)
 ```
 
 ## PostgreSQL Schema (per Dataset)
@@ -40,13 +51,17 @@ Running `cortea --dataset <practice|final> --ingest --json` creates an isolated 
 | Dynamic Company Records | `record_meta`, `rec_<kind>_<slug>` (one per CSV in `records/index.csv`) |
 | Full-text Company Documents | `company_documents` (`kv_json`, `tables_json`, `raw_text`, `search_tsv` + `GIN`) |
 | Canonical master data | `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items` |
+| Detection, scoring & clustering | `rule_config`, `dynamic_rules`, `findings`, `entry_risk_signals`, `entry_risk_scores`, `actor_suspects`, `hypothesis_clusters`, `cluster_entries` |
 
 Tables created on demand (not during `--ingest`):
 
 | Group | Tables | Created when |
 | --- | --- | --- |
-| Guarded PBC vault (per dataset) | `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`) | First live `pbc` request that needs an uncached entry |
+| Guarded PBC vault & attribution (per dataset) | `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`), `pbc_document_actors` | First live `pbc` request that fetches or parses documents |
+| Case Dossiers & Accusations (per dataset) | `dossiers`, `accusations` | First `dossier create` or `accuse submit` / `withdraw` |
 | Shared PBC rate-limit protocol | `cortea_pbc_protocol.request_slots` | First live gateway call that reserves a request slot |
+
+Durable tables preserved across `--ingest --reset`: `pbc_entry_cache`, `pbc_documents`, `pbc_pending_batches`, `pbc_document_actors`, `dossiers`, `accusations`, `dynamic_rules`, and `rule_config`.
 
 ## Usage (from repository root)
 
