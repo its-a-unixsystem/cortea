@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from dotenv import dotenv_values
 
@@ -37,9 +38,19 @@ class AppConfig:
     def redact_secrets(self, text: str) -> str:
         """Mask any configured secret values appearing in an output or error string."""
         redacted = text
+        secrets: list[str] = []
         for secret in (self.bearer_token, self.pgpassword, self.database_url):
             if secret:
-                redacted = redacted.replace(secret, "***REDACTED***")
+                secrets.append(secret)
+        if self.database_url:
+            parsed = urlsplit(self.database_url)
+            if parsed.password:
+                secrets.append(parsed.password)
+                decoded = unquote(parsed.password)
+                if decoded != parsed.password:
+                    secrets.append(decoded)
+        for secret in sorted(set(secrets), key=len, reverse=True):
+            redacted = redacted.replace(secret, "***REDACTED***")
         return redacted
 
 
