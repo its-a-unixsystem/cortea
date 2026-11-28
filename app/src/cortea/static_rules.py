@@ -7,7 +7,7 @@ from typing import Any
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
-from cortea import db, reconcilers, static_controls
+from cortea import clustering, db, reconcilers, scoring, static_controls
 from cortea.models import DetectionReport, Finding, Severity
 
 _STORAGE_DDL = """
@@ -26,7 +26,11 @@ CREATE TABLE IF NOT EXISTS findings (
 );
 """
 
-_DEFAULTS = {"reconciliation_tolerance_cents": 0, **static_controls.DEFAULT_CONFIG}
+_DEFAULTS = {
+    "reconciliation_tolerance_cents": 0,
+    **static_controls.DEFAULT_CONFIG,
+    **scoring.DEFAULT_CONFIG,
+}
 _FINDING_COLUMNS = ("code", "severity", "summary", "entry_number", "actor_id", "record_ref")
 _SEVERITY_ORDER = [severity.value for severity in Severity]
 
@@ -34,6 +38,7 @@ _SEVERITY_ORDER = [severity.value for severity in Severity]
 def ensure_storage(conn: Connection[Any]) -> None:
     """Create per-Dataset storage and seed missing policy parameters, not overrides."""
     conn.execute(_STORAGE_DDL)
+    scoring.ensure_storage(conn)
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO rule_config (key, value_json) VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -42,8 +47,9 @@ def ensure_storage(conn: Connection[Any]) -> None:
 
 
 def clear_findings(conn: Connection[Any]) -> None:
-    """Invalidate the snapshot when the input Dataset changes."""
+    """Invalidate the detection snapshot when the input Dataset changes."""
     conn.execute("DELETE FROM findings")
+    scoring.clear_storage(conn)
 
 
 def _ledger_tables(conn: Connection[Any], schema_name: str) -> set[str]:
@@ -87,13 +93,17 @@ def detect(conn: Connection[Any], schema_name: str) -> DetectionReport:
                 for f in findings
             ),
         )
+    risk_results, entry_map = scoring.score_entries(conn, config, findings)
+    suspects, clusters = clustering.rollup_and_cluster(
+        conn, schema_name, config, findings, risk_results, entry_map
+    )
     return DetectionReport(
         dataset=schema_name,
         static_findings_count=count,
         dynamic_hits_count=0,
-        scored_entries_count=0,
-        clusters_count=0,
-        suspects_count=0,
+        scored_entries_count=len(risk_results),
+        clusters_count=len(clusters),
+        suspects_count=len(suspects),
         reconciliations=tuple(reconciliations),
     )
 

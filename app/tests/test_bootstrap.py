@@ -177,9 +177,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
             "SELECT entry_number, preparer_id AS actor_id, 'hit' AS summary FROM journal_entries",
         ],
         ["rules", "disable", "CUSTOM_RULE"],
-        ["clusters"],
-        ["sample"],
-        ["suspects"],
         ["inspect", "GJ-2025-0000001"],
         ["dossier", "show", "case-01"],
         ["accuse", "list"],
@@ -199,7 +196,7 @@ def test_cli_commands_route_cleanly_to_engine_skeleton(
 def test_cli_json_error_envelope_is_machine_readable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    exit_code = main(["--dataset", "final", "--json", "clusters"])
+    exit_code = main(["--dataset", "final", "--json", "eval"])
     captured = capsys.readouterr()
     assert exit_code == 2
     payload = json.loads(captured.err)
