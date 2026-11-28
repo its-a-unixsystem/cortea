@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import db, ledger
+from cortea import db, ledger, pbc
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -278,11 +278,24 @@ class InvestigationEngine:
         dry_run: bool = False,
     ) -> PbcRequestResult:
         """Stage 4: Preview or fetch metered PBC Documents through the deduplicated vault."""
-        raise NotImplementedError("Stage 4 PBC vault is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = None if dry_run else self._get_gateway()
+        with db.connect(self.config) as conn:
+            return pbc.execute_pbc_request(
+                conn,
+                schema_name=schema_name,
+                entry_numbers=entry_numbers,
+                dry_run=dry_run,
+                gateway=gateway,
+                vault_dir=self.config.vault_dir,
+            )
 
     def get_usage(self) -> UsageSummary:
         """Stage 4: Return Metered Unit consumption and local vault cache counts."""
-        raise NotImplementedError("Stage 4 usage reporting is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return pbc.get_usage_summary(conn, schema_name=schema_name, gateway=gateway)
 
     def inspect(self, target: str) -> InspectionView:
         """Stage 4: Inspect an Actor, Counterparty, Cluster, Journal Entry, Record, or PBC Document."""
