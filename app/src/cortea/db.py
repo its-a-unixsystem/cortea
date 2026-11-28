@@ -25,7 +25,12 @@ _PBC_TABLES = {"pbc_entry_cache", "pbc_documents", "pbc_pending_batches"}
 def validate_schema_name(dataset: str) -> str:
     """Validate and return a safe PostgreSQL schema identifier for a dataset."""
     cleaned = dataset.strip()
-    if not _VALID_SCHEMA_RE.match(cleaned) or cleaned.lower() in _RESERVED_SCHEMAS:
+    lowered = cleaned.lower()
+    if (
+        not _VALID_SCHEMA_RE.match(cleaned)
+        or lowered in _RESERVED_SCHEMAS
+        or lowered.startswith("pg_")
+    ):
         raise ValueError(
             f"Invalid dataset schema name {dataset!r}: must match ^[A-Za-z_][A-Za-z0-9_]{{0,62}}$ "
             "and must not be a reserved PostgreSQL schema."
@@ -153,12 +158,12 @@ def stream_copy_rows(
     )
     total = 0
     buf = io.StringIO()
-    writer = csv.writer(buf, lineterminator="\n")
+    writer = csv.writer(buf, lineterminator="\n", quoting=csv.QUOTE_NOTNULL)
     buffered = 0
 
     with cur.copy(copy_stmt) as copy:
         for row in rows:
-            writer.writerow(["" if val is None else val for val in row])
+            writer.writerow(row)
             buffered += 1
             total += 1
             if buffered >= chunk_size:

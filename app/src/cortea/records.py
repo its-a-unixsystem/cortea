@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import io
 import json
 import re
 from dataclasses import dataclass
@@ -271,19 +270,20 @@ def read_record_csv(
 ) -> tuple[dict[str, Any], list[str], list[list[str]]]:
     """Parse a Company Records CSV supporting both multi-line preambles and header-on-line-1 files.
 
-    Handles UTF-8 BOM, CRLF/LF endings, duplicate preamble keys, and Trial Balance summary footers.
+    Handles UTF-8 BOM, CRLF/LF endings, quoted multiline fields containing blank lines,
+    duplicate preamble keys, and Trial Balance summary footers.
     """
-    raw_text = path.read_text(encoding="utf-8-sig")
-    lines = raw_text.splitlines()
-    while lines and not lines[-1].strip():
-        lines.pop()
-    if not lines:
+    with path.open("r", encoding="utf-8-sig", newline="") as fh:
+        all_records = list(csv.reader(fh))
+    while all_records and not any(cell.strip() for cell in all_records[-1]):
+        all_records.pop()
+    if not all_records:
         return {}, [], []
 
-    # Detect preamble separated by an internal blank line.
+    # Detect preamble separated by an internal blank logical record (never inside quoted fields).
     first_blank: int | None = None
-    for idx, line in enumerate(lines):
-        if line.strip() == "":
+    for idx, record in enumerate(all_records):
+        if not any(cell.strip() for cell in record):
             first_blank = idx
             break
 
@@ -291,12 +291,13 @@ def read_record_csv(
     data_start = 0
     if first_blank is not None and first_blank > 0:
         next_nonblank = first_blank + 1
-        while next_nonblank < len(lines) and lines[next_nonblank].strip() == "":
+        while next_nonblank < len(all_records) and not any(
+            cell.strip() for cell in all_records[next_nonblank]
+        ):
             next_nonblank += 1
-        if next_nonblank < len(lines):
+        if next_nonblank < len(all_records):
             raw_meta: dict[str, list[str]] = {}
-            for pline in lines[:first_blank]:
-                parsed = next(csv.reader([pline]), [])
+            for parsed in all_records[:first_blank]:
                 if not parsed:
                     continue
                 key = parsed[0].strip()
@@ -316,16 +317,14 @@ def read_record_csv(
                     preamble[key] = vals
             data_start = next_nonblank
 
-    body_text = "\n".join(lines[data_start:])
-    rows_iter = csv.reader(io.StringIO(body_text))
-    headers = next(rows_iter, None)
-    if not headers:
+    body_records = all_records[data_start:]
+    if not body_records:
         return preamble, [], []
-    headers = [h.strip() for h in headers]
+    headers = [h.strip() for h in body_records[0]]
 
     is_tb = _is_trial_balance_csv(kind, headers)
     data_rows: list[list[str]] = []
-    for row in rows_iter:
+    for row in body_records[1:]:
         if not any(cell.strip() for cell in row):
             continue
         if is_tb and _is_trial_balance_footer(row, headers):
@@ -525,6 +524,7 @@ class _StaffResolver:
 
     def __init__(self, staff_rows: list[dict[str, str]]) -> None:
         self.pid_to_name: dict[str, str] = {}
+        self.pid_lower_to_pid: dict[str, str] = {}
         self.emp_no_to_pid: dict[str, str] = {}
         self.name_to_pid: dict[str, str] = {}
         self.norm_name_to_pid: dict[str, str] = {}
@@ -536,6 +536,7 @@ class _StaffResolver:
             if not pid:
                 continue
             self.pid_to_name[pid] = name
+            self.pid_lower_to_pid[pid.lower()] = pid
             if emp_no:
                 self.emp_no_to_pid[emp_no] = pid
             if name:
@@ -543,6 +544,9 @@ class _StaffResolver:
                 norm = ledger.norm_entity_name(name)
                 if norm:
                     self.norm_name_to_pid[norm] = pid
+
+    def _canonical_pid(self, pid: str) -> str:
+        return self.pid_lower_to_pid.get(pid.lower(), pid)
 
     def resolve(self, raw: str | None) -> tuple[str | None, str]:
         """Return `(person_id, display_name)` from any supported Actor identifier format."""
@@ -554,16 +558,16 @@ class _StaffResolver:
 
         # 1. Bare person ID: e.g. p-00019
         if _BARE_PERSON_ID_RE.match(s):
-            pid = s.lower() if s in self.pid_to_name or s.lower() in self.pid_to_name else s
-            if pid in self.pid_to_name:
-                return pid, self.pid_to_name[pid]
+            canonical = self._canonical_pid(s)
+            if canonical in self.pid_to_name:
+                return canonical, self.pid_to_name[canonical]
             return s, ""
 
         # 2. `Name (p-xxxxx)` format
         m = _PAREN_PERSON_REF_RE.match(s)
         if m:
             name_part = m.group(1).strip()
-            pid_part = m.group(2).strip()
+            pid_part = self._canonical_pid(m.group(2).strip())
             resolved_name = name_part or self.pid_to_name.get(pid_part, "")
             return pid_part, resolved_name
 
@@ -698,10 +702,20 @@ def _populate_canonical_masters(
         or {"person id", "employee no", "name", "title"}.issubset(_headers_set(r))
     ]
     if staff_records and default_base_role is None:
-        default_base_role = "staff"
-        auth_by_role.setdefault(
+        candidate = "staff"
+        if candidate in auth_by_role:
+            candidate = "unmapped_staff"
+            suffix = 1
+            while candidate in auth_by_role:
+                candidate = f"unmapped_staff_{suffix}"
+                suffix += 1
+        default_base_role = candidate
+        auth_by_role[default_base_role] = (
             default_base_role,
-            (default_base_role, "General operational staff", 0, False, "none"),
+            "General operational staff",
+            0,
+            False,
+            "none",
         )
 
     if auth_by_role:
@@ -1433,12 +1447,39 @@ def classify_account_archetypes(conn: psycopg.Connection[Any], schema_name: str)
     return classified
 
 
+def _is_canonical_master_csv(kind: str, headers: list[str]) -> bool:
+    """Return True if a CSV record matches any of the 10 canonical master tables."""
+    kind_l = kind.strip().lower()
+    hdrs = {h.strip().lower() for h in headers}
+    return (
+        kind_l == "chart_of_accounts"
+        or ({"account", "name"}.issubset(hdrs) and "opening balance" not in hdrs)
+        or kind_l == "authority_matrix"
+        or {"role", "title", "approval limit"}.issubset(hdrs)
+        or kind_l == "access_rights"
+        or {"role", "title", "right"}.issubset(hdrs)
+        or kind_l in {"staff", "staff_directory"}
+        or {"person id", "employee no", "name", "title"}.issubset(hdrs)
+        or kind_l in {"suppliers", "supplier_list"}
+        or {"supplier id", "name"}.issubset(hdrs)
+        or kind_l in {"customers", "customer_list"}
+        or {"customer id", "name"}.issubset(hdrs)
+        or kind_l == "delegations"
+        or {"from", "to", "valid from", "valid to", "scope"}.issubset(hdrs)
+        or kind_l == "disclosures"
+        or {"filed on", "employee", "nature"}.issubset(hdrs)
+        or kind_l == "opening_items"
+        or {"type", "party", "document", "amount"}.issubset(hdrs)
+        or _is_trial_balance_csv(kind, headers)
+    )
+
+
 def _drop_existing_dynamic_tables(conn: psycopg.Connection[Any], schema_name: str) -> None:
     """Drop stale `rec_*` tables inside the active dataset schema in a single statement."""
     stale = sorted(t for t in db.existing_tables(conn, schema_name) if t.startswith("rec_"))
     if not stale:
         return
-    tables_sql = sql.SQL(", ").join(sql.Identifier(t) for t in stale)
+    tables_sql = sql.SQL(", ").join(sql.Identifier(schema_name, t) for t in stale)
     with conn.cursor() as cur:
         cur.execute(sql.SQL("DROP TABLE IF EXISTS {} CASCADE").format(tables_sql))
 
@@ -1453,13 +1494,14 @@ def ingest_records(
     if not index_path.is_file():
         return RecordsIngestSummary()
 
+    resolved_root = records_dir.resolve()
     index_entries = _read_index_csv(index_path)
 
     _drop_existing_dynamic_tables(conn, schema_name)
     with conn.cursor() as cur:
         cur.execute(_RECORD_META_DDL + "\n" + _CANONICAL_MASTER_DDL)
         drop_idx_sql = sql.SQL("; ").join(
-            sql.SQL("DROP INDEX IF EXISTS {}").format(sql.Identifier(idx_name))
+            sql.SQL("DROP INDEX IF EXISTS {}").format(sql.Identifier(schema_name, idx_name))
             for idx_name, _ in _COMPANY_DOCS_INDEXES
         )
         cur.execute(drop_idx_sql)
@@ -1489,15 +1531,17 @@ def ingest_records(
         doc_rows: list[tuple[Any, ...]] = []
         seen_doc_paths: set[str] = set()
         parsed_csvs: list[_ParsedCsvRecord] = []
-        pending_dyn_loads: list[tuple[str, list[str], list[list[str | None]]]] = []
-        create_table_stmts: list[sql.Composed] = []
 
         for entry in index_entries:
             rel_path = entry["path"]
             kind = entry["kind"]
             subject_ids = entry["subject_ids"]
             title = entry["title"]
-            file_path = records_dir / rel_path
+            file_path = (records_dir / rel_path).resolve()
+            if not file_path.is_relative_to(resolved_root):
+                raise ValueError(
+                    f"Unsafe Company Record path in index.csv escapes records directory: {rel_path!r}"
+                )
             if not file_path.is_file():
                 raise FileNotFoundError(f"Company Record listed in index.csv not found: {file_path}")
 
@@ -1511,22 +1555,36 @@ def ingest_records(
                 col_defs = sql.SQL(", ").join(
                     sql.SQL("{} TEXT").format(sql.Identifier(c)) for c in col_names
                 )
-                create_table_stmts.append(
-                    sql.SQL("CREATE TABLE {} ({})").format(sql.Identifier(table_name), col_defs)
+                cur.execute(
+                    sql.SQL("CREATE TABLE {} ({})").format(
+                        sql.Identifier(schema_name, table_name), col_defs
+                    )
                 )
 
                 col_count = len(col_names)
-                normalized_rows: list[list[str | None]] = []
+                keep_dicts = _is_canonical_master_csv(kind, headers)
                 dict_rows: list[dict[str, str]] = []
-                for raw_row in data_rows:
-                    padded = list(raw_row[:col_count])
-                    if len(padded) < col_count:
-                        padded.extend([""] * (col_count - len(padded)))
-                    stripped = [cell.strip() for cell in padded]
-                    normalized_rows.append([c if c != "" else None for c in stripped])
-                    dict_rows.append(dict(zip(headers, stripped)))
+                row_count = 0
 
-                pending_dyn_loads.append((table_name, col_names, normalized_rows))
+                def _iter_dynamic_rows(
+                    _data_rows: list[list[str]] = data_rows,
+                    _col_count: int = col_count,
+                    _headers: list[str] = headers,
+                    _keep_dicts: bool = keep_dicts,
+                    _dict_rows: list[dict[str, str]] = dict_rows,
+                ) -> Any:
+                    for raw_row in _data_rows:
+                        padded = list(raw_row[:_col_count])
+                        if len(padded) < _col_count:
+                            padded.extend([""] * (_col_count - len(padded)))
+                        stripped = [cell.strip() for cell in padded]
+                        if _keep_dicts:
+                            _dict_rows.append(dict(zip(_headers, stripped)))
+                        yield [c if c != "" else None for c in stripped]
+
+                if data_rows:
+                    row_count = db.stream_copy_rows(cur, table_name, col_names, _iter_dynamic_rows())
+
                 created_tables.append(table_name)
                 records_loaded += 1
                 meta_rows.append(
@@ -1537,19 +1595,20 @@ def ingest_records(
                         title or None,
                         subject_ids or None,
                         json.dumps(preamble),
-                        len(normalized_rows),
+                        row_count,
                     )
                 )
-                parsed_csvs.append(
-                    _ParsedCsvRecord(
-                        rel_path=rel_path,
-                        kind=kind,
-                        subject_ids=subject_ids,
-                        preamble=preamble,
-                        headers=headers,
-                        rows=dict_rows,
+                if keep_dicts:
+                    parsed_csvs.append(
+                        _ParsedCsvRecord(
+                            rel_path=rel_path,
+                            kind=kind,
+                            subject_ids=subject_ids,
+                            preamble=preamble,
+                            headers=headers,
+                            rows=dict_rows,
+                        )
                     )
-                )
             elif suffix in {".html", ".htm", ".pdf"}:
                 if rel_path in seen_doc_paths:
                     continue
@@ -1571,13 +1630,6 @@ def ingest_records(
                     )
                 )
                 records_loaded += 1
-
-        if create_table_stmts:
-            cur.execute(sql.SQL(";\n").join(create_table_stmts))
-
-        for table_name, col_names, normalized_rows in pending_dyn_loads:
-            if normalized_rows:
-                db.stream_copy_rows(cur, table_name, col_names, normalized_rows)
 
         if meta_rows:
             db.stream_copy_rows(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 import re
@@ -140,6 +141,18 @@ class AuditClueGateway(Protocol):
         ...
 
 
+def _url_origin(url: httpx.URL) -> tuple[str, str, int | None]:
+    scheme = url.scheme.lower()
+    host = (url.host or "").lower()
+    port = url.port
+    if port is None:
+        if scheme == "http":
+            port = 80
+        elif scheme == "https":
+            port = 443
+    return scheme, host, port
+
+
 class HttpAuditClueAdapter:
     """Production HTTP adapter for the Audit Clue server."""
 
@@ -155,6 +168,7 @@ class HttpAuditClueAdapter:
         timeout: float = 120.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
+        self._allowed_origin = _url_origin(httpx.URL(self.base_url))
         self._bearer_token = bearer_token
         self._transport = transport
         self._timeout = timeout
@@ -170,6 +184,12 @@ class HttpAuditClueAdapter:
             return message.replace(self._bearer_token, "***REDACTED***")
         return message
 
+    def _validate_request_origin(self, request: httpx.Request) -> None:
+        if _url_origin(request.url) != self._allowed_origin:
+            raise GatewayError(
+                f"Refusing redirect to unapproved origin/scheme: {self._redact(str(request.url))}"
+            )
+
     def _make_client(self) -> httpx.Client:
         return httpx.Client(
             base_url=self.base_url,
@@ -177,6 +197,7 @@ class HttpAuditClueAdapter:
             transport=self._transport,
             timeout=self._timeout,
             follow_redirects=True,
+            event_hooks={"request": [self._validate_request_origin]},
         )
 
     def request_pbc(
@@ -454,7 +475,7 @@ class FakeAuditClueAdapter:
                         "outcome": "idempotent_replay",
                     }
                 )
-                return dict(self._idempotency_responses[cache_key])
+                return copy.deepcopy(self._idempotency_responses[cache_key])
 
             results: list[dict[str, Any]] = []
             for entry_no in entries:
@@ -488,7 +509,7 @@ class FakeAuditClueAdapter:
                     "outcome": "ok",
                 }
             )
-            return dict(payload)
+            return copy.deepcopy(payload)
 
     def download_document(self, dataset: str, document_id: str) -> tuple[bytes, Mapping[str, str]]:
         with self._lock:

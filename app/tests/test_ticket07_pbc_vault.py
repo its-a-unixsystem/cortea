@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from threading import Barrier
+from threading import Event
 
 import httpx
 import psycopg
@@ -330,17 +330,36 @@ def test_overlapping_pbc_calls_spend_once_per_entry(
     ingested_pg_config: tuple[AppConfig, list[str]],
 ) -> None:
     cfg, entries = ingested_pg_config
-    gateway = FakeAuditClueAdapter()
-    start = Barrier(2, timeout=5)
+    first_in_gateway = Event()
+    release_first = Event()
+    concurrent_entry = Event()
+
+    class PausingGateway(FakeAuditClueAdapter):
+        def request_pbc(self, dataset, entry_numbers, *, idempotency_key):
+            if not first_in_gateway.is_set():
+                first_in_gateway.set()
+                assert release_first.wait(timeout=10)
+            elif not release_first.is_set():
+                concurrent_entry.set()
+            return super().request_pbc(dataset, entry_numbers, idempotency_key=idempotency_key)
+
+    gateway = PausingGateway()
 
     def request(batch: list[str]) -> tuple[str, ...]:
-        start.wait()
         return InvestigationEngine(cfg, gateway=gateway).request_pbc(batch).requested_entries
 
     with ThreadPoolExecutor(2) as pool:
         left = pool.submit(request, entries[:2])
-        right = pool.submit(request, entries[1:3])
+        try:
+            assert first_in_gateway.wait(timeout=10)
+            right = pool.submit(request, entries[1:3])
+            # Second worker must stay blocked on the vault lock until the first finishes.
+            assert not concurrent_entry.wait(timeout=0.3)
+            assert not right.done()
+        finally:
+            release_first.set()
         assert sorted(left.result() + right.result()) == entries[:3]
+    assert not concurrent_entry.is_set()
     assert gateway.get_usage(cfg.dataset)["units_used"] == 3
 
 
@@ -360,7 +379,8 @@ def test_ambiguous_post_replays_original_body_when_a_subset_is_retried(
     with pytest.raises(GatewayError, match="missing entry outcomes"):
         InvestigationEngine(cfg, gateway=gateway).request_pbc(entries[:2][::-1])
     engine = InvestigationEngine(cfg, gateway=gateway)
-    engine.request_pbc([entries[1]])
+    replay_result = engine.request_pbc([entries[1]])
+    assert replay_result.net_new_units == 0
     first, replay = gateway.pbc_requests
     assert replay["outcome"] == "idempotent_replay"
     assert first["entry_numbers"] == replay["entry_numbers"] == entries[:2][::-1]
@@ -886,6 +906,149 @@ def test_cli_pbc_dry_run_and_usage_json_envelopes(
     assert usage_out["data"]["units_limit"] == 75
     assert usage_out["data"]["cached_entries_count"] == 0
     assert usage_out["data"]["cached_documents_count"] == 0
+
+
+def test_pbc_csv_extraction_preserves_quoted_multiline_blank_line() -> None:
+    from cortea.pbc import extract_document_content
+
+    csv_bytes = (
+        b'Item,Description\n'
+        b'Widget,"First paragraph\n\nSecond paragraph"\n'
+    )
+    extracted = extract_document_content(csv_bytes, filename="items.csv", content_type="text/csv")
+    assert len(extracted.tables) == 1
+    assert extracted.tables[0]["headers"] == ["Item", "Description"]
+    assert extracted.tables[0]["rows"] == [
+        {"Item": "Widget", "Description": "First paragraph\n\nSecond paragraph"}
+    ]
+    assert "Item" not in extracted.kv
+
+
+def test_pbc_png_extraction_bounds_compressed_ztxt_and_itxt_chunks() -> None:
+    from cortea.pbc import extract_document_content
+
+    def _chunk(chunk_type: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    idat = zlib.compress(b"\x00\x00\x00\x00")
+    huge_compressed = zlib.compress(b"A" * (512 * 1024))  # exceeds 256 KiB per-chunk limit
+    small_compressed = zlib.compress(b"valid-note")
+
+    png_bytes = b"".join(
+        [
+            b"\x89PNG\r\n\x1a\n",
+            _chunk(b"IHDR", ihdr),
+            _chunk(b"zTXt", b"BombZ\x00\x00" + huge_compressed),
+            _chunk(b"iTXt", b"BombI\x00\x01\x00\x00\x00" + huge_compressed),
+            _chunk(b"zTXt", b"SmallZ\x00\x00" + small_compressed),
+            _chunk(b"tEXt", b"Title\x00Receipt"),
+            _chunk(b"IDAT", idat),
+            _chunk(b"IEND", b""),
+        ]
+    )
+    extracted = extract_document_content(png_bytes, filename="bomb.png", content_type="image/png")
+    assert "BombZ" not in extracted.kv
+    assert "BombI" not in extracted.kv
+    assert extracted.kv["SmallZ"] == "valid-note"
+    assert extracted.kv["Title"] == "Receipt"
+
+
+def test_pbc_redownloads_corrupted_cached_file_without_new_grant_post(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+    original_bytes = b"<html><h1>Verified Invoice 777</h1></html>"
+    expected_sha = hashlib.sha256(original_bytes).hexdigest()
+    gateway = FakeAuditClueAdapter(
+        pbc_grants={
+            entries[0]: [
+                {"document_id": "doc-html-1", "filename": "inv.html", "content_type": "text/html"}
+            ]
+        },
+        documents={"doc-html-1": original_bytes},
+    )
+    engine = InvestigationEngine(cfg, gateway=gateway)
+    first = engine.request_pbc([entries[0]])
+    assert len(gateway.pbc_requests) == 1
+    assert len(gateway.downloaded_documents) == 1
+    local_path = first.documents[0].local_path
+    assert local_path is not None and local_path.is_file()
+
+    # Corrupt the cached local file on disk
+    local_path.write_bytes(b"corrupted-and-truncated")
+
+    second = engine.request_pbc([entries[0]])
+    assert len(gateway.pbc_requests) == 1  # NO second grant POST
+    assert len(gateway.downloaded_documents) == 2  # Re-downloaded via GET
+    assert second.net_new_units == 0
+    assert local_path.read_bytes() == original_bytes
+    assert second.documents[0].sha256 == expected_sha
+
+
+def test_pbc_continues_materializing_valid_documents_after_unreadable_pdf(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+    good_html = b"<html><h1>Valid Companion Receipt</h1></html>"
+    gateway = FakeAuditClueAdapter(
+        pbc_grants={
+            entries[0]: [
+                {"document_id": "doc-bad-pdf", "filename": "broken.pdf", "content_type": "application/pdf"},
+                {"document_id": "doc-good-html", "filename": "ok.html", "content_type": "text/html"},
+            ]
+        },
+        documents={
+            "doc-bad-pdf": b"%PDF-1.4\ntruncated",
+            "doc-good-html": good_html,
+        },
+    )
+    engine = InvestigationEngine(cfg, gateway=gateway)
+    with pytest.raises(GatewayError, match="doc-bad-pdf"):
+        engine.request_pbc([entries[0]])
+
+    # Even though doc-bad-pdf failed, doc-good-html must have been materialized and committed!
+    usage = engine.get_usage()
+    assert usage.cached_documents_count == 1
+    dry = engine.request_pbc([entries[0]], dry_run=True)
+    assert [d.document_id for d in dry.documents] == ["doc-good-html"]
+
+
+def test_pbc_budget_admission_accounts_for_unresolved_pending_reservations(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+
+    class CrashBeforeChargeGateway(FakeAuditClueAdapter):
+        def __init__(self, **kwargs: object) -> None:
+            super().__init__(**kwargs)  # type: ignore[arg-type]
+            self.fail_next = True
+
+        def request_pbc(self, dataset, entry_numbers, *, idempotency_key):
+            if self.fail_next:
+                self.fail_next = False
+                raise GatewayError("network drop before reaching server")
+            return super().request_pbc(dataset, entry_numbers, idempotency_key=idempotency_key)
+
+    # 1 unit remaining (9/10 used)
+    gateway = CrashBeforeChargeGateway(initial_units_used=9, units_limit=10)
+    engine = InvestigationEngine(cfg, gateway=gateway)
+
+    # Request A commits a reservation in pbc_pending_batches, then fails before charging server
+    with pytest.raises(GatewayError, match="network drop"):
+        engine.request_pbc([entries[0]])
+    assert gateway.get_usage(cfg.dataset)["units_used"] == 9
+
+    # Unrelated request B must NOT be admitted while A holds an unresolved reservation for the last unit
+    with pytest.raises(GatewayError, match="only 0 remain"):
+        engine.request_pbc([entries[1]])
+    assert gateway.get_usage(cfg.dataset)["units_used"] == 9
+
+    # Retrying A replays its reservation cleanly and spends the 10th unit
+    retry_a = engine.request_pbc([entries[0]])
+    assert retry_a.net_new_units == 1
+    assert gateway.get_usage(cfg.dataset)["units_used"] == 10
 
 
 

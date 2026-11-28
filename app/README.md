@@ -40,7 +40,13 @@ Running `cortea --dataset <practice|final> --ingest --json` creates an isolated 
 | Dynamic Company Records | `record_meta`, `rec_<kind>_<slug>` (one per CSV in `records/index.csv`) |
 | Full-text Company Documents | `company_documents` (`kv_json`, `tables_json`, `raw_text`, `search_tsv` + `GIN`) |
 | Canonical master data | `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items` |
-| Guarded PBC vault | `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`) + `cortea_pbc_protocol.request_slots` |
+
+Tables created on demand (not during `--ingest`):
+
+| Group | Tables | Created when |
+| --- | --- | --- |
+| Guarded PBC vault (per dataset) | `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`) | First live `pbc` request that needs an uncached entry |
+| Shared PBC rate-limit protocol | `cortea_pbc_protocol.request_slots` | First live gateway call that reserves a request slot |
 
 ## Usage (from repository root)
 

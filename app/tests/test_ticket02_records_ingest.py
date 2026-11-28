@@ -20,7 +20,12 @@ from cortea.engine import InvestigationEngine
 
 WORKTREE_ENV = Path(__file__).resolve().parents[2] / ".env"
 MAIN_REPO_ENV = Path("/Users/thomas/src/cortea/.env")
-PRACTICE_DATA_DIR = Path("/Users/thomas/src/cortea/data/practice")
+_CHECKOUT_PRACTICE_DATA = WORKTREE_ENV.parent / "data" / "practice"
+PRACTICE_DATA_DIR = (
+    _CHECKOUT_PRACTICE_DATA
+    if _CHECKOUT_PRACTICE_DATA.is_dir()
+    else MAIN_REPO_ENV.parent / "data" / "practice"
+)
 
 LEDGER_HEADER = [
     "Entry number",
@@ -1123,6 +1128,158 @@ def test_practice_dataset_offline_smoke_ingest(
             """
         ).fetchone()
         assert fts_res is not None and fts_res[0] >= 1
+
+
+def test_read_record_csv_does_not_split_quoted_multiline_blank_lines(tmp_path: Path) -> None:
+    from cortea.records import read_record_csv
+
+    csv_file = tmp_path / "notes.csv"
+    csv_file.write_text(
+        'Name,Notes\nAlice,"First paragraph\n\nSecond paragraph"\nBob,"Single line"\n',
+        encoding="utf-8",
+    )
+    preamble, headers, rows = read_record_csv(csv_file)
+    assert preamble == {}
+    assert headers == ["Name", "Notes"]
+    assert len(rows) == 2
+    assert rows[0] == ["Alice", "First paragraph\n\nSecond paragraph"]
+    assert rows[1] == ["Bob", "Single line"]
+
+
+def test_records_ingest_rejects_manifest_path_traversal_and_outside_symlink(
+    ephemeral_pg_config: AppConfig,
+    tmp_path: Path,
+) -> None:
+    outside = tmp_path / "secret.html"
+    outside.write_text("<html><h1>Top Secret</h1></html>", encoding="utf-8")
+
+    # 1. Parent directory traversal via ../
+    records_dir = tmp_path / "rec_traversal"
+    records_dir.mkdir()
+    (records_dir / "index.csv").write_text(
+        "path,kind,subject ids,title\n../secret.html,policy,,Secret\n",
+        encoding="utf-8",
+    )
+    assert ephemeral_pg_config.ledger_path is not None
+    with ephemeral_pg_config.ledger_path.parent.mkdir(parents=True, exist_ok=True) or open(
+        ephemeral_pg_config.ledger_path, "w", encoding="utf-8", newline=""
+    ) as fh:
+        csv.writer(fh).writerow(LEDGER_HEADER)
+
+    engine = InvestigationEngine(ephemeral_pg_config, gateway=FakeAuditClueAdapter())
+    with pytest.raises(ValueError, match="escapes records directory"):
+        engine.ingest(ledger_path=ephemeral_pg_config.ledger_path, records_dir=records_dir)
+
+    # 2. Symlink inside records_dir pointing outside
+    records_sym = tmp_path / "rec_symlink"
+    records_sym.mkdir()
+    (records_sym / "link.html").symlink_to(outside)
+    (records_sym / "index.csv").write_text(
+        "path,kind,subject ids,title\nlink.html,policy,,Linked Secret\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="escapes records directory"):
+        engine.ingest(ledger_path=ephemeral_pg_config.ledger_path, records_dir=records_sym)
+
+
+def test_records_authority_fallback_parenthesized_pid_and_qualified_index_drop(
+    ephemeral_pg_config: AppConfig,
+    tmp_path: Path,
+) -> None:
+    from cortea import db as cortea_db
+    from cortea import records as cortea_records
+
+    records_dir = tmp_path / "rec_edge"
+    records_dir.mkdir()
+    (records_dir / "index.csv").write_text(
+        "path,kind,subject ids,title\n"
+        "auth.csv,authority_matrix,,Authority Matrix\n"
+        "staff.csv,staff,,Staff\n"
+        "delegations.csv,delegations,,Delegations\n",
+        encoding="utf-8",
+    )
+    # Authority matrix defines `staff` with a positive $5,000 limit and NO zero-limit role
+    (records_dir / "auth.csv").write_text(
+        "Role,Title,Approval limit,Scope\n"
+        "staff,Staff Buyer,5000.00,procurement\n",
+        encoding="utf-8",
+    )
+    # Staff directory has lowercase p-00001 / p-00002; manager ref uses uppercase P-00001
+    # Also includes a blank title row to verify QUOTE_NOTNULL empty-string handling
+    (records_dir / "staff.csv").write_text(
+        "Person ID,Employee no,Name,Title,Department,Site,Manager\n"
+        "p-00001,1001,Bob Boss,Staff Buyer,Ops,HQ,-\n"
+        "p-00002,1002,Alice Clerk,Warehouse Clerk,Ops,HQ,Bob Boss (P-00001)\n"
+        "p-00003,1003,No Title,,Ops,HQ,Bob Boss (P-00001)\n",
+        encoding="utf-8",
+    )
+    (records_dir / "delegations.csv").write_text(
+        "From,To,Valid from,Valid to,Scope\n"
+        "Bob Boss (P-00001),Alice Clerk (P-00002),2025-01-01,2025-12-31,procurement\n",
+        encoding="utf-8",
+    )
+
+    fallback_schema = f"test_{uuid.uuid4().hex[:12]}"
+    try:
+        with _raw_pg_connect(ephemeral_pg_config) as conn:
+            conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(fallback_schema)))
+            conn.execute(
+                sql.SQL("CREATE TABLE {}.dummy_docs (search_tsv TSVECTOR)").format(
+                    sql.Identifier(fallback_schema)
+                )
+            )
+            conn.execute(
+                sql.SQL(
+                    "CREATE INDEX idx_company_documents_tsv ON {}.dummy_docs USING GIN (search_tsv)"
+                ).format(sql.Identifier(fallback_schema))
+            )
+            cortea_db.ensure_schema(conn, ephemeral_pg_config.dataset)
+            conn.execute(
+                sql.SQL("SET search_path TO {}, {}").format(
+                    sql.Identifier(ephemeral_pg_config.dataset),
+                    sql.Identifier(fallback_schema),
+                )
+            )
+            cortea_records.ingest_records(conn, ephemeral_pg_config.dataset, records_dir)
+            conn.commit()
+
+            # 1. Fallback schema index must NOT have been dropped
+            fallback_idx = conn.execute(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = %s AND indexname = 'idx_company_documents_tsv'",
+                (fallback_schema,),
+            ).fetchone()
+            assert fallback_idx is not None
+
+            # 2. Staff buyer keeps `staff` ($5,000); unmapped titles get a $0 non-approving role
+            staff_roles = {
+                r[0]: (r[1], r[2], r[3], r[4])
+                for r in conn.execute(
+                    """
+                    SELECT s.person_id, s.role_code, a.approval_limit_cents, s.manager_person_id, s.title
+                    FROM staff s
+                    JOIN authority_limits a ON a.role_code = s.role_code
+                    """
+                ).fetchall()
+            }
+            assert staff_roles["p-00001"] == ("staff", 500000, None, "Staff Buyer")
+            assert staff_roles["p-00002"][0] != "staff"
+            assert staff_roles["p-00002"][1] == 0
+            assert staff_roles["p-00002"][2] == "p-00001"
+            assert staff_roles["p-00003"][1] == 0
+            assert staff_roles["p-00003"][2] == "p-00001"
+            assert staff_roles["p-00003"][3] == ""
+
+            # 3. Delegation stored canonical lowercase person_ids
+            del_row = conn.execute(
+                "SELECT from_person_id, to_person_id FROM delegations"
+            ).fetchone()
+            assert del_row == ("p-00001", "p-00002")
+    finally:
+        with _raw_pg_connect(ephemeral_pg_config) as conn:
+            conn.execute(
+                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(fallback_schema))
+            )
+            conn.commit()
 
 
 

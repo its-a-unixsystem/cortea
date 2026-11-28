@@ -43,11 +43,15 @@ class AppConfig:
             if secret:
                 secrets.append(secret)
         if self.database_url:
-            parsed = urlsplit(self.database_url)
-            if parsed.password:
-                secrets.append(parsed.password)
-                decoded = unquote(parsed.password)
-                if decoded != parsed.password:
+            try:
+                parsed = urlsplit(self.database_url)
+                password = parsed.password
+            except ValueError:
+                password = None
+            if password:
+                secrets.append(password)
+                decoded = unquote(password)
+                if decoded != password:
                     secrets.append(decoded)
         for secret in sorted(set(secrets), key=len, reverse=True):
             redacted = redacted.replace(secret, "***REDACTED***")
