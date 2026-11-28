@@ -188,8 +188,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
         ["clusters"],
         ["sample"],
         ["suspects"],
-        ["pbc", "GJ-2025-0000001", "--dry-run"],
-        ["usage"],
         ["inspect", "GJ-2025-0000001"],
         ["dossier", "show", "case-01"],
         ["accuse", "list"],
