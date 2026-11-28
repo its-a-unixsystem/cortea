@@ -121,6 +121,17 @@ class Finding:
 
 
 @dataclass(frozen=True, slots=True)
+class Reconciliation:
+    """Tie-out results for one period or schedule, in integer cents."""
+
+    kind: str
+    record_ref: str
+    checked_rows: int
+    variance_cents: int
+    unmatched_rows: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class DetectionReport:
     """Summary of Stage 2 Static Rules, Stage 3 Dynamic Rules, and cluster roll-ups."""
 
@@ -130,6 +141,8 @@ class DetectionReport:
     scored_entries_count: int
     clusters_count: int
     suspects_count: int
+    reconciliations: tuple[Reconciliation, ...] = ()
+    metered_units: int = 0
 
 
 @dataclass(frozen=True, slots=True)
