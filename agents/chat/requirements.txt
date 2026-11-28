@@ -1,0 +1,7 @@
+streamlit>=1.67
+pandas>=2.2
+python-dotenv>=1.0
+google-genai>=1.0
+clickhouse-connect>=0.8
+requests>=2.32
+pytest>=8.0
