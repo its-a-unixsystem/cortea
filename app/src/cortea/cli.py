@@ -5,11 +5,14 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import zipfile
 from collections.abc import Sequence
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
+import httpx
+import psycopg
 from rich.console import Console
 
 from cortea.config import load_config
@@ -531,21 +534,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             err_console.print(f"[yellow]Not implemented:[/yellow] {msg}")
         return 2
-    except ValueError as exc:
+    except (
+        ValueError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        zipfile.BadZipFile,
+        httpx.HTTPError,
+        psycopg.Error,
+    ) as exc:
         msg = config.redact_secrets(str(exc))
+        err_type = type(exc).__name__
         if args.json_output:
             print(
                 json.dumps(
                     {
                         "ok": False,
                         "dataset": config.dataset,
-                        "error": {"type": "ValueError", "message": msg},
+                        "error": {"type": err_type, "message": msg},
                     }
                 ),
                 file=err_console.file,
             )
         else:
-            err_console.print(f"[red]Error:[/red] {msg}")
+            err_console.print(f"[red]Error ({err_type}):[/red] {msg}")
         return 1
 
     if args.json_output:

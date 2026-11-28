@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from cortea import db, ledger
 from cortea.adapters.briefing import LlmBriefingAdapter
-from cortea.adapters.gateway import AuditClueGateway
+from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
 from cortea.models import (
     AccusationResult,
@@ -58,11 +61,77 @@ class InvestigationEngine:
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
-        raise NotImplementedError("InvestigationEngine.get_status is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            if not db.schema_exists(conn, schema_name):
+                return DatasetStatus(dataset=schema_name, schema_exists=False)
+
+            tables = db.existing_tables(conn, schema_name)
+
+            def _count(tbl: str) -> int:
+                return db.table_row_count(conn, schema_name, tbl) if tbl in tables else 0
+
+            dynamic_tables_count = sum(1 for t in tables if t.startswith("rec_"))
+            return DatasetStatus(
+                dataset=schema_name,
+                schema_exists=True,
+                journal_entries_count=_count("journal_entries"),
+                journal_lines_count=_count("journal_lines"),
+                dynamic_tables_count=dynamic_tables_count,
+                company_documents_count=_count("company_documents"),
+                dynamic_rules_count=_count("dynamic_rules"),
+                findings_count=_count("findings"),
+                clusters_count=_count("hypothesis_clusters"),
+                cached_pbc_entries_count=_count("pbc_entry_cache"),
+                dossiers_count=_count("dossiers"),
+            )
 
     # -------------------------------------------------------------------------
     # Stage 1: Schema-Adaptive Ingest & Structural Sanity
     # -------------------------------------------------------------------------
+
+    def _get_gateway(self) -> AuditClueGateway:
+        if self.gateway is not None:
+            return self.gateway
+        return HttpAuditClueAdapter(
+            base_url=self.config.base_url,
+            bearer_token=self.config.bearer_token,
+        )
+
+    def _download_remote_dataset(
+        self,
+        *,
+        dataset: str,
+        target_ledger: Path,
+        target_records: Path,
+    ) -> None:
+        gateway = self._get_gateway()
+        ledger_bytes = gateway.download_dataset_archive(dataset, "ledger.csv")
+        target_ledger.parent.mkdir(parents=True, exist_ok=True)
+        target_ledger.write_bytes(ledger_bytes)
+
+        records_zip_bytes = gateway.download_dataset_archive(dataset, "records.zip")
+        target_records.mkdir(parents=True, exist_ok=True)
+        resolved_root = target_records.resolve()
+
+        with zipfile.ZipFile(io.BytesIO(records_zip_bytes)) as zf:
+            infos = [info for info in zf.infolist() if not info.is_dir()]
+            strip_records_prefix = bool(infos) and all(
+                info.filename.startswith("records/") for info in infos
+            )
+            for info in infos:
+                rel_name = (
+                    info.filename.removeprefix("records/")
+                    if strip_records_prefix
+                    else info.filename
+                )
+                if not rel_name:
+                    continue
+                dest = (target_records / rel_name).resolve()
+                if not dest.is_relative_to(resolved_root):
+                    raise ValueError(f"Unsafe path in records.zip archive: {info.filename!r}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(zf.read(info))
 
     def ingest(
         self,
@@ -73,11 +142,52 @@ class InvestigationEngine:
         reset_schema: bool = False,
     ) -> IngestReport:
         """Stage 1: Bulk-ingest General Ledger and Company Records into an isolated PostgreSQL schema."""
-        raise NotImplementedError("Stage 1 ingestion is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        target_ledger = ledger_path or self.config.ledger_path
+        target_records = records_dir or self.config.records_dir
+        assert target_ledger is not None
+        assert target_records is not None
+
+        if from_remote:
+            self._download_remote_dataset(
+                dataset=schema_name,
+                target_ledger=target_ledger,
+                target_records=target_records,
+            )
+
+        with db.connect(self.config) as conn:
+            db.ensure_schema(conn, schema_name, reset=reset_schema)
+            entries_loaded, lines_loaded = ledger.ingest_ledger(conn, schema_name, target_ledger)
+            sanity_report = ledger.run_ledger_sanity(conn, schema_name)
+            conn.commit()
+
+        return IngestReport(
+            dataset=schema_name,
+            journal_entries_loaded=entries_loaded,
+            journal_lines_loaded=lines_loaded,
+            records_loaded=0,
+            dynamic_tables_created=(),
+            company_documents_loaded=0,
+            sanity_passed=sanity_report.passed,
+        )
 
     def run_sanity(self) -> SanityReport:
         """Stage 1/2: Run structural, double-entry, sequence, and cutoff sanity checks."""
-        raise NotImplementedError("Sanity checks are not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            if not db.schema_exists(conn, schema_name):
+                raise ValueError(
+                    f"Dataset {schema_name!r} has not been ingested yet. "
+                    f"Run 'cortea --dataset {schema_name} --ingest' first."
+                )
+            tables = db.existing_tables(conn, schema_name)
+            if "journal_lines" not in tables or "journal_entries" not in tables:
+                raise ValueError(
+                    f"Dataset {schema_name!r} has not been ingested yet (missing ledger tables). "
+                    f"Run 'cortea --dataset {schema_name} --ingest' first."
+                )
+            db.set_search_path(conn, schema_name)
+            return ledger.run_ledger_sanity(conn, schema_name)
 
     # -------------------------------------------------------------------------
     # Stage 2: Universal Static Rules (+ Active Dynamic Rules Execution)

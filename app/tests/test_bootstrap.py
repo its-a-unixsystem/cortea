@@ -161,11 +161,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 @pytest.mark.parametrize(
     "cli_args",
     [
-        ["--ingest"],
-        ["--dataset", "final", "--ingest", "--reset"],
-        ["status"],
-        ["ingest"],
-        ["sanity"],
         ["detect"],
         ["findings"],
         ["schema"],
@@ -214,7 +209,7 @@ def test_cli_commands_route_cleanly_to_engine_skeleton(
 def test_cli_json_error_envelope_is_machine_readable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    exit_code = main(["--dataset", "final", "--json", "--ingest"])
+    exit_code = main(["--dataset", "final", "--json", "detect"])
     captured = capsys.readouterr()
     assert exit_code == 2
     payload = json.loads(captured.err)
@@ -236,4 +231,4 @@ def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> Non
 
 def test_engine_skeleton_raises_not_implemented(engine: InvestigationEngine) -> None:
     with pytest.raises(NotImplementedError):
-        engine.get_status()
+        engine.run_detection()
