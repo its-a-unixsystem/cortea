@@ -105,3 +105,16 @@ def test_records_zip_is_unpacked_safely(tmp_path):
     (other / "x.zip").write_bytes(bad.getvalue())
     with pytest.raises(ValueError, match="unsafe path"):
         backends._records_dir(other)
+
+
+def test_steps_are_recorded_live_with_rows_and_sql():
+    a = object.__new__(agent.ChatAgent)
+    be = backends.EngineBackend()
+    be.cli = FakeCli({"query": {"ok": True, "data": {"columns": ["n"], "rows": [{"n": 3}]}}})
+    a.backend = be
+    seen, turn = [], agent.Turn()
+    a._run_tool("run_sql", {"sql": "SELECT 3 AS n", "title": "Count"}, turn,
+                lambda step: seen.append(step.ok))
+    step = turn.steps[0]
+    assert seen == [None, True]  # reported when it starts and when it finishes
+    assert step.label == "Querying: Count" and step.detail == "SELECT 3 AS n" and step.rows == 1

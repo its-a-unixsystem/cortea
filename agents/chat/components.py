@@ -59,9 +59,22 @@ def result_table(df: pd.DataFrame, caption: str = "") -> None:
         st.caption(caption)
 
 
-def tool_step(container, name: str, detail: str) -> None:
-    """One line in the agent's live activity log."""
-    container.markdown(f"{icon('step')} `{name}` {detail}")
+def agent_step(step, show_preview: bool = False) -> None:
+    """One step of the agent's work: what it did, the exact query or engine command,
+    how many rows came back and how long it took. Running steps show an arrow."""
+    mark = icon("step") if step.ok is None else icon("ok") if step.ok else icon("error")
+    meta = []
+    if step.rows is not None:
+        meta.append(f"{step.rows:,} row{'s' if step.rows != 1 else ''}")
+    if step.ok is not None:
+        meta.append(f"{step.seconds:.1f} s")
+    st.markdown(f"{mark} **{step.label}**" + (f" · {' · '.join(meta)}" if meta else ""))
+    if step.detail:
+        st.code(step.detail, language="sql" if step.tool == "run_sql" else "bash", wrap_lines=True)
+    if step.error:
+        st.caption(f"{icon('warning')} {step.error}")
+    if show_preview and step.preview is not None and not step.preview.empty:
+        st.dataframe(step.preview, hide_index=True, width="stretch")
 
 
 def confirm_dialog(title: str, body: str, cost_units: int, on_confirm: Callable[[], None]) -> None:

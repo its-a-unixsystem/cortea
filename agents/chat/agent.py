@@ -68,10 +68,39 @@ class PendingAction:
 @dataclass
 class Turn:
     text: str = ""
-    steps: list = field(default_factory=list)  # (tool, detail, ok)
+    steps: list = field(default_factory=list)  # Step records, shown in "How I worked it out"
     artifacts: list = field(default_factory=list)
     pending: list = field(default_factory=list)
     failed: bool = False  # True when no answer could be produced (shown as an error, no Listen)
+    seconds: float = 0.0  # time from question to answer
+
+
+@dataclass
+class Step:
+    """One thing the agent did, in plain words, for the auditor to follow."""
+    tool: str
+    label: str  # e.g. "Querying: Top approvers"
+    detail: str = ""  # the exact SQL or engine command
+    ok: bool | None = None  # None while it is still running
+    rows: int | None = None
+    seconds: float = 0.0
+    error: str = ""
+    preview: pd.DataFrame | None = None
+
+
+def _step_label(name: str, args: dict) -> tuple[str, str]:
+    """(label, detail) for a tool call, in the auditor's words."""
+    if name == "list_tables":
+        return "Listing the tables", ""
+    if name == "describe_data":
+        table = args.get("table")
+        return (f"Reading the columns of {table}" if table else "Reading the data layout"), ""
+    if name == "run_sql":
+        return f"Querying: {args.get('title') or 'data'}", args.get("sql", "")
+    if name == "team_cli":
+        cmd = " ".join(["cortea", str(args.get("command", "")), *map(str, args.get("args") or [])])
+        return f"Engine command: {args.get('command', '')}", cmd
+    return name, ""
 
 
 _NETWORK_MODULES = ("httpx", "httpcore", "requests", "urllib3", "aiohttp", "socket", "ssl")
@@ -143,15 +172,22 @@ class ChatAgent:
     # ------------------------------------------------------------ tools
 
     def _run_tool(self, name: str, args: dict, turn: Turn, on_step) -> str:
+        label, detail = _step_label(name, args)
+        step = Step(name, label, detail)
+        turn.steps.append(step)
+        on_step(step)  # shown as running
+        started = time.monotonic()
         try:
             if name == "list_tables":
                 df = self.backend.list_tables()
+                step.rows = len(df)
                 result = df.to_string(index=False) if not df.empty else "no tables yet"
             elif name == "describe_data":
                 result = self.backend.describe(args.get("table") or None)[:12_000]
             elif name == "run_sql":
                 df = self.backend.run_sql(args["sql"])
                 turn.artifacts.append(Artifact("table", args.get("title", "Result"), args["sql"], df))
+                step.rows, step.preview = len(df), df.head(PREVIEW_ROWS)
                 preview = df.head(PREVIEW_ROWS).to_string(index=False)
                 result = f"{len(df)} row(s)\n{preview}"
             elif name == "team_cli":
@@ -163,9 +199,10 @@ class ChatAgent:
             result, ok = f"ERROR: query refused: {exc}", False
         except Exception as exc:  # noqa: BLE001 - the model must see the error to recover
             result, ok = f"ERROR: {type(exc).__name__}: {str(exc)[:500]}", False
-        detail = args.get("title") or args.get("table") or args.get("command") or ""
-        turn.steps.append((name, detail, ok))
-        on_step(name, detail, ok)
+        step.ok, step.seconds = ok, time.monotonic() - started
+        if not ok:
+            step.error = result.removeprefix("ERROR: ")[:300]
+        on_step(step)  # finished
         return result
 
     def _cli(self, args: dict, turn: Turn) -> str:
@@ -210,13 +247,14 @@ class ChatAgent:
         """Forget the question that is running now (Stop button): its result is never saved."""
         self._generation += 1
 
-    def ask(self, message: str, on_step=lambda name, detail, ok: None) -> Turn:
+    def ask(self, message: str, on_step=lambda step: None) -> Turn:
         """One auditor message -> tool calls -> final answer.
 
         Works on a private copy of the conversation and saves it only when the answer is
         complete and the question was not stopped, so a failed or stopped question never
         leaks into the next one."""
         generation = self._generation
+        started = time.monotonic()
         convo = list(self.history)
         convo.append(types.Content(role="user", parts=[types.Part.from_text(text=message)]))
         turn = Turn()
@@ -242,6 +280,7 @@ class ChatAgent:
             return Turn(text=str(exc), failed=True)
         if generation == self._generation:  # not stopped meanwhile: keep it in memory
             self.history = convo
+        turn.seconds = time.monotonic() - started
         return turn
 
     def note(self, text: str) -> None:
