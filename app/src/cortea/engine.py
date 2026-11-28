@@ -12,7 +12,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import clustering, db, discovery, dynamic_rules, ledger, pbc, records, static_rules
+from cortea import (
+    clustering,
+    db,
+    discovery,
+    dynamic_rules,
+    inspection,
+    ledger,
+    pbc,
+    records,
+    static_rules,
+)
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -407,7 +417,9 @@ class InvestigationEngine:
 
     def inspect(self, target: str) -> InspectionView:
         """Stage 4: Inspect an Actor, Counterparty, Cluster, Journal Entry, Record, or PBC Document."""
-        raise NotImplementedError("Stage 4 entity/document inspection is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return inspection.inspect_target(conn, schema_name, target)
 
     def create_dossier(self, *, slug: str, actor_name: str, employee_id: str) -> Dossier:
         """Stage 4: Create a new Case Dossier."""

@@ -305,6 +305,12 @@ def build_parser() -> argparse.ArgumentParser:
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
+    inspect_parser = subparsers.add_parser(
+        "inspect",
+        help="Stage 4 (Chat Agent): Inspect an Actor, Counterparty, Cluster, Entry, Record, or PBC Document.",
+    )
+    inspect_parser.add_argument("target", help="Identifier or path to inspect.")
+
     for json_parser in (
         detect_parser,
         findings_parser,
@@ -313,17 +319,12 @@ def build_parser() -> argparse.ArgumentParser:
         suspects_parser,
         pbc_parser,
         usage_parser,
+        inspect_parser,
     ):
         json_parser.add_argument(
             "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
             help="Emit deterministic machine-readable JSON envelope on stdout.",
         )
-
-    inspect_parser = subparsers.add_parser(
-        "inspect",
-        help="Stage 4 (Chat Agent): Inspect an Actor, Counterparty, Cluster, Entry, Record, or PBC Document.",
-    )
-    inspect_parser.add_argument("target", help="Identifier or path to inspect.")
 
     dossier_parser = subparsers.add_parser(
         "dossier",
