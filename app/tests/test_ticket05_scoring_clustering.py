@@ -13,13 +13,12 @@ from cortea.cli import main
 from cortea.config import AppConfig
 from cortea.engine import InvestigationEngine
 from cortea.models import ClusterKind, ConfidenceTier
-from test_ticket02_records_ingest import (
+from helpers import (
     MAIN_REPO_ENV,
     PRACTICE_DATA_DIR,
     WORKTREE_ENV,
-    _write_ledger,
-    _write_text,
-    ephemeral_pg_config,  # noqa: F401 (pytest fixture)
+    write_ledger,
+    write_text,
 )
 
 
@@ -78,12 +77,12 @@ def _ingest_fixture(
     records_files: dict[tuple[str, str], str],
 ) -> InvestigationEngine:
     assert cfg.ledger_path is not None and cfg.records_dir is not None
-    _write_ledger(cfg.ledger_path, [line for entry in entries for line in entry])
+    write_ledger(cfg.ledger_path, [line for entry in entries for line in entry])
     index_lines = ["path,kind,subject ids,title\n"]
     for (filename, kind), content in records_files.items():
         index_lines.append(f"{filename},{kind},all,{kind}\n")
-        _write_text(cfg.records_dir / filename, content)
-    _write_text(cfg.records_dir / "index.csv", "".join(index_lines))
+        write_text(cfg.records_dir / filename, content)
+    write_text(cfg.records_dir / "index.csv", "".join(index_lines))
     engine = InvestigationEngine(cfg, gateway=FakeAuditClueAdapter())
     engine.ingest()
     return engine
@@ -145,7 +144,7 @@ def _base_records() -> dict[tuple[str, str], str]:
 
 
 def test_three_bucket_synergy_resolution_discount_and_cli_json(
-    ephemeral_pg_config: AppConfig,  # noqa: F811
+    ephemeral_pg_config: AppConfig,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     cfg = ephemeral_pg_config
@@ -303,7 +302,7 @@ def test_three_bucket_synergy_resolution_discount_and_cli_json(
 
 
 def test_bucket2_and_bucket3_statistical_rules_and_live_config_override(
-    ephemeral_pg_config: AppConfig,  # noqa: F811
+    ephemeral_pg_config: AppConfig,
 ) -> None:
     cfg = ephemeral_pg_config
     recs = _base_records()
@@ -585,7 +584,7 @@ def test_bucket2_and_bucket3_statistical_rules_and_live_config_override(
 
 
 def test_multi_role_attribution_preparer_trap_guard_and_sample_cache_deduction(
-    ephemeral_pg_config: AppConfig,  # noqa: F811
+    ephemeral_pg_config: AppConfig,
 ) -> None:
     cfg = ephemeral_pg_config
     recs = _base_records()
@@ -742,7 +741,7 @@ def test_multi_role_attribution_preparer_trap_guard_and_sample_cache_deduction(
 
 
 def test_practice_dataset_offline_scoring_clustering_and_sample_smoke(
-    ephemeral_pg_config: AppConfig,  # noqa: F811
+    ephemeral_pg_config: AppConfig,
 ) -> None:
     ledger_csv = PRACTICE_DATA_DIR / "ledger.csv"
     records_dir = PRACTICE_DATA_DIR / "records"
