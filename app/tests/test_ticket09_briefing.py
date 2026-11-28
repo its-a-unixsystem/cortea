@@ -28,16 +28,24 @@ def _adapter(reply: str, seen: list[dict[str, Any]], status: int = 200) -> LiveL
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append({
             "path": request.url.path,
-            "key": request.headers.get("x-goog-api-key"),
+            "headers": request.headers,
             "body": json.loads(request.content),
         })
         if status != 200:
             return httpx.Response(status, text="bad key secret-gemini-key")
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": reply}]}}]})
+        return httpx.Response(200, json={
+            "id": "int-1",
+            "status": "completed",
+            "created": "2026-11-29T00:00:00Z",
+            "updated": "2026-11-29T00:00:00Z",
+            "model": "gemini-4-hydrogen",
+            "steps": [
+                {"type": "thought", "signature": "sig"},
+                {"type": "model_output", "content": [{"type": "text", "text": reply}]},
+            ],
+        })
 
-    return LiveLlmBriefingAdapter(
-        api_key="secret-gemini-key", model="gemini-2.5-flash", transport=httpx.MockTransport(handler),
-    )
+    return LiveLlmBriefingAdapter(api_key="secret-gemini-key", transport=httpx.MockTransport(handler))
 
 
 def test_live_briefing_sends_grounded_prompt_and_returns_plain_text() -> None:
@@ -46,9 +54,13 @@ def test_live_briefing_sends_grounded_prompt_and_returns_plain_text() -> None:
     draft = _adapter(reply, seen).draft_reasoning(DOSSIER, ["PBC Document doc-victor-reg: owner Victor"])
 
     assert draft == "Victor Culprit owns the supplier paid in GJ-2025-0000002, per doc-victor-reg."
-    assert seen[0]["path"] == "/v1beta/models/gemini-2.5-flash:generateContent"
-    assert seen[0]["key"] == "secret-gemini-key"
-    prompt = seen[0]["body"]["contents"][0]["parts"][0]["text"]
+    assert seen[0]["path"] == "/v1/interactions"
+    assert seen[0]["headers"]["x-goog-api-key"] == "secret-gemini-key"
+    assert seen[0]["headers"]["Api-Revision"] == "2026-05-20"
+    body = seen[0]["body"]
+    assert body["model"] == "gemini-4-hydrogen" and body["store"] is False
+    assert "system_instruction" in body and "generation_config" not in body
+    prompt = body["input"]
     assert "Cited Journal Entries: GJ-2025-0000002" in prompt
     assert "PBC Document doc-victor-reg: owner Victor" in prompt
 
