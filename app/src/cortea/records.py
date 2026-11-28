@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import mimetypes
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,12 @@ _PDF_KV_COLON_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 /_-]{1,39}):\s+(.+)$")
 _BARE_PERSON_ID_RE = re.compile(r"^p-\d+$", re.IGNORECASE)
 _PAREN_PERSON_REF_RE = re.compile(r"^(.*?)\s*\((p-\d+)\)\s*$", re.IGNORECASE)
 _PAREN_PARTY_REF_RE = re.compile(r"^(.*?)\s*\(([^()]+)\)\s*$")
+# pypdf layout mode separates columns by 2+ spaces; a single space stays inside a cell.
+_UNMAPPED_ROLE_TITLE = "Unmapped operational staff"
+_LAYOUT_CELL_RE = re.compile(r"\S+(?: \S+)*")
+_LAYOUT_HEADER_CELL_RE = re.compile(r"[A-Z]{2,}(?: [A-Z&/]+)*")
+_LAYOUT_MAX_ROW_GAP = 2
+_LAYOUT_CONTINUATION_INDENT = 4
 
 _TB_FOOTER_PREFIXES = (
     "total debits",
@@ -466,8 +473,108 @@ def extract_html_document(path: Path, *, fallback_title: str = "") -> dict[str, 
     }
 
 
+def _layout_cells(line: str) -> list[tuple[int, int, str]]:
+    return [(m.start(), m.end(), m.group()) for m in _LAYOUT_CELL_RE.finditer(line)]
+
+
+def _assign_layout_cells(
+    cells: list[tuple[int, int, str]], columns: list[tuple[int, int]],
+) -> list[str]:
+    """Map row cells onto header columns, keeping their order (empty or wrapped cells)."""
+    n, m = len(cells), len(columns)
+    if n == m:
+        # Layout positions drift for right-aligned numbers; equal counts are positional.
+        return [text for _, _, text in cells]
+    strict = n < m
+    centers = [(start + end) / 2 for start, end, _ in cells]
+    col_centers = [(start + end) / 2 for start, end in columns]
+    inf = float("inf")
+    cost = [[inf] * m for _ in range(n)]
+    back = [[-1] * m for _ in range(n)]
+    for j in range(m):
+        cost[0][j] = abs(centers[0] - col_centers[j])
+    for i in range(1, n):
+        best, best_k = inf, -1
+        for j in range(m):
+            k = j - 1 if strict else j
+            if k >= 0 and cost[i - 1][k] < best:
+                best, best_k = cost[i - 1][k], k
+            if best_k >= 0:
+                cost[i][j] = best + abs(centers[i] - col_centers[j])
+                back[i][j] = best_k
+    j = min(range(m), key=lambda col: cost[n - 1][col])
+    placed: list[int] = []
+    for i in range(n - 1, -1, -1):
+        placed.append(j)
+        j = back[i][j]
+    values = [""] * m
+    for col, (_, _, text) in zip(reversed(placed), cells, strict=True):
+        values[col] = f"{values[col]} {text}".strip()
+    return values
+
+
+def extract_layout_tables(page_texts: list[str]) -> list[list[dict[str, str]]]:
+    """Parse ALL-CAPS-headed tables from pypdf layout-mode page text.
+
+    Rows may be separated by up to two blank lines, wrapped cells continue on directly
+    following indented lines, and a table whose header repeats at the top of the next
+    page continues there.
+    """
+    tables: list[tuple[tuple[str, ...], list[dict[str, str]]]] = []
+    for text in page_texts:
+        headers: tuple[str, ...] = ()
+        columns: list[tuple[int, int]] = []
+        rows: list[dict[str, str]] | None = None
+        row_columns: list[tuple[int, int]] = []
+        gap = 0
+        prev_was_row = False
+        first_header_on_page = True
+        for line in text.splitlines():
+            cells = _layout_cells(line)
+            if not cells:
+                gap += 1
+                continue
+            if len(cells) >= 2 and all(
+                _LAYOUT_HEADER_CELL_RE.fullmatch(cell) for _, _, cell in cells
+            ):
+                headers = tuple(cell.capitalize() for _, _, cell in cells)
+                columns = [(start, end) for start, end, _ in cells]
+                if first_header_on_page and tables and tables[-1][0] == headers:
+                    rows = tables[-1][1]
+                else:
+                    rows = []
+                    tables.append((headers, rows))
+                first_header_on_page = False
+                prev_was_row = False
+            elif rows is not None:
+                if (
+                    prev_was_row
+                    and gap == 0
+                    and cells[0][0] > columns[0][0] + _LAYOUT_CONTINUATION_INDENT
+                ):
+                    # Data rows share the continuation line's font; header positions drift.
+                    values = _assign_layout_cells(cells, row_columns)
+                    last = rows[-1]
+                    for header, value in zip(headers, values, strict=True):
+                        if value:
+                            last[header] = f"{last[header]} {value}".strip()
+                elif len(cells) >= 2 and gap <= _LAYOUT_MAX_ROW_GAP:
+                    rows.append(dict(zip(headers, _assign_layout_cells(cells, columns), strict=True)))
+                    row_columns = (
+                        [(start, end) for start, end, _ in cells]
+                        if len(cells) == len(columns)
+                        else columns
+                    )
+                    prev_was_row = True
+                else:
+                    rows = None
+                    prev_was_row = False
+            gap = 0
+    return [rows for _, rows in tables if rows]
+
+
 def extract_pdf_document(path: Path, *, fallback_title: str = "") -> dict[str, Any]:
-    """Extract raw text and best-effort key-value metadata from a PDF Company Record."""
+    """Extract raw text, best-effort key-value metadata and tables from a PDF Company Record."""
     reader = pypdf.PdfReader(str(path))
     pages_text = [(pg.extract_text() or "").strip() for pg in reader.pages]
     raw_text = "\n".join(p for p in pages_text if p).strip()
@@ -501,12 +608,39 @@ def extract_pdf_document(path: Path, *, fallback_title: str = "") -> dict[str, A
     if not title:
         title = lines[0] if lines else path.stem
 
+    layout_pages = [pg.extract_text(extraction_mode="layout") or "" for pg in reader.pages]
     return {
         "title": title,
         "kv": kv,
-        "tables": [],
+        "tables": extract_layout_tables(layout_pages),
         "raw_text": raw_text,
     }
+
+
+def extract_other_document(path: Path, *, fallback_title: str = "") -> dict[str, Any]:
+    """Index any other Company Record type (text, JSON, XML, images, binaries) for discovery."""
+    from cortea.pbc import extract_document_content
+
+    content = path.read_bytes()
+    content_type = mimetypes.guess_type(path.name)[0] or ""
+    if b"\x00" in content[:8192] and not content_type.startswith("image/"):
+        content_type = content_type or "application/octet-stream"
+        kv: dict[str, Any] = {
+            "filename": path.name,
+            "content_type": content_type,
+            "byte_size": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }
+        raw_text = f"File: {path.name}\nContent type: {content_type}"
+        tables: list[Any] = []
+    else:
+        extracted = extract_document_content(content, filename=path.name, content_type=content_type)
+        kv, tables, raw_text = extracted.kv, extracted.tables, extracted.raw_text
+
+    title = fallback_title.strip() or next(
+        (ln.strip() for ln in raw_text.splitlines() if ln.strip()), path.stem,
+    )
+    return {"title": title, "kv": kv, "tables": tables, "raw_text": raw_text}
 
 
 @dataclass(frozen=True, slots=True)
@@ -619,6 +753,45 @@ def _load_role_title_overrides(conn: psycopg.Connection[Any], schema_name: str) 
     return {}
 
 
+def sync_staff_role_codes(conn: psycopg.Connection[Any], schema_name: str) -> None:
+    """Re-resolve `staff.role_code` in place after `role_title_overrides` change.
+
+    Mirrors ingest: a valid title override wins, then the first authority matrix role with
+    that title, then the unmapped-staff fallback role.
+    """
+    if not {"staff", "authority_limits"} <= db.existing_tables(conn, schema_name):
+        return
+    overrides = _load_role_title_overrides(conn, schema_name)
+    conn.execute(
+        """
+        WITH overrides AS (
+            SELECT o.title_l, o.role_code
+            FROM unnest(%(titles)s::text[], %(roles)s::text[]) AS o(title_l, role_code)
+            JOIN authority_limits a ON a.role_code = o.role_code
+        ), title_roles AS (
+            SELECT DISTINCT ON (lower(title)) lower(title) AS title_l, role_code
+            FROM authority_limits
+            WHERE title <> '' AND title <> %(unmapped)s
+            ORDER BY lower(title), ctid
+        ), fallback AS (
+            SELECT role_code FROM authority_limits WHERE title = %(unmapped)s LIMIT 1
+        )
+        UPDATE staff AS s
+        SET role_code = COALESCE(
+            (SELECT role_code FROM overrides WHERE title_l = lower(s.title)),
+            (SELECT role_code FROM title_roles WHERE title_l = lower(s.title)),
+            (SELECT role_code FROM fallback),
+            s.role_code
+        )
+        """,
+        {
+            "titles": list(overrides),
+            "roles": list(overrides.values()),
+            "unmapped": _UNMAPPED_ROLE_TITLE,
+        },
+    )
+
+
 def _populate_canonical_masters(
     conn: psycopg.Connection[Any],
     schema_name: str,
@@ -717,7 +890,7 @@ def _populate_canonical_masters(
             default_base_role = f"staff_{suffix}"
             suffix += 1
         auth_by_role[default_base_role] = (
-            default_base_role, "Unmapped operational staff", 0, False, "none",
+            default_base_role, _UNMAPPED_ROLE_TITLE, 0, False, "none",
         )
 
     if auth_by_role:
@@ -1599,15 +1772,16 @@ def ingest_records(
                             rows=dict_rows,
                         )
                     )
-            elif suffix in {".html", ".htm", ".pdf"}:
+            else:
                 if rel_path in seen_doc_paths:
                     continue
                 seen_doc_paths.add(rel_path)
-                extracted = (
-                    extract_html_document(file_path, fallback_title=title)
-                    if suffix in {".html", ".htm"}
-                    else extract_pdf_document(file_path, fallback_title=title)
-                )
+                if suffix in {".html", ".htm"}:
+                    extracted = extract_html_document(file_path, fallback_title=title)
+                elif suffix == ".pdf":
+                    extracted = extract_pdf_document(file_path, fallback_title=title)
+                else:
+                    extracted = extract_other_document(file_path, fallback_title=title)
                 doc_rows.append(
                     (
                         rel_path,
