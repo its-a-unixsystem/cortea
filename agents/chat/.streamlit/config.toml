@@ -1,0 +1,105 @@
+# Audit Clue UI theme. Values mirror agents/chat/theme.py (LIGHT / DARK); see agents/chat/DESIGN.md.
+
+[server]
+headless = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.5rem", "1.125rem", "1rem", "0.9375rem", "0.9375rem", "0.9375rem"]
+baseFontSize = 15
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+linkUnderline = false
+
+[theme.light]
+primaryColor = "#0B6B63"
+backgroundColor = "#F6F5F1"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1B1C1A"
+borderColor = "#DEDCD3"
+linkColor = "#0B6B63"
+codeBackgroundColor = "#EEEDE7"
+codeTextColor = "#1B1C1A"
+dataframeBorderColor = "#DEDCD3"
+dataframeHeaderBackgroundColor = "#EEEDE7"
+dataframeHeaderTextColor = "#1B1C1A"
+redColor = "#B3261E"
+redTextColor = "#B3261E"
+redBackgroundColor = "#FBEAE8"
+orangeColor = "#A14A06"
+orangeTextColor = "#A14A06"
+orangeBackgroundColor = "#FCEFDF"
+yellowColor = "#A14A06"
+yellowTextColor = "#A14A06"
+yellowBackgroundColor = "#FCEFDF"
+greenColor = "#17703B"
+greenTextColor = "#17703B"
+greenBackgroundColor = "#E6F3EA"
+blueColor = "#0B6B63"
+blueTextColor = "#0B6B63"
+blueBackgroundColor = "#E2F0EE"
+violetColor = "#0B6B63"
+violetTextColor = "#0B6B63"
+violetBackgroundColor = "#E2F0EE"
+grayColor = "#5E5D57"
+grayTextColor = "#5E5D57"
+grayBackgroundColor = "#EEEDE7"
+chartCategoricalColors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+chartSequentialColors = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab"]
+
+[theme.light.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F5F1"
+borderColor = "#DEDCD3"
+
+[theme.dark]
+primaryColor = "#4DBDB1"
+backgroundColor = "#121413"
+secondaryBackgroundColor = "#1B1E1C"
+textColor = "#ECEBE6"
+borderColor = "#2F3431"
+linkColor = "#4DBDB1"
+codeBackgroundColor = "#242826"
+codeTextColor = "#ECEBE6"
+dataframeBorderColor = "#2F3431"
+dataframeHeaderBackgroundColor = "#242826"
+dataframeHeaderTextColor = "#ECEBE6"
+redColor = "#F2837A"
+redTextColor = "#F2837A"
+redBackgroundColor = "#3A1F1D"
+orangeColor = "#F2A65A"
+orangeTextColor = "#F2A65A"
+orangeBackgroundColor = "#3A2A18"
+yellowColor = "#F2A65A"
+yellowTextColor = "#F2A65A"
+yellowBackgroundColor = "#3A2A18"
+greenColor = "#5CC98A"
+greenTextColor = "#5CC98A"
+greenBackgroundColor = "#1B3124"
+blueColor = "#4DBDB1"
+blueTextColor = "#4DBDB1"
+blueBackgroundColor = "#173330"
+violetColor = "#4DBDB1"
+violetTextColor = "#4DBDB1"
+violetBackgroundColor = "#173330"
+grayColor = "#A6A59E"
+grayTextColor = "#A6A59E"
+grayBackgroundColor = "#242826"
+chartCategoricalColors = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
+chartSequentialColors = ["#104281", "#184f95", "#1c5cab", "#256abf", "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef", "#9ec5f4"]
+
+[theme.dark.sidebar]
+backgroundColor = "#1B1E1C"
+secondaryBackgroundColor = "#121413"
+borderColor = "#2F3431"
