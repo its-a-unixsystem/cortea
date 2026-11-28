@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from collections import Counter, defaultdict
+from datetime import date
 from typing import Any
 
 import psycopg
 from psycopg import sql
 
+from cortea import records
+from cortea.ledger import parse_posting_date
 from cortea.models import Finding, Reconciliation, Severity
-from cortea.records import VALID_ARCHETYPES
 
 _ENTRY_RE = re.compile(r"GJ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
 _CURRENCY_RE = re.compile(
@@ -45,30 +48,34 @@ def _opening_entries(conn: psycopg.Connection[Any]) -> list[str]:
     ]
 
 
-def _period_months(period: str) -> tuple[str, str] | None:
-    """Resolve a calendar month, quarter or year to inclusive YYYY-MM bounds."""
+def _period_bounds(period: str) -> tuple[date, date] | None:
+    """Resolve inclusive posting dates; a specific cutoff date means month-to-date."""
     match = re.fullmatch(r"([0-9]{4})(?:-([0-9]{1,2}|Q[1-4]))?", period, re.IGNORECASE)
     if match is None:
+        cutoff = parse_posting_date(period)
+        return (cutoff.replace(day=1), cutoff) if cutoff is not None else None
+    raw_year, unit = match.groups()
+    year = int(raw_year)
+    if not year:
         return None
-    year, unit = match.groups()
     if unit is None:
-        return f"{year}-01", f"{year}-12"
-    if unit.upper().startswith("Q"):
+        start, end = 1, 12
+    elif unit.upper().startswith("Q"):
         end = int(unit[1]) * 3
-        return f"{year}-{end - 2:02d}", f"{year}-{end:02d}"
-    month = int(unit)
-    if not 1 <= month <= 12:
-        return None
-    canonical = f"{year}-{month:02d}"
-    return canonical, canonical
+        start = end - 2
+    else:
+        start = end = int(unit)
+        if not 1 <= end <= 12:
+            return None
+    return date(year, start, 1), date(year, end, monthrange(year, end)[1])
 
 
 def _trial_balances(
     conn: psycopg.Connection[Any], opening_entries: list[str], tolerance: int
 ) -> tuple[list[Finding], list[Reconciliation]]:
     periods: list[str] = []
-    starts: list[str] = []
-    ends: list[str] = []
+    starts: list[date] = []
+    ends: list[date] = []
     findings: list[Finding] = []
     summaries: list[Reconciliation] = []
     period_refs: dict[str, str] = {}
@@ -79,11 +86,11 @@ def _trial_balances(
         """
     ):
         ref = " | ".join(files)
-        bounds = _period_months(period)
+        bounds = _period_bounds(period)
         if bounds is None:
             findings.append(Finding(
                 "TB_UNMATCHED", Severity.MEDIUM,
-                f"Trial Balance period {period!r} does not identify a calendar month, quarter or year.",
+                f"Trial Balance period {period!r} does not identify a date, month, quarter or year.",
                 record_ref=ref,
             ))
             summaries.append(Reconciliation("trial_balance", ref, 0, 0, row_count))
@@ -101,27 +108,27 @@ def _trial_balances(
     rows = conn.execute(
         """
         WITH requested AS (
-            SELECT * FROM unnest(%s::text[], %s::text[], %s::text[])
-                AS p(period, start_month, end_month)
-        ), monthly AS (
-            SELECT jl.period AS month, jl.account_code,
+            SELECT * FROM unnest(%s::text[], %s::date[], %s::date[])
+                AS p(period, start_date, end_date)
+        ), daily AS (
+            SELECT jl.posting_date, jl.account_code,
                 COALESCE(SUM(jl.debit_cents) FILTER (WHERE o.entry_number IS NULL), 0) AS debits,
                 COALESCE(SUM(jl.credit_cents) FILTER (WHERE o.entry_number IS NULL), 0) AS credits,
                 SUM(jl.debit_cents::numeric - jl.credit_cents)
                     FILTER (WHERE o.entry_number IS NOT NULL) AS carry_in
             FROM journal_lines jl
             LEFT JOIN unnest(%s::text[]) AS o(entry_number) USING (entry_number)
-            WHERE jl.period <= (SELECT MAX(end_month) FROM requested)
+            WHERE jl.posting_date <= (SELECT MAX(end_date) FROM requested)
                 AND jl.account_code IS NOT NULL
-            GROUP BY jl.period, jl.account_code
+            GROUP BY jl.posting_date, jl.account_code
         ), ledger_periods AS (
             SELECT p.period, m.account_code,
                 COALESCE(SUM(m.carry_in), 0)
-                    + COALESCE(SUM(m.debits - m.credits) FILTER (WHERE m.month < p.start_month), 0)
+                    + COALESCE(SUM(m.debits - m.credits) FILTER (WHERE m.posting_date < p.start_date), 0)
                     AS opening,
-                COALESCE(SUM(m.debits) FILTER (WHERE m.month >= p.start_month), 0) AS debits,
-                COALESCE(SUM(m.credits) FILTER (WHERE m.month >= p.start_month), 0) AS credits
-            FROM requested p JOIN monthly m ON m.month <= p.end_month
+                COALESCE(SUM(m.debits) FILTER (WHERE m.posting_date >= p.start_date), 0) AS debits,
+                COALESCE(SUM(m.credits) FILTER (WHERE m.posting_date >= p.start_date), 0) AS credits
+            FROM requested p JOIN daily m ON m.posting_date <= p.end_date
             GROUP BY p.period, m.account_code
         ), stated AS (
             SELECT tb.* FROM trial_balance_lines tb JOIN requested USING (period)
@@ -186,14 +193,17 @@ def _record_sources(conn: psycopg.Connection[Any]) -> list[tuple[str, str, str, 
     ).fetchall()
 
 
-def _schedule_columns(headers: list[str]) -> tuple[list[str], list[str]]:
+def _schedule_columns(headers: list[str], *, sanitized_csv: bool = False) -> tuple[list[str], list[str]]:
     references: list[str] = []
     exact_amounts: list[str] = []
     qualified_amounts: list[str] = []
     for header in headers:
-        # CSV ingestion appends _2, _3, ... to colliding sanitized identifiers.
-        base, _, suffix = header.rpartition("_")
-        name = base if suffix.isdecimal() and base in headers else header
+        name = header
+        if sanitized_csv:
+            # CSV ingestion appends _2, _3, ... to colliding sanitized identifiers.
+            base, _, suffix = header.rpartition("_")
+            if suffix.isdecimal() and base in headers:
+                name = base
         words = re.findall(r"[a-z0-9]+", name.lower())
         if words and words[-1] == "usd":
             words.pop()
@@ -293,7 +303,7 @@ def _schedules(
     findings: list[Finding] = []
     summaries: list[Reconciliation] = []
     for table, ref, _, count, headers in sources:
-        references, amounts = _schedule_columns(headers)
+        references, amounts = _schedule_columns(headers, sanitized_csv=True)
         if not references or not amounts:
             continue
         if len(references) != 1 or len(amounts) != 1:
@@ -342,10 +352,25 @@ def _opening_items(
 ) -> tuple[list[Finding], list[Reconciliation]]:
     items = conn.execute(
         """
+        WITH parties AS (
+            SELECT 'receivable' AS item_type, customer_id AS party_id, name, norm_name FROM customers
+            UNION ALL
+            SELECT 'payable', supplier_id, name, norm_name FROM suppliers
+        ), unique_names AS (
+            -- Ledger identifiers inferred from an ambiguous normalized name are not evidence.
+            SELECT item_type, norm_name, MIN(party_id) AS party_id, MIN(name) AS name
+            FROM parties WHERE norm_name <> ''
+            GROUP BY item_type, norm_name HAVING COUNT(*) = 1
+        )
         SELECT lower(btrim(oi.item_type)), oi.document_number, oi.party_name,
                oi.amount_cents, oi.settled_by_entry, je.entry_number IS NOT NULL,
-               COUNT(*) OVER (PARTITION BY oi.settled_by_entry, lower(btrim(oi.item_type)))
+               COUNT(*) OVER (PARTITION BY oi.settled_by_entry, lower(btrim(oi.item_type))),
+               listed.party_id, settled.party_id, settled.name
         FROM opening_items oi LEFT JOIN journal_entries je ON je.entry_number = oi.settled_by_entry
+        LEFT JOIN parties listed ON listed.item_type = lower(btrim(oi.item_type))
+            AND listed.party_id = oi.party_id
+        LEFT JOIN unique_names settled ON settled.item_type = listed.item_type
+            AND settled.norm_name = je.extracted_party_norm
         ORDER BY oi.id
         """
     ).fetchall()
@@ -359,16 +384,12 @@ def _opening_items(
     ref = " | ".join(sorted(refs)) or "opening_items"
     codes: list[str] = []
     roles: list[str] = []
-    for code, stored, override in conn.execute(
-        """
-        SELECT account_code, archetype,
-            (SELECT value_json FROM rule_config WHERE key = %s) ->> account_code
-        FROM accounts
-        """,
-        ("account_archetype_overrides",),
-    ):
-        override = (override or "").strip().upper()
-        role = override if override in VALID_ARCHETYPES else stored
+    row = conn.execute(
+        "SELECT value_json FROM rule_config WHERE key = 'account_archetype_overrides'"
+    ).fetchone()
+    overrides = records.normalize_archetype_overrides(row[0] if row is not None else None)
+    for code, stored in conn.execute("SELECT account_code, archetype FROM accounts"):
+        role = overrides.get(code, stored)
         if role in ("AR", "AP"):
             codes.append(code)
             roles.append(role)
@@ -400,7 +421,10 @@ def _opening_items(
     findings: list[Finding] = []
     totals: dict[str, int] = defaultdict(int)
     checked = variance = unmatched = 0
-    for item_type, document, party, amount, entry, exists, citations in items:
+    for (
+        item_type, document, party, amount, entry, exists, citations,
+        listed_party_id, settled_party_id, settled_party,
+    ) in items:
         label = f"Opening {item_type or 'item'} {document} ({party})"
         role = _CONTROL_ROLES.get(item_type)
         if role is not None:
@@ -424,6 +448,15 @@ def _opening_items(
             problem = "shares a settlement entry without an auditable per-item allocation"
         elif (entry, role) not in ledger_amounts:
             problem = f"cites a settlement with no {role} ledger posting"
+        elif listed_party_id and settled_party_id and listed_party_id != settled_party_id:
+            unmatched += 1
+            findings.append(Finding(
+                "OPENING_ITEM_MISMATCH", Severity.HIGH,
+                f"{label}: listed party {listed_party_id} vs ledger settlement for "
+                f"{settled_party} ({settled_party_id}).",
+                entry_number=entry, record_ref=ref,
+            ))
+            continue
         else:
             checked += 1
             net = ledger_amounts[entry, role]

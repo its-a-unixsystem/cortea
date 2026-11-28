@@ -174,7 +174,7 @@ def test_access_authority_and_alternative_delegations(ephemeral_pg_config: AppCo
 def test_cli_counterparty_matches_require_independent_records(
     ephemeral_pg_config: AppConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _ingest(
+    engine = _ingest(
         ephemeral_pg_config,
         [
             _ledger_entry(1, "Accounts Payable", "Polaris Components Inc. inv X-1"),
@@ -189,10 +189,15 @@ def test_cli_counterparty_matches_require_independent_records(
             _ledger_entry(9, "General", "Wire payment - Amber Estates Holdings LLC retainer"),
             _ledger_entry(10, "General", "Wire payment - Gamma Energy Corp"),
             _ledger_entry(11, "General", "Wire payment - Moon Grid LLC"),
+            _ledger_entry(12, "General", "Wire payment - Capital Advisory LLC"),
+            _ledger_entry(13, "General", "Wire payment - Tamarind Agency service fee"),
+            _ledger_entry(14, "General", "Wire payment - Hazel Planning service fee January"),
         ],
         _GOVERNANCE_RECORDS | {
             ("suppliers.csv", "suppliers"): (
-                "Supplier ID,Name,Category\nsupplier-1,Polaris Components LLC,Hardware\n"
+                "Supplier ID,Name,Category\n"
+                "supplier-1,Polaris Components LLC,Hardware\n"
+                "supplier-2,Capital Advisory LLC,Consulting\n"
             ),
             ("customers.csv", "customers"): "Customer ID,Name\ncustomer-1,Orion Customers LLC\n",
             ("registry.csv", "previously_unseen"): "Lessor Name,Contract\nAmber Estates Ltd,RE-33\n",
@@ -207,6 +212,8 @@ def test_cli_counterparty_matches_require_independent_records(
                 "2024-05-01,103,-,supplier-1,shareholding in supplier\n"
                 '2024-05-02,p-00004,-,-,"a relative owns Silver Planning, which provides services"\n'
                 "2025-02-01,p-00003,Reported Services Ltd,-,family interest\n"
+                '2024-05-03,p-00004,-,-,"a relative owns Tamarind Agency, which provides services"\n'
+                "2024-05-04,p-00003,Hazel Planning,-,family interest\n"
             ),
             ("outside-interest.html", "company"): (
                 "<h1>Outside interest</h1><p>A relative owns Moon Grid LLC.</p>"
@@ -220,16 +227,28 @@ def test_cli_counterparty_matches_require_independent_records(
     assert main([*args, "findings"]) == 0
     results = json.loads(capsys.readouterr().out)["data"]
     assert {row["entry_number"] for row in results if row["code"] == "OFF_MASTER_COUNTERPARTY"} == {
-        _entry(6), _entry(7), _entry(8), _entry(9), _entry(11),
+        _entry(6), _entry(7), _entry(8), _entry(9), _entry(11), _entry(13), _entry(14),
     }
     declared = {
         (row["entry_number"], row["actor_id"]): row for row in results
         if row["code"] == "DECLARED_INTEREST"
     }
-    assert set(declared) == {(_entry(1), "p-00003"), (_entry(6), "p-00004"), (_entry(8), "p-00003")}
+    assert set(declared) == {
+        (_entry(1), "p-00003"), (_entry(6), "p-00004"), (_entry(8), "p-00003"),
+        (_entry(13), "p-00004"), (_entry(14), "p-00003"),
+    }
     assert "disclosures" in declared[_entry(1), "p-00003"]["record_ref"]
     assert "not recorded as" in declared[_entry(6), "p-00004"]["summary"]
     assert "after" in declared[_entry(8), "p-00003"]["summary"]
+
+    _set_config(ephemeral_pg_config, {
+        "counterparty_memo_patterns": [r"^wire payment - (Capital) Advisory LLC$"],
+    })
+    engine.run_detection()
+    assert {
+        finding.entry_number for finding in engine.list_findings()
+        if finding.code == "OFF_MASTER_COUNTERPARTY"
+    } == {_entry(12)}
 
 
 def _set_config(cfg: AppConfig, overrides: dict[str, Any]) -> None:
@@ -254,7 +273,8 @@ def test_detection_applies_live_rule_config_without_reingest(ephemeral_pg_config
                           preparer=("Pat Payments", "p-00006")),
             _ledger_entry(4, "Purchasing", "Purchase order PO-450", doc="PO-450", amount="3000.00"),
             _ledger_entry(5, "General", "Payee: Outside Testing LLC / REF 5"),
-            _ledger_entry(6, "General", "Ordinary journal", preparer=("Lee Operator", "p-00004")),
+            _ledger_entry(6, "Accounts Payable", "AP pymt - Polaris Components LLC inv A1",
+                          date="01/11/2025", preparer=("Lee Operator", "p-00004")),
         ],
         _GOVERNANCE_RECORDS,
     )
@@ -262,18 +282,31 @@ def test_detection_applies_live_rule_config_without_reingest(ephemeral_pg_config
     initial = {(finding.code, finding.entry_number) for finding in engine.list_findings()}
     assert ("OFF_SCHEDULE_PAYMENT", _entry(1)) in initial
     assert ("EXPENSE_SECOND_APPROVAL_REVIEW", _entry(3)) in initial
+    assert ("ACCESS_RIGHT_MISMATCH", _entry(1)) not in initial
     assert ("ACCESS_RIGHT_MISMATCH", _entry(6)) in initial
     assert ("OFF_SCHEDULE_PAYMENT", _entry(2)) not in initial
     assert ("PURCHASE_ORDER_APPROVAL_REVIEW", _entry(4)) not in initial
     assert ("OFF_MASTER_COUNTERPARTY", _entry(5)) not in initial
+
+    # Ticket 02 persisted the incidental zero-limit payment role for this unmapped title.
+    with _raw_pg_connect(ephemeral_pg_config) as conn:
+        conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(ephemeral_pg_config.dataset)))
+        conn.execute("UPDATE staff SET role_code = 'cash' WHERE person_id = 'p-00004'")
+    engine.run_detection()
+    legacy_access = {
+        finding.entry_number for finding in engine.list_findings()
+        if finding.code == "ACCESS_RIGHT_MISMATCH"
+    }
+    assert _entry(6) in legacy_access
+    assert _entry(1) not in legacy_access
 
     _set_config(ephemeral_pg_config, {
         "payment_weekdays": [6],
         "expense_second_approval_threshold_cents": 200_000,
         "purchase_order_approval_threshold_cents": 200_000,
         "counterparty_memo_patterns": [r"^payee: (.+?) / ref [0-9]+$"],
-        "role_title_overrides": {" PRESS OPERATOR ": "ledger"},
-        "account_archetype_overrides": {"1050": "cash"},
+        "role_title_overrides": {" PRESS OPERATOR ": "cash"},
+        "account_archetype_overrides": {" 1050 ": " cash ", "2010": ["OPEX"], "": "AP"},
     })
     engine.run_detection()
     changed = {(finding.code, finding.entry_number) for finding in engine.list_findings()}
@@ -285,7 +318,9 @@ def test_detection_applies_live_rule_config_without_reingest(ephemeral_pg_config
     assert ("ACCESS_RIGHT_MISMATCH", _entry(6)) not in changed
     assert ("ACCESS_RIGHT_MISMATCH", _entry(2)) in changed  # invoice entry right is not a release right
 
-    _set_config(ephemeral_pg_config, {"payment_weekdays": [2]})
+    _set_config(ephemeral_pg_config, {"payment_weekdays": [2], "role_title_overrides": {}})
     engine.run_detection()
-    assert any(finding.code == "OFF_SCHEDULE_PAYMENT" and finding.entry_number == _entry(2)
-               for finding in engine.list_findings())
+    restored = {(finding.code, finding.entry_number) for finding in engine.list_findings()}
+    assert ("OFF_SCHEDULE_PAYMENT", _entry(2)) in restored
+    assert ("ACCESS_RIGHT_MISMATCH", _entry(6)) in restored
+    assert ("ACCESS_RIGHT_MISMATCH", _entry(1)) not in restored

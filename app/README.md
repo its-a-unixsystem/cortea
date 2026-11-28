@@ -52,14 +52,17 @@ variance in cents for each Trial Balance period, schedule, or opening subledger.
 A zero variance with unmatched rows is not a clean tie-out. Generic schedules
 with `Journal entry` and `Amount` columns compare each cited row to the amount
 on one side of the balanced Journal Entry, not to its zero net movement.
+Date-labelled Trial Balances use an inclusive month-to-date cutoff. An opening
+settlement for a different identifiable Counterparty is unmatched even when the
+amount agrees.
 
 The Dataset's `rule_config` table stores JSON values by key. Defaults use
 Monday–Friday payment runs (ISO weekdays), exact-cent tie-outs, and generic
 review thresholds rather than company policies. Detection reads the current
 values, including memo patterns, source and scope mappings, and role and account
 overrides. Ordinary re-ingest keeps overrides and clears stale findings.
-Re-ingest after removing an override that was applied during a previous ingest
-to restore the inferred role or account archetype.
+Removing a role override takes effect in detection immediately. Re-ingest
+to refresh roles and account archetypes already materialized during ingest.
 
 ## PBC vault
 

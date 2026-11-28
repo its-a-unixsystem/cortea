@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from cortea.ledger import norm_entity_name
 from cortea.models import Finding, Severity
-from cortea.records import VALID_ARCHETYPES
+from cortea.records import normalize_archetype_overrides
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "payment_weekdays": [1, 2, 3, 4, 5],  # ISO: Monday–Friday
@@ -110,7 +110,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         (
             r"^\s*(?:(?:void duplicate entry|correction of keying error|refund)\s+-\s+)?"
             r"(?:wire (?:payment|transfer)|outbound wire)\s+-\s+(.+?)(?:\s+(?:"
-            r"settlement|monthly retainer|membership dues|"
+            r"settlement|monthly retainer|membership dues|service fee|"
             r"per agreement|retainer|advisory|premium|payroll withholdings|sales tax|property tax|"
             r"interest|repayment|fee|rent|dividend|purchase|closing)\y.*)?\s*$"
         ),
@@ -217,13 +217,19 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
         _known_actor_aliases(rows, 2, _words),
         [],
     )
-    authorities = {
-        _casefolded(role): (limit, unlimited, scope)
-        for role, limit, unlimited, scope in conn.execute(
-            "SELECT role_code, approval_limit_cents, is_unlimited, scope FROM authority_limits "
-            "ORDER BY role_code"
-        )
-    }
+    authorities: dict[str, tuple[int | None, bool, str | None]] = {}
+    roles_by_title: dict[str, list[str]] = defaultdict(list)
+    for role, title, limit, unlimited, scope in conn.execute(
+        "SELECT role_code, title, approval_limit_cents, is_unlimited, scope FROM authority_limits "
+        "ORDER BY role_code"
+    ):
+        role_key, title_key = _casefolded(role), _casefolded(title)
+        authorities[role_key] = (limit, unlimited, scope)
+        # Ticket 02 used a display title even for its synthetic, unmapped role.
+        if title_key and (role_key, title_key, limit, unlimited, _casefolded(scope)) != (
+            "staff", "general operational staff", 0, False, "none",
+        ):
+            roles_by_title[title_key].append(role_key)
     rights: dict[str, list[str]] = defaultdict(list)
     for role, right in conn.execute("SELECT role_code, right_name FROM access_rights"):
         rights[_casefolded(role)].append(_words(right))
@@ -235,14 +241,22 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
     functions = _compile_patterns(config["approval_function_patterns"])
     actors.has_access_matrix = bool(rights)
     for person, _, _, title, role, department, manager in rows:
-        effective_role = role_overrides.get(_words(title), _casefolded(role))
-        limit, unlimited, scope = authorities.get(effective_role, (None, False, None))
+        effective_role = role_overrides.get(_words(title))
+        if effective_role is None:
+            # A persisted fallback or previous override is not proof of a title mapping.
+            mapped_roles = roles_by_title.get(_casefolded(title), ())
+            recorded_role = _casefolded(role)
+            if recorded_role in mapped_roles:
+                effective_role = recorded_role
+            else:
+                effective_role = mapped_roles[0] if len(mapped_roles) == 1 else ""
+        limit, unlimited, scope = authorities.get(effective_role, (0, False, None))
         function = _words(f"{title} {department or ''} {effective_role}")
         own_function = _words(scope) == "own function"
         all_actions = _words(scope) in {"all", "all functions", "all transactions"}
         actors.policies.append({
             "person_id": _casefolded(person),
-            "role_code": effective_role,
+            "role_code": effective_role or "unmapped staff",
             "department": _words(department),
             "manager_id": actors.resolve(manager, None),
             "approval_limit": limit,
@@ -255,7 +269,7 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
             ),
             "access_actions": [
                 action for action, pattern in access.items()
-                if any(pattern.search(right) for right in rights[effective_role])
+                if any(pattern.search(right) for right in rights.get(effective_role, ()))
             ],
         })
     return actors
@@ -287,11 +301,7 @@ def _grants(
 def _payment_accounts(
     conn: psycopg.Connection[Any], config: dict[str, Any]
 ) -> tuple[list[str], list[str]]:
-    overrides = {
-        key.strip(): value.strip().upper()
-        for key, value in config["account_archetype_overrides"].items()
-        if value.strip().upper() in VALID_ARCHETYPES
-    }
+    overrides = normalize_archetype_overrides(config["account_archetype_overrides"])
     archetypes = dict(conn.execute("SELECT account_code, archetype FROM accounts"))
     archetypes.update(overrides)
     return (
@@ -693,7 +703,15 @@ def _counterparties(
         sql.SQL("substring(j.memo from {})").format(sql.Placeholder(f"pattern_{n}"))
         for n in range(len(patterns))
     )
-    query = sql.SQL(_COUNTERPARTY_SQL).format(sql.SQL("coalesce({})").format(names))
+    candidate = sql.SQL("coalesce({})").format(names)
+    if patterns == DEFAULT_CONFIG["counterparty_memo_patterns"]:
+        # Prefer a corroborated full name over a default pattern's shorter capture.
+        candidate = sql.SQL(
+            "CASE WHEN j.extracted_party_norm IN (SELECT norm_name FROM known)"
+            " OR j.extracted_party_norm = ANY(%(declared)s::text[]) THEN j.extracted_party"
+            " ELSE {} END"
+        ).format(candidate)
+    query = sql.SQL(_COUNTERPARTY_SQL).format(candidate)
     params = {
         "company": sorted(parties), "declared": sorted(declared),
         **{f"pattern_{n}": "(?i)" + pattern for n, pattern in enumerate(patterns)},

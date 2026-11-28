@@ -9,12 +9,11 @@ from psycopg import sql
 
 from cortea.adapters import FakeAuditClueAdapter
 from cortea.cli import main
-from cortea.config import AppConfig
+from cortea.config import REPO_ROOT, AppConfig
 from cortea.engine import InvestigationEngine
-from cortea.models import Reconciliation
+from cortea.models import Reconciliation, Severity
 from test_ticket02_records_ingest import (
     MAIN_REPO_ENV,
-    PRACTICE_DATA_DIR,
     WORKTREE_ENV,
     _raw_pg_connect,
     _write_ledger,
@@ -36,11 +35,11 @@ def reconciled_engine(ephemeral_pg_config: AppConfig) -> InvestigationEngine:
             ("2100 Trade payables", "", "100.00"),
             ("3100 Retained surplus", "", "100.00"),
         )),
-        (2, "01/08/2025", "R-1", "Customer receipt", (
+        (2, "01/08/2025", "R-1", "Cust rcpt - NORTH LOGISTICS", (
             ("1010 Operating checking", "100.01", ""),
             ("1200 Trade receivables", "", "100.01"),
         )),
-        (3, "02/12/2025", "R-3", "Customer receipt", (
+        (3, "02/12/2025", "R-3", "Cust rcpt - West Logistics LLC", (
             ("1010 Operating checking", "40.99", ""),
             ("1200 Trade receivables", "", "40.99"),
         )),
@@ -63,12 +62,17 @@ def reconciled_engine(ephemeral_pg_config: AppConfig) -> InvestigationEngine:
         records / "index.csv",
         "path,kind,subject ids,title\n"
         "chart.csv,chart_of_accounts,,Chart\n"
+        "customers.csv,customers,,Customer master\n"
         "returns/retention.csv,warehouse_retention,,Custom schedule\n"
         "returns/ambiguous.csv,warehouse_retention,,Ambiguous columns\n"
+        "returns/duplicate.csv,warehouse_retention,,Duplicate sanitized columns\n"
         "exhibits/payments.html,amendment,,Payment schedule\n"
         "receivables-and-payables.csv,opening_items,,Opening items\n"
         "tb/jan.csv,trial_balance,2025-01,January Trial Balance\n"
         "tb/feb.csv,trial_balance,2025-02,February Trial Balance\n"
+        "tb/feb-12.csv,trial_balance,2025-02-12,February 12 Trial Balance\n"
+        "tb/feb-13.csv,trial_balance,2025-02-13,February 13 Trial Balance\n"
+        "tb/invalid.csv,trial_balance,2025-02-30,Invalid Trial Balance period\n"
         "tb/year.csv,trial_balance,2025,Annual Trial Balance\n",
     )
     _write_text(
@@ -78,6 +82,13 @@ def reconciled_engine(ephemeral_pg_config: AppConfig) -> InvestigationEngine:
         "1200,Trade receivables\n"
         "2100,Trade payables\n"
         "3100,Retained surplus\n",
+    )
+    _write_text(
+        records / "customers.csv",
+        "Customer ID,Name\n"
+        "C-001,North Logistics LLC\n"
+        "C-002,West Logistics Inc\n"
+        "C-003,North Logistics Corp\n",
     )
     _write_text(
         records / "returns/retention.csv",
@@ -95,18 +106,23 @@ def reconciled_engine(ephemeral_pg_config: AppConfig) -> InvestigationEngine:
         "Journal entry,Interest Amount,Fee Amount\nGJ-2025-0000002,100.01,1.01\n",
     )
     _write_text(
+        records / "returns/duplicate.csv",
+        "Journal entry,Amount,Amount ($)\nGJ-2025-0000002,100.01,101.01\n",
+    )
+    _write_text(
         records / "exhibits/payments.html",
         "<html><h1>Payment amended schedule</h1>"
-        "<table><thead><tr><th>Journal&nbsp;Entry</th><th>AMOUNT</th></tr></thead>"
-        "<tbody><tr><td>GJ-2025-0000002</td><td>USD 100.01</td></tr></tbody></table>"
+        "<table><thead><tr><th>Journal&nbsp;Entry</th><th>Amount</th><th>Amount_2</th></tr></thead>"
+        "<tbody><tr><td>GJ-2025-0000002</td><td>USD 100.01</td><td>700</td></tr></tbody></table>"
         "<table><thead><tr><th>Journal Entry</th><th>Amount</th></tr></thead>"
         "<tbody><tr><td>GJ-2025-0000004</td><td>$25.06</td></tr></tbody></table></html>",
     )
     _write_text(
         records / "receivables-and-payables.csv",
         "Type,Party,Document,Amount,Settled by\n"
-        "receivable,North Logistics,R-1,101.01,GJ-2025-0000002\n"
-        "receivable,South Logistics,R-2,98.99,GJ-2025-9999998\n"
+        "receivable,North Logistics (C-001),R-1,101.01,GJ-2025-0000002\n"
+        "receivable,South Logistics,R-2,58.00,GJ-2025-9999998\n"
+        "receivable,North Logistics (C-001),R-3,40.99,GJ-2025-0000003\n"
         "payable,East Logistics,P-1,90.00,-\n",
     )
     tb_header = "Account,Opening balance,Debits,Credits,Closing balance\n"
@@ -122,6 +138,19 @@ def reconciled_engine(ephemeral_pg_config: AppConfig) -> InvestigationEngine:
         tb_header + "1010 Operating checking,100.01,41.99,26,116\n"
         "1200 Trade receivables,99.99,0,40.99,59\n"
         "2100 Trade payables,-100,25,0,-75\n",
+    )
+    # The February 12 receipt belongs to both cutoffs; the February 15 payment belongs to neither.
+    for day in (12, 13):
+        _write_text(
+            records / f"tb/feb-{day}.csv",
+            tb_header + "1010 Operating checking,100.01,40.99,0,141\n"
+            "1200 Trade receivables,99.99,0,40.99,59\n"
+            "2100 Trade payables,-100,0,0,-100\n"
+            "3100 Retained surplus,-100,0,0,-100\n",
+        )
+    _write_text(
+        records / "tb/invalid.csv",
+        tb_header + "1010 Operating checking,100.01,40.99,25,116\n",
     )
     _write_text(
         records / "tb/year.csv",
@@ -147,6 +176,7 @@ def test_detect_reconciles_schedules_opening_items_and_trial_balance(
     )
     assert checks["returns/ambiguous.csv"].checked_rows == 0
     assert checks["returns/ambiguous.csv"].unmatched_rows == 1
+    assert checks["returns/duplicate.csv"] == Reconciliation("schedule", "returns/duplicate.csv", 0, 0, 1)
     assert checks["exhibits/payments.html#table-1"].checked_rows == 1
     assert checks["exhibits/payments.html#table-1"].variance_cents == 0
     assert checks["exhibits/payments.html#table-2"].checked_rows == 1
@@ -154,10 +184,13 @@ def test_detect_reconciles_schedules_opening_items_and_trial_balance(
     assert checks["tb/jan.csv"] == Reconciliation("trial_balance", "tb/jan.csv", 4, 0)
     assert checks["tb/year.csv"] == Reconciliation("trial_balance", "tb/year.csv", 4, 0)
     assert checks["tb/feb.csv"] == Reconciliation("trial_balance", "tb/feb.csv", 3, 200, 1)
+    assert checks["tb/feb-12.csv"] == Reconciliation("trial_balance", "tb/feb-12.csv", 4, 0)
+    assert checks["tb/feb-13.csv"] == Reconciliation("trial_balance", "tb/feb-13.csv", 4, 0)
+    assert checks["tb/invalid.csv"] == Reconciliation("trial_balance", "tb/invalid.csv", 0, 0, 1)
     opening = checks["receivables-and-payables.csv"]
     assert opening.kind == "opening_items"
     assert opening.variance_cents == 1100  # $1 settlement and $10 opening AP control variances.
-    assert opening.unmatched_rows == 1
+    assert opening.unmatched_rows == 2  # Missing entry and a settlement for the wrong customer.
 
     findings = reconciled_engine.list_findings()
     custom = [item for item in findings if item.record_ref == "returns/retention.csv"]
@@ -176,13 +209,20 @@ def test_detect_reconciles_schedules_opening_items_and_trial_balance(
         item.code == "TB_UNMATCHED" and "3100" in item.summary and item.record_ref == "tb/feb.csv"
         for item in findings
     )
+    assert any(
+        item.code == "TB_UNMATCHED" and "2025-02-30" in item.summary and item.record_ref == "tb/invalid.csv"
+        for item in findings
+    )
     opening_findings = [item for item in findings if item.record_ref == "receivables-and-payables.csv"]
     assert {(item.code, item.entry_number) for item in opening_findings} == {
         ("OPENING_ITEM_MISMATCH", "GJ-2025-0000002"),
+        ("OPENING_ITEM_MISMATCH", "GJ-2025-0000003"),
         ("OPENING_ITEM_MISMATCH", "GJ-2025-0000001"),
         ("OPENING_ITEM_MISSING_SETTLEMENT_ENTRY", "GJ-2025-9999998"),
     }
     assert any("R-2" in item.summary for item in opening_findings)
+    wrong_party = next(item for item in opening_findings if item.entry_number == "GJ-2025-0000003")
+    assert all(term in wrong_party.summary for term in ("R-3", "North Logistics", "West Logistics"))
 
     env_path = WORKTREE_ENV if WORKTREE_ENV.is_file() else MAIN_REPO_ENV
     cli_args = ["--dataset", ephemeral_pg_config.dataset, "--env-file", str(env_path), "--json"]
@@ -206,17 +246,18 @@ def test_detect_reconciles_schedules_opening_items_and_trial_balance(
             sql.SQL("UPDATE {} SET value_json = %s::jsonb WHERE key = %s").format(
                 sql.Identifier(ephemeral_pg_config.dataset, "rule_config")
             ),
-            (json.dumps({"1200": "opex"}), "account_archetype_overrides"),
+            (json.dumps({" 1200 ": "opex"}), "account_archetype_overrides"),
         )
     rerun = reconciled_engine.run_detection()
     opening = next(item for item in rerun.reconciliations if item.kind == "opening_items")
     assert opening.variance_cents == 1000
-    assert opening.unmatched_rows == 3
+    assert opening.unmatched_rows == 4
 
 
 def test_practice_reconciles_nonempty_clean_schedules_offline(ephemeral_pg_config: AppConfig) -> None:
-    ledger_path = PRACTICE_DATA_DIR / "ledger.csv"
-    records_dir = PRACTICE_DATA_DIR / "records"
+    practice_dir = REPO_ROOT / "data" / "practice"
+    ledger_path = practice_dir / "ledger.csv"
+    records_dir = practice_dir / "records"
     if not ledger_path.is_file() or not (records_dir / "index.csv").is_file():
         pytest.skip("data/practice/ dataset files not available locally")
 
@@ -238,4 +279,8 @@ def test_practice_reconciles_nonempty_clean_schedules_offline(ephemeral_pg_confi
     )
     assert summaries["opening_items/all.csv"] == Reconciliation(
         "opening_items", "opening_items/all.csv", checked_rows=1256, variance_cents=0,
+    )
+    assert any(
+        item.code == "DECLARED_INTEREST" and item.entry_number == "GJ-2025-0007895"
+        for item in engine.list_findings(severity=Severity.INFO)
     )
