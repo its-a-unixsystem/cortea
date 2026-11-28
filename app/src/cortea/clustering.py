@@ -9,7 +9,7 @@ from typing import Any
 
 from psycopg import Connection
 
-from cortea import db
+from cortea import attribution, db
 from cortea.models import (
     ActorSuspect,
     ClusterKind,
@@ -464,6 +464,8 @@ def rollup_and_cluster(
                 top_share,
                 _pg_text_array(sorted(rules_set)),
                 _pg_text_array(top_ens),
+                final_actor_score,
+                is_prep_trap,
             )
         )
 
@@ -920,6 +922,8 @@ def rollup_and_cluster(
                     "top_counterparty_share",
                     "distinct_rules",
                     "sample_entries",
+                    "base_score",
+                    "base_preparer_trap",
                 ),
                 suspect_rows,
             )
@@ -946,6 +950,10 @@ def rollup_and_cluster(
                 ("cluster_id", "entry_number", "entry_score", "rank_in_cluster"),
                 cluster_entry_rows,
             )
+
+    if "pbc_documents" in tables:
+        attribution.sync_pbc_attribution(conn, schema_name, config=config)
+        suspects = list_suspects(conn, schema_name, limit=max(len(suspects) + 100, 250))
 
     return suspects, clusters
 
@@ -1000,7 +1008,14 @@ def list_suspects(
         SELECT actor_id, name, role_code, score, confidence_tier,
                preparer_trap_likely, declared_interest, pbc_documents_linked
         FROM actor_suspects
-        ORDER BY score DESC, actor_id ASC
+        ORDER BY
+            CASE confidence_tier
+                WHEN 'TIER_1_PROVEN' THEN 1
+                WHEN 'TIER_2_CORROBORATED' THEN 2
+                ELSE 3
+            END ASC,
+            score DESC,
+            actor_id ASC
         LIMIT %s
         """,
         (limit,),
@@ -1047,16 +1062,22 @@ def propose_sample(
     proposals: list[SampleProposal] = []
     for cid, kind, sample_entries, all_entries in rows:
         ordered = _dedupe_preserve(list(sample_entries or ()) + list(all_entries or ()))
-        selected = tuple(ordered[:max_per_cluster])
+        selected = ordered[:max_per_cluster]
         if not selected:
             continue
-        net_new = sum(1 for en in selected if en not in cached_entries)
+        uncached = [en for en in selected if en not in cached_entries]
+        cached = [en for en in selected if en in cached_entries]
+        prioritized = tuple(uncached + cached)
         proposals.append(
             SampleProposal(
                 cluster_id=str(cid),
                 kind=str(kind),
-                proposed_entry_numbers=selected,
-                net_new_unit_cost=net_new,
+                proposed_entry_numbers=prioritized,
+                net_new_unit_cost=len(uncached),
+                cached_entry_numbers=tuple(cached),
             )
         )
+    # Prioritize clusters that still require net-new PBC units ahead of fully-cached clusters
+    # while preserving descending cluster score within each group (Python sort is stable).
+    proposals.sort(key=lambda p: 0 if p.net_new_unit_cost > 0 else 1)
     return proposals

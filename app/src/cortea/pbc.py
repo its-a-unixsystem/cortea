@@ -20,7 +20,7 @@ import psycopg
 import pypdf
 from bs4 import BeautifulSoup
 
-from cortea import db
+from cortea import attribution, db
 from cortea.adapters.gateway import (
     AuditClueGateway,
     GatewayError,
@@ -808,7 +808,7 @@ def _load_verified_document(
 def _materialize_documents(
     conn: psycopg.Connection[Any], *, dataset: str, entries: list[str],
     gateway: AuditClueGateway, protocol: PbcProtocol, vault_dir: Path,
-) -> None:
+) -> list[str]:
     outcomes = conn.execute(
         "SELECT entry_number, response_json FROM pbc_entry_cache WHERE entry_number = ANY(%s)",
         (entries,),
@@ -819,6 +819,7 @@ def _materialize_documents(
             doc = _parse_doc_meta(raw_doc)
             docs.setdefault(doc.document_id, (entry, doc))
     existing = _cached_document_records(conn, list(docs))
+    materialized_ids: list[str] = []
     failed_pdf_docs: list[str] = []
     for doc_id, (entry, doc) in docs.items():
         if doc_id in existing:
@@ -863,11 +864,13 @@ def _materialize_documents(
         )
         conn.commit()
         receipt.unlink(missing_ok=True)
+        materialized_ids.append(doc_id)
     if failed_pdf_docs:
         if len(failed_pdf_docs) == 1:
             raise GatewayError(f"Could not read PBC document {failed_pdf_docs[0]!r} as PDF.")
         bad_list = ", ".join(repr(d) for d in failed_pdf_docs)
         raise GatewayError(f"Could not read PBC documents {bad_list} as PDF.")
+    return materialized_ids
 
 
 def _usage_counters(remote: Mapping[str, Any]) -> tuple[int, int | None]:
@@ -1017,11 +1020,17 @@ def execute_pbc_request(
             net_new_units += len(new_entries)
         tables.update(("pbc_entry_cache", "pbc_documents"))
 
-    _materialize_documents(
+    materialized_ids = _materialize_documents(
         conn, dataset=schema_name, entries=normalized, gateway=gateway,
         protocol=protocol, vault_dir=vault_dir,
     )
     all_docs = _load_cached_documents_for_entries(conn, normalized, tables)
+    sync_doc_ids = materialized_ids
+    if not sync_doc_ids and all_docs and "pbc_document_actors" not in tables:
+        sync_doc_ids = [d.document_id for d in all_docs]
+    if sync_doc_ids:
+        attribution.sync_pbc_attribution(conn, schema_name, document_ids=sync_doc_ids)
+        conn.commit()
     order = {entry: i for i, entry in enumerate(normalized)}
     all_docs.sort(key=lambda doc: (order[doc.entry_number], doc.document_id))
 

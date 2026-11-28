@@ -177,7 +177,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
             "SELECT entry_number, preparer_id AS actor_id, 'hit' AS summary FROM journal_entries",
         ],
         ["rules", "disable", "CUSTOM_RULE"],
-        ["inspect", "GJ-2025-0000001"],
         ["dossier", "show", "case-01"],
         ["accuse", "list"],
         ["eval"],

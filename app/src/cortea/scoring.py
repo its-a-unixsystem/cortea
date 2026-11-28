@@ -93,7 +93,9 @@ CREATE TABLE IF NOT EXISTS actor_suspects (
     top_counterparty TEXT,
     top_counterparty_share NUMERIC(6, 4) NOT NULL DEFAULT 0,
     distinct_rules TEXT[] NOT NULL DEFAULT '{}'::text[],
-    sample_entries TEXT[] NOT NULL DEFAULT '{}'::text[]
+    sample_entries TEXT[] NOT NULL DEFAULT '{}'::text[],
+    base_score NUMERIC(10, 2),
+    base_preparer_trap BOOLEAN
 );
 
 CREATE TABLE IF NOT EXISTS hypothesis_clusters (
@@ -119,6 +121,8 @@ CREATE INDEX IF NOT EXISTS idx_entry_risk_signals_entry ON entry_risk_signals (e
 CREATE INDEX IF NOT EXISTS idx_entry_risk_scores_final ON entry_risk_scores (final_score DESC);
 CREATE INDEX IF NOT EXISTS idx_actor_suspects_score ON actor_suspects (score DESC);
 CREATE INDEX IF NOT EXISTS idx_hypothesis_clusters_score ON hypothesis_clusters (score DESC);
+ALTER TABLE actor_suspects ADD COLUMN IF NOT EXISTS base_score NUMERIC(10, 2);
+ALTER TABLE actor_suspects ADD COLUMN IF NOT EXISTS base_preparer_trap BOOLEAN;
 """
 
 _FINDING_SIGNAL_MAP: dict[str, tuple[RuleBucket, float]] = {
