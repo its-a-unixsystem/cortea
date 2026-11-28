@@ -139,8 +139,10 @@ added there first, with its meaning. Icons always sit next to a text label
 ## 7. Behaviour
 - **Irreversible or metered actions** (PBC requests, accusations) open a confirm
   dialog that states the cost. The assistant can never run them alone.
-- Only the output is shown: the answer text (with a small table when useful). Tool
-  calls, queries and steps are not displayed; a spinner shows while the agent works.
+- The answer text comes first (with a small table when useful). While the agent works,
+  a status box lists its steps live (plain-English label, exact SQL or engine command,
+  rows, seconds). Under each answer the same steps stay in a collapsed
+  "How I worked it out" panel with result previews, so the auditor can check the work.
   Answers still name their sources in words (tables, entry IDs, document paths).
 - Errors appear next to the action that caused them, in `proven` colour with `error` icon.
 - Empty states give one clear next action.

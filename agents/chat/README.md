@@ -2,8 +2,8 @@
 
 Streamlit chat for the auditor. A Gemini **Chat Agent** answers questions about the
 company's books through the team's investigation engine (`app/`, the `cortea` CLI on
-PostgreSQL), shows only the answer
-(naming the tables and IDs it relied on), and never spends metered units or accuses anyone without a click.
+PostgreSQL), shows the answer
+(naming the tables and IDs it relied on) with its steps live and in a "How I worked it out" panel, and never spends metered units or accuses anyone without a click.
 
 Design rules: [DESIGN.md](DESIGN.md) (colours, IBM Plex fonts, Material Symbols icons).
 `tests/test_design.py` enforces them.

@@ -199,8 +199,14 @@ def slow_work(stage: str, job: dict, agent: ChatAgent, be, text_to_speak: str):
         except Exception as exc:  # noqa: BLE001 - shown in the chat
             return f"Loading failed: {type(exc).__name__}: {exc}"
     if stage == "answer":
+        live = job["live"]  # read by the page while this thread works
+
+        def on_step(step):
+            if all(s is not step for s in live):
+                live.append(step)
+
         try:
-            return agent.ask(job["text"])
+            return agent.ask(job["text"], on_step=on_step)
         except Exception as exc:  # noqa: BLE001 - shown in the chat as an error
             return Turn(text=f"Something went wrong ({type(exc).__name__}). Please ask again.", failed=True)
     if stage == "speak":
@@ -220,10 +226,15 @@ def run_stage(job: dict) -> None:
     elif stage in ("ingest", "answer", "speak"):
         target = conv()["messages"][job.get("msg_index", -1)] if stage == "speak" else None
         if "future" not in job:
+            job["live"] = []
             job["future"] = worker_pool().submit(slow_work, stage, job, get_agent(), backend(),
                                                  target["text"] if target else "")
         future = job["future"]
-        if stage != "speak":  # speech is quiet: the answer is already on screen
+        if stage == "answer":  # the agent's steps appear live while it works
+            with st.chat_message("assistant", avatar=icon("agent")):
+                with st.status(STAGE_LABEL[stage], expanded=True) as box:
+                    wait_for(future, live_steps(box, st.empty(), job["live"]))
+        elif stage != "speak":  # speech is quiet: the answer is already on screen
             with st.chat_message("assistant", avatar=icon("agent")):
                 with st.spinner(STAGE_LABEL[stage]):
                     wait_for(future)
@@ -255,13 +266,35 @@ def run_stage(job: dict) -> None:
         state().job = None
 
 
-def wait_for(future) -> None:
+def wait_for(future, on_tick=None) -> None:
     """Wait for a background step. The tiny placeholder update each tick lets Streamlit
     notice a Stop click (or any other click) right away instead of after the step."""
     tick = st.empty()
     while not future.done():
         tick.empty()
+        if on_tick:
+            on_tick()
         time.sleep(0.25)
+
+
+def live_steps(box, area, steps: list):
+    """Redraws the agent's steps inside the status box whenever one starts or finishes."""
+    shown = None
+
+    def tick():
+        nonlocal shown
+        now = [(s.label, s.ok) for s in steps]
+        if now == shown:
+            return
+        shown = now
+        running = next((s for s in reversed(steps) if s.ok is None), None)
+        box.update(label=f"{running.label}…" if running else STAGE_LABEL["answer"], expanded=True)
+        with area.container():
+            if not steps:
+                st.caption("Reading the question…")
+            for step in list(steps):
+                ui.agent_step(step)
+    return tick
 
 
 def stop_job() -> None:
@@ -286,8 +319,14 @@ def read_aloud(msg: dict) -> None:
 
 
 def render_turn(turn: Turn, key: str) -> None:
-    """Only the output is shown. Tool calls and queries stay in the agent (and its log),
-    not on screen; the only extra element is a confirmation for metered actions."""
+    """Under the answer: a collapsed "How I worked it out" panel with every step (queries,
+    engine commands, rows, time), then confirmations for metered actions."""
+    if turn.steps:
+        n = len(turn.steps)
+        with st.expander(f"How I worked it out · {n} step{'s' if n != 1 else ''} · {turn.seconds:.0f} s",
+                         icon=icon("log")):
+            for step in turn.steps:
+                ui.agent_step(step, show_preview=True)
     for i, action in enumerate(turn.pending):
         render_pending(action, f"{key}-p{i}")
 
