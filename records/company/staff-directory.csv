@@ -1,0 +1,355 @@
+Record,Staff directory
+Source,"Anron Manufacturing, Inc."
+Number,Staff directory
+
+Person ID,Employee no,Name,Title,Department,Site,Manager
+p-00001,392469,Anton P. Caldridge,Machine operator,Production,Launch-site integration bay,p-00019
+p-00002,906035,Priya L. Everridge,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00003,955421,Jude N. Bradcombe,Machine operator,Production,Vacuum test facility,p-00019
+p-00004,775694,Maria K. Radman,Production technician,Production,Launch-site integration bay,p-00019
+p-00005,284684,Peter L. Pemmore,Operations director,Operations,Head office,p-00066
+p-00006,214221,Jude B. Fairridge,Mission-integration specialist,Engineering,Launch-site integration bay,p-00060
+p-00007,342947,Bianca A. Elmfield,Planner,Planning,Launch-site integration bay,p-00349
+p-00008,600496,Casey N. Thornman,Mission-integration specialist,Engineering,Final assembly plant,p-00060
+p-00009,824392,Cyrus G. Stockley,Machine operator,Production,Vacuum test facility,p-00019
+p-00010,234433,Rafael N. Blackmore,Account executive,Sales,Head office,p-00089
+p-00011,163352,Nico J. Stockson,Production technician,Production,Launch-site integration bay,p-00019
+p-00012,325945,Omar S. Stockwick,Stores supervisor,Plant stores,Spares depot,p-00005
+p-00013,799886,Petra L. Ashton,Machine operator,Production,Fabrication plant,p-00019
+p-00014,731230,Rafael W. Northwood,Production technician,Production,Vacuum test facility,p-00019
+p-00015,731238,Mila C. Langcombe,Planner,Planning,Launch-site integration bay,p-00349
+p-00016,732216,Callum G. Mercombe,Planner,Planning,Spares depot,p-00349
+p-00017,523117,Petra Y. Fenby,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00018,729688,Robin C. Greenmore,Production technician,Production,Vacuum test facility,p-00019
+p-00019,685615,Callum E. Northwood,Department manager,Production,Final assembly plant,p-00005
+p-00020,270199,Priya K. Garton,Planner,Planning,Vacuum test facility,p-00202
+p-00021,505385,Chloe N. Caldbrook,Mission-integration specialist,Engineering,Vacuum test facility,p-00060
+p-00022,119093,Idris V. Halwell,Process engineer,Engineering,Vacuum test facility,p-00060
+p-00023,106504,Alex N. Blackton,Production technician,Production,Fabrication plant,p-00019
+p-00024,200969,Pavel N. Bradman,Machine operator,Production,Launch-site integration bay,p-00019
+p-00025,199671,Taylor D. Pemwick,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00026,317781,Robin P. Ashridge,Planner,Planning,Launch-site integration bay,p-00202
+p-00027,630807,Odile B. Elmworth,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00028,397214,Samuel W. Bexton,Production technician,Production,Launch-site integration bay,p-00019
+p-00029,949875,Rafael B. Radson,HR business partner,People,Head office,p-00005
+p-00030,861426,Aisha N. Stanford,Machine operator,Production,Final assembly plant,p-00019
+p-00031,645011,Robert S. Fenley,Planner,Planning,Final assembly plant,p-00349
+p-00032,949543,Bianca J. Marlstead,Machine operator,Production,Launch-site integration bay,p-00019
+p-00033,393840,Jamie N. Dunford,Machine operator,Production,Launch-site integration bay,p-00019
+p-00034,406887,Robin H. Garstead,Maintenance engineer,Maintenance,Launch-site integration bay,p-00117
+p-00035,693523,Quinn C. Aldcombe,Production technician,Production,Vacuum test facility,p-00019
+p-00036,496323,Quinn W. Weswick,Machine operator,Production,Spares depot,p-00019
+p-00037,405615,Taylor G. Fairworth,Machine operator,Production,Launch-site integration bay,p-00019
+p-00038,700018,Alex R. Thornton,Production technician,Production,Vacuum test facility,p-00019
+p-00039,633324,Felix R. Ashton,Machine operator,Production,Fabrication plant,p-00019
+p-00040,889909,Jamie T. Marlmore,Production technician,Production,Final assembly plant,p-00019
+p-00041,971208,Aisha R. Garcombe,Sales director,Sales,Head office,p-00066
+p-00042,722946,Jordan B. Garcombe,Process engineer,Engineering,Final assembly plant,p-00060
+p-00043,942837,Esme A. Evercombe,Quality inspector,Quality,Vacuum test facility,p-00105
+p-00044,691044,Tariq Y. Northcombe,Process engineer,Engineering,Fabrication plant,p-00060
+p-00045,173738,Priya B. Everbrook,Production technician,Production,Fabrication plant,p-00019
+p-00046,883686,Quinn E. Northley,Production technician,Production,Final assembly plant,p-00019
+p-00047,817351,Leila W. Kesford,Machine operator,Production,Spares depot,p-00019
+p-00048,283983,Susan K. Cromley,Machine operator,Production,Fabrication plant,p-00019
+p-00049,379334,Clara Y. Halton,Production technician,Production,Vacuum test facility,p-00019
+p-00050,390610,Quinn M. Wesley,Machine operator,Production,Fabrication plant,p-00019
+p-00051,904258,Victor Y. Merbrook,Production technician,Production,Vacuum test facility,p-00019
+p-00052,174564,Jonas L. Wesridge,Production technician,Production,Vacuum test facility,p-00019
+p-00053,699445,Omar F. Carrman,Account executive,Sales,Head office,p-00089
+p-00054,399664,Alex L. Carrstead,Production technician,Production,Vacuum test facility,p-00019
+p-00055,217124,Cyrus D. Draywick,Planner,Planning,Vacuum test facility,p-00349
+p-00056,846466,Pavel N. Blackbrook,Quality inspector,Quality,Final assembly plant,p-00105
+p-00057,320404,Arjun V. Stanridge,Production technician,Production,Final assembly plant,p-00019
+p-00058,476033,Mateo H. Bradbrook,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00059,434844,Tara W. Everson,Production technician,Production,Final assembly plant,p-00019
+p-00060,212958,Peter T. Greenmore,Department manager,Engineering,Vacuum test facility,p-00005
+p-00061,268521,Sofia G. Garbrook,Maintenance engineer,Maintenance,Spares depot,p-00117
+p-00062,627925,Aisha N. Thornmore,Machine operator,Production,Final assembly plant,p-00019
+p-00063,866609,Alex T. Hartby,Machine operator,Production,Spares depot,p-00019
+p-00064,145397,Kenji W. Everford,Production technician,Production,Fabrication plant,p-00019
+p-00065,650952,Aisha K. Drayford,Test and qualification engineer,Test and qualification,Launch-site integration bay,p-00277
+p-00066,209740,Robert E. Langman,Chief executive officer,Management,Head office,-
+p-00067,912431,Kofi K. Pemfield,Machine operator,Production,Fabrication plant,p-00019
+p-00068,433305,Hannah T. Hartwell,Quality inspector,Quality,Fabrication plant,p-00105
+p-00069,813889,Odile E. Kesson,Test and qualification engineer,Test and qualification,Spares depot,p-00277
+p-00070,153320,Bruno Y. Winson,Test and qualification engineer,Test and qualification,Spares depot,p-00277
+p-00071,140935,Hugo R. Garwick,Planner,Planning,Spares depot,p-00349
+p-00072,897811,Ingrid R. Northley,Quality inspector,Quality,Spares depot,p-00105
+p-00073,669556,Quinn K. Pemworth,Buyer,Procurement,Head office,p-00231
+p-00074,419874,Diego R. Oakmore,Process engineer,Engineering,Spares depot,p-00060
+p-00075,700101,Yuki J. Marlwell,Production technician,Production,Fabrication plant,p-00019
+p-00076,474952,Mei M. Marlson,Test and qualification engineer,Test and qualification,Final assembly plant,p-00277
+p-00077,366289,Robert J. Everwick,Production technician,Production,Vacuum test facility,p-00019
+p-00078,293868,Mila V. Northton,Production technician,Production,Launch-site integration bay,p-00019
+p-00079,187926,Jamie H. Ashton,Test and qualification engineer,Test and qualification,Spares depot,p-00277
+p-00080,410501,Yuki C. Bradstead,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00081,648208,Lucas F. Marlworth,HR business partner,People,Head office,p-00005
+p-00082,375004,Wei T. Cromwood,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00083,755800,Kofi P. Pemley,Production technician,Production,Fabrication plant,p-00019
+p-00084,926389,Esme Y. Hartman,Production technician,Production,Fabrication plant,p-00019
+p-00085,314609,Chloe B. Fairridge,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00086,606793,Signe B. Whitby,Production technician,Production,Fabrication plant,p-00019
+p-00087,893519,Anton T. Keswell,Machine operator,Production,Final assembly plant,p-00019
+p-00088,828073,Helen B. Oakfield,Payroll administrator,People,Head office,p-00108
+p-00089,187371,Signe H. Marlcombe,Regional sales manager,Sales,Head office,p-00041
+p-00090,238304,Nico N. Merley,Test and qualification engineer,Test and qualification,Fabrication plant,p-00277
+p-00091,612831,Dev S. Elmwood,Production technician,Production,Fabrication plant,p-00019
+p-00092,309265,Hugo G. Faircombe,Production technician,Production,Launch-site integration bay,p-00019
+p-00093,235895,Mei D. Ashmore,Production technician,Production,Final assembly plant,p-00019
+p-00094,126678,Jordan K. Oakford,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00095,970119,Lena A. Fenstead,Planner,Planning,Spares depot,p-00349
+p-00096,623597,Peter Y. Bradwell,Machine operator,Production,Final assembly plant,p-00019
+p-00097,973356,Nadia Y. Halby,Production technician,Production,Spares depot,p-00019
+p-00098,507675,Ingrid H. Radford,Test and qualification engineer,Test and qualification,Spares depot,p-00277
+p-00099,296374,Hannah F. Fairridge,Production technician,Production,Spares depot,p-00019
+p-00100,449164,Chloe B. Fenford,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00101,762152,Jordan A. Northford,Process engineer,Engineering,Final assembly plant,p-00060
+p-00102,554009,Jonas C. Fairley,Machine operator,Production,Fabrication plant,p-00019
+p-00103,642106,Bianca C. Caldford,Test and qualification engineer,Test and qualification,Fabrication plant,p-00277
+p-00104,810860,Odile C. Garley,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00105,903900,Nora S. Keston,Department manager,Quality,Spares depot,p-00005
+p-00106,420247,Lena N. Bexson,Planner,Planning,Vacuum test facility,p-00349
+p-00107,442280,Tessa S. Oakford,Production technician,Production,Spares depot,p-00019
+p-00108,294512,Andre P. Hartwood,Payroll manager,People,Head office,p-00209
+p-00109,157636,Tara K. Winman,Quality inspector,Quality,Launch-site integration bay,p-00105
+p-00110,538391,Emil H. Merworth,Mission-integration specialist,Engineering,Vacuum test facility,p-00060
+p-00111,682269,Petra A. Radmore,Quality inspector,Quality,Spares depot,p-00105
+p-00112,568925,Pavel A. Thornstead,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00113,409642,Oskar M. Winwood,Test and qualification engineer,Test and qualification,Final assembly plant,p-00277
+p-00114,220522,Robert C. Garworth,Mission-integration specialist,Engineering,Final assembly plant,p-00060
+p-00115,428802,Leslie K. Dunman,Account executive,Sales,Head office,p-00089
+p-00116,517787,Mei C. Blackfield,Production technician,Production,Launch-site integration bay,p-00019
+p-00117,168719,Aisha A. Langwell,Department manager,Maintenance,Vacuum test facility,p-00005
+p-00118,912379,Aisha T. Pemson,HR business partner,People,Head office,p-00005
+p-00119,505958,Lena P. Elmridge,Production technician,Production,Final assembly plant,p-00019
+p-00120,112282,Leila W. Bexwell,Machine operator,Production,Fabrication plant,p-00019
+p-00121,756258,Jordan E. Carrwick,Quality inspector,Quality,Fabrication plant,p-00105
+p-00122,258104,Ines E. Langridge,Machine operator,Production,Spares depot,p-00019
+p-00123,917970,Lucas H. Radfield,Production technician,Production,Spares depot,p-00019
+p-00124,752180,Robert E. Radford,Production technician,Production,Launch-site integration bay,p-00019
+p-00125,348866,Kofi L. Aldridge,Production technician,Production,Fabrication plant,p-00019
+p-00126,157195,Pavel V. Cromworth,Machine operator,Production,Final assembly plant,p-00019
+p-00127,518241,Elena S. Keswick,Production technician,Production,Spares depot,p-00019
+p-00128,664012,Omar V. Aldson,Machine operator,Production,Fabrication plant,p-00019
+p-00129,899021,Marcus W. Stockwood,Production technician,Production,Spares depot,p-00019
+p-00130,435666,Tariq S. Langford,Process engineer,Engineering,Fabrication plant,p-00060
+p-00131,608016,Aisha B. Blackman,Planner,Planning,Final assembly plant,p-00349
+p-00132,686440,Lena N. Langman,Production technician,Production,Vacuum test facility,p-00019
+p-00133,589494,Jamie M. Wesman,Maintenance engineer,Maintenance,Launch-site integration bay,p-00117
+p-00134,731099,Lena R. Northwell,Production technician,Production,Fabrication plant,p-00019
+p-00135,420840,Taylor R. Cromstead,Payroll administrator,People,Head office,p-00108
+p-00136,505207,Peter M. Dunwick,Quality inspector,Quality,Vacuum test facility,p-00105
+p-00137,843517,Anya J. Langman,Machine operator,Production,Spares depot,p-00019
+p-00138,708378,Amara N. Bexbrook,Production technician,Production,Spares depot,p-00019
+p-00139,949799,Freya G. Greenford,Production technician,Production,Fabrication plant,p-00019
+p-00140,324547,Rahul F. Hartwood,Field service technician,Field service,Head office,p-00339
+p-00141,655010,Zara T. Everbrook,Test and qualification engineer,Test and qualification,Launch-site integration bay,p-00277
+p-00142,775322,Nora D. Aldwell,Production technician,Production,Spares depot,p-00019
+p-00143,834371,Petra F. Aldford,Test and qualification engineer,Test and qualification,Launch-site integration bay,p-00277
+p-00144,421563,Aisha C. Bradton,Machine operator,Production,Launch-site integration bay,p-00019
+p-00145,876754,Amara Y. Pemson,Machine operator,Production,Fabrication plant,p-00019
+p-00146,184995,Helen E. Garson,Machine operator,Production,Launch-site integration bay,p-00019
+p-00147,904054,Leila H. Kesmore,Production technician,Production,Final assembly plant,p-00019
+p-00148,830653,Odile Y. Stanfield,Production technician,Production,Final assembly plant,p-00019
+p-00149,251858,Nico F. Northley,Machine operator,Production,Spares depot,p-00019
+p-00150,285844,Wei H. Ashson,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00151,724741,Jonas W. Caldfield,Payroll administrator,People,Head office,p-00108
+p-00152,416896,Kenji D. Oakley,Field service technician,Field service,Head office,p-00339
+p-00153,750684,Tara K. Drayfield,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00154,740041,Anton C. Bexmore,Process engineer,Engineering,Vacuum test facility,p-00060
+p-00155,521530,Tara C. Hartwood,Stores operative,Plant stores,Fabrication plant,p-00012
+p-00156,686884,Morgan T. Fairbrook,Accounts payable supervisor,Finance,Head office,p-00197
+p-00157,393330,Tariq P. Halwood,Machine operator,Production,Spares depot,p-00019
+p-00158,635562,Victor B. Bexwell,Mission-integration specialist,Engineering,Vacuum test facility,p-00060
+p-00159,233022,Aisha V. Blackwick,Accounts payable specialist,Finance,Head office,p-00156
+p-00160,997132,Peter G. Elmson,Payroll administrator,People,Head office,p-00108
+p-00161,288552,Grace M. Drayford,Account executive,Sales,Head office,p-00089
+p-00162,955462,Clara A. Greencombe,Planner,Planning,Spares depot,p-00202
+p-00163,634106,Jude C. Aldstead,Production technician,Production,Final assembly plant,p-00019
+p-00164,848275,Bianca G. Whitstead,Production technician,Production,Spares depot,p-00019
+p-00165,918840,Zara V. Garworth,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00166,124956,Rafael J. Halson,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00167,309334,Laura E. Winwood,Accounts receivable specialist,Finance,Head office,p-00197
+p-00168,880145,Tariq N. Hartton,Mission-integration specialist,Engineering,Vacuum test facility,p-00060
+p-00169,612422,Mei P. Hartson,Accounts payable specialist,Finance,Head office,p-00156
+p-00170,157015,Oskar A. Elmby,Quality inspector,Quality,Final assembly plant,p-00105
+p-00171,405218,Emil P. Northton,Production technician,Production,Vacuum test facility,p-00019
+p-00172,843373,Diego L. Carrson,Process engineer,Engineering,Fabrication plant,p-00060
+p-00173,931845,Avery D. Aldbrook,Production technician,Production,Spares depot,p-00019
+p-00174,778537,Quinn P. Kesley,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00175,596744,Nora B. Halton,Planner,Planning,Vacuum test facility,p-00202
+p-00176,709070,Leslie V. Keswick,Mission-integration specialist,Engineering,Fabrication plant,p-00060
+p-00177,204357,Freya S. Blackcombe,Planner,Planning,Vacuum test facility,p-00349
+p-00178,184731,Quinn D. Halworth,Machine operator,Production,Vacuum test facility,p-00019
+p-00179,541303,Diego C. Blackley,Account executive,Sales,Head office,p-00089
+p-00180,197799,Aisha Y. Greenmore,Production technician,Production,Final assembly plant,p-00019
+p-00181,203257,Yuki L. Halwood,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00182,549362,Sofia W. Carrby,Machine operator,Production,Spares depot,p-00019
+p-00183,432720,Leila Y. Fairley,Machine operator,Production,Fabrication plant,p-00019
+p-00184,796663,Freya B. Winley,Production technician,Production,Final assembly plant,p-00019
+p-00185,120040,Omar W. Stockridge,Machine operator,Production,Final assembly plant,p-00019
+p-00186,851406,Tomas K. Aldwood,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00187,191937,Hannah B. Halstead,Machine operator,Production,Fabrication plant,p-00019
+p-00188,835340,Susan J. Dunworth,Production technician,Production,Fabrication plant,p-00019
+p-00189,840311,Hugo H. Everridge,Process engineer,Engineering,Spares depot,p-00060
+p-00190,990955,Marcus E. Elmton,Process engineer,Engineering,Spares depot,p-00060
+p-00191,981204,Rahul L. Draywell,Machine operator,Production,Final assembly plant,p-00019
+p-00192,261435,Dana H. Radton,Stores operative,Plant stores,Spares depot,p-00012
+p-00193,346807,Anya W. Ashby,Maintenance engineer,Maintenance,Spares depot,p-00117
+p-00194,112460,Yuki Y. Blackford,Machine operator,Production,Vacuum test facility,p-00019
+p-00195,987900,Bianca N. Greenridge,Production technician,Production,Launch-site integration bay,p-00019
+p-00196,846274,Quinn G. Aldwell,Production technician,Production,Fabrication plant,p-00019
+p-00197,269308,Kofi D. Mercombe,Finance manager,Finance,Head office,p-00209
+p-00198,158341,Clara Y. Whitson,Production technician,Production,Vacuum test facility,p-00019
+p-00199,163469,Rahul T. Drayworth,Production technician,Production,Spares depot,p-00019
+p-00200,434250,Bianca E. Dunwell,Production technician,Production,Vacuum test facility,p-00019
+p-00201,839545,Tariq N. Wesridge,Machine operator,Production,Vacuum test facility,p-00019
+p-00202,452148,Nico D. Garfield,Department manager,Planning,Vacuum test facility,p-00005
+p-00203,329465,Taylor N. Cromley,Payroll administrator,People,Head office,p-00108
+p-00204,828530,Hugo K. Whitworth,Production technician,Production,Fabrication plant,p-00019
+p-00205,137203,Aisha N. Wesby,Machine operator,Production,Spares depot,p-00019
+p-00206,919944,Priya M. Fenwood,Machine operator,Production,Final assembly plant,p-00019
+p-00207,472046,Grace P. Fenman,Production technician,Production,Vacuum test facility,p-00019
+p-00208,887396,Tessa D. Thornworth,Production technician,Production,Spares depot,p-00019
+p-00209,295883,Jordan G. Thornbrook,Financial controller,Finance,Head office,p-00262
+p-00210,180169,Mila F. Bradton,Field service technician,Field service,Head office,p-00339
+p-00211,726368,Victor B. Draycombe,Machine operator,Production,Final assembly plant,p-00019
+p-00212,554626,Chloe A. Oakworth,Machine operator,Production,Fabrication plant,p-00019
+p-00213,999177,Jonas G. Aldcombe,Process engineer,Engineering,Vacuum test facility,p-00060
+p-00214,818466,Robert S. Langridge,Production technician,Production,Final assembly plant,p-00019
+p-00215,543555,Casey C. Bradley,Maintenance engineer,Maintenance,Spares depot,p-00117
+p-00216,627801,Morgan A. Garley,Machine operator,Production,Fabrication plant,p-00019
+p-00217,508410,Dev P. Aldridge,Mission-integration specialist,Engineering,Launch-site integration bay,p-00060
+p-00218,837529,Diego P. Greenwell,Production technician,Production,Vacuum test facility,p-00019
+p-00219,468661,Nora L. Fenfield,Quality inspector,Quality,Fabrication plant,p-00105
+p-00220,152750,Rafael G. Blackwood,Production technician,Production,Vacuum test facility,p-00019
+p-00221,245403,Tessa D. Wescombe,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00222,333946,Victor M. Thornridge,Machine operator,Production,Vacuum test facility,p-00019
+p-00223,674231,Morgan J. Halwood,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00224,896298,Esme Y. Pemley,Planner,Planning,Vacuum test facility,p-00202
+p-00225,572749,Petra T. Stanworth,Mission-integration specialist,Engineering,Fabrication plant,p-00060
+p-00226,701836,Leslie E. Bradwell,Machine operator,Production,Spares depot,p-00019
+p-00227,807376,Dana F. Kesridge,Machine operator,Production,Spares depot,p-00019
+p-00228,613505,Anton D. Everby,Machine operator,Production,Spares depot,p-00019
+p-00229,884326,Sofia A. Langwick,Production technician,Production,Final assembly plant,p-00019
+p-00230,233053,Felix L. Elmmore,Planner,Planning,Spares depot,p-00202
+p-00231,113360,Wei H. Fenton,Procurement director,Procurement,Head office,p-00005
+p-00232,390268,Hugo A. Merwell,Production technician,Production,Spares depot,p-00019
+p-00233,441798,Amara K. Northmore,Planner,Planning,Spares depot,p-00202
+p-00234,429549,Nico J. Draywood,Production technician,Production,Launch-site integration bay,p-00019
+p-00235,659127,Arjun K. Everley,Machine operator,Production,Spares depot,p-00019
+p-00236,988203,Vera H. Marlcombe,Treasury manager,Finance,Head office,p-00262
+p-00237,572567,Cyrus W. Merby,Machine operator,Production,Spares depot,p-00019
+p-00238,551893,Tomas S. Everton,Production technician,Production,Launch-site integration bay,p-00019
+p-00239,101399,Susan G. Fenwell,Machine operator,Production,Launch-site integration bay,p-00019
+p-00240,324028,Andre F. Langfield,Production technician,Production,Spares depot,p-00019
+p-00241,920953,Nico B. Drayby,Planner,Planning,Spares depot,p-00349
+p-00242,889365,Yuki V. Draywick,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00243,628023,Anton L. Thornwick,Account executive,Sales,Head office,p-00089
+p-00244,783727,Fatima L. Fenstead,Maintenance engineer,Maintenance,Launch-site integration bay,p-00117
+p-00245,158096,Nora L. Oakford,Buyer,Procurement,Head office,p-00231
+p-00246,869121,Mila A. Dunby,Machine operator,Production,Fabrication plant,p-00019
+p-00247,703200,Bianca T. Elmbrook,Quality inspector,Quality,Vacuum test facility,p-00105
+p-00248,684593,Mila L. Northford,Quality inspector,Quality,Spares depot,p-00105
+p-00249,804159,Riley A. Draymore,Process engineer,Engineering,Launch-site integration bay,p-00060
+p-00250,936489,Jamie M. Dunman,Planner,Planning,Final assembly plant,p-00349
+p-00251,675576,Amara S. Cromley,Test and qualification engineer,Test and qualification,Final assembly plant,p-00277
+p-00252,835214,Sofia C. Carrton,Planner,Planning,Vacuum test facility,p-00349
+p-00253,654242,Kenji H. Stanman,Process engineer,Engineering,Final assembly plant,p-00060
+p-00254,805018,Emil V. Fenridge,Planner,Planning,Spares depot,p-00349
+p-00255,856210,Robin P. Fenfield,Field service technician,Field service,Head office,p-00339
+p-00256,654054,Laura C. Crommore,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00257,620901,Esme D. Northwell,Field service technician,Field service,Head office,p-00339
+p-00258,723684,Bruno C. Aldwell,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00259,942120,Felix F. Aldman,Production technician,Production,Final assembly plant,p-00019
+p-00260,873503,Tara T. Langstead,Production technician,Production,Launch-site integration bay,p-00019
+p-00261,942901,Riley M. Elmstead,Machine operator,Production,Vacuum test facility,p-00019
+p-00262,850229,Mateo Y. Thornley,Chief financial officer,Finance,Head office,p-00066
+p-00263,422494,Tara K. Northford,Production technician,Production,Fabrication plant,p-00019
+p-00264,312624,Mei G. Drayford,Field service technician,Field service,Head office,p-00339
+p-00265,153420,Fatima W. Winwick,Stores operative,Plant stores,Spares depot,p-00012
+p-00266,215258,Jude F. Fairmore,Quality inspector,Quality,Spares depot,p-00105
+p-00267,298108,Leila Y. Stanman,Machine operator,Production,Fabrication plant,p-00019
+p-00268,777853,Dev Y. Ashby,Machine operator,Production,Final assembly plant,p-00019
+p-00269,351462,Dev B. Greenley,Account executive,Sales,Head office,p-00089
+p-00270,471095,Susan W. Bexwood,Production technician,Production,Launch-site integration bay,p-00019
+p-00271,685283,Nico C. Evermore,Planner,Planning,Spares depot,p-00202
+p-00272,156744,Tomas S. Whitbrook,Machine operator,Production,Spares depot,p-00019
+p-00273,234996,Dev D. Elmby,Machine operator,Production,Final assembly plant,p-00019
+p-00274,542106,Robert R. Dunworth,Machine operator,Production,Final assembly plant,p-00019
+p-00275,734148,Samuel W. Cromwood,Planner,Planning,Spares depot,p-00202
+p-00276,927633,Kofi A. Marlridge,Process engineer,Engineering,Spares depot,p-00060
+p-00277,126749,Vera D. Cromton,Department manager,Test and qualification,Launch-site integration bay,p-00005
+p-00278,465305,Dev K. Mercombe,Accounts receivable specialist,Finance,Head office,p-00197
+p-00279,254860,Morgan D. Weswick,Machine operator,Production,Spares depot,p-00019
+p-00280,241709,Emil F. Winbrook,Maintenance engineer,Maintenance,Vacuum test facility,p-00117
+p-00281,602960,Anya C. Greenton,Production technician,Production,Spares depot,p-00019
+p-00282,545635,Aisha Y. Keston,Quality inspector,Quality,Fabrication plant,p-00105
+p-00283,831509,Taylor P. Blackmore,Production technician,Production,Vacuum test facility,p-00019
+p-00284,979870,Tomas N. Blackstead,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00285,353475,Hugo K. Radson,Machine operator,Production,Spares depot,p-00019
+p-00286,821582,Anton E. Stanmore,Production technician,Production,Vacuum test facility,p-00019
+p-00287,354390,Sofia B. Radcombe,Machine operator,Production,Vacuum test facility,p-00019
+p-00288,166947,Mei T. Winwood,Production technician,Production,Final assembly plant,p-00019
+p-00289,951549,Mila P. Fairridge,Machine operator,Production,Final assembly plant,p-00019
+p-00290,795155,Cyrus D. Langbrook,Machine operator,Production,Fabrication plant,p-00019
+p-00291,682009,Marcus N. Fairwick,Production technician,Production,Fabrication plant,p-00019
+p-00292,452608,Hugo J. Winridge,Machine operator,Production,Spares depot,p-00019
+p-00293,286351,Clara N. Merwell,General ledger accountant,Finance,Head office,p-00197
+p-00294,748821,Bruno L. Caldworth,Buyer,Procurement,Head office,p-00231
+p-00295,836858,Aisha E. Carrmore,Machine operator,Production,Spares depot,p-00019
+p-00296,341779,Avery V. Northson,Process engineer,Engineering,Final assembly plant,p-00060
+p-00297,498020,Helen J. Marlstead,Machine operator,Production,Spares depot,p-00019
+p-00298,366124,Kenji D. Blackman,Test and qualification engineer,Test and qualification,Final assembly plant,p-00277
+p-00299,543810,Tomas H. Everman,Machine operator,Production,Final assembly plant,p-00019
+p-00300,192448,Lena Y. Ashford,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00301,426596,Diego T. Stanwood,Account executive,Sales,Head office,p-00089
+p-00302,159419,Riley A. Whitton,Payroll administrator,People,Head office,p-00108
+p-00303,788525,Ines L. Whitford,Machine operator,Production,Fabrication plant,p-00019
+p-00304,685758,Nadia M. Everbrook,Production technician,Production,Fabrication plant,p-00019
+p-00305,272867,Peter Y. Fenridge,Production technician,Production,Final assembly plant,p-00019
+p-00306,761860,Idris T. Bexley,Production technician,Production,Fabrication plant,p-00019
+p-00307,528786,Wei G. Elmby,Production technician,Production,Vacuum test facility,p-00019
+p-00308,991052,Fatima W. Oakmore,Production technician,Production,Vacuum test facility,p-00019
+p-00309,751920,Mateo D. Garwick,Field service technician,Field service,Head office,p-00339
+p-00310,368229,Odile K. Stockbrook,Machine operator,Production,Final assembly plant,p-00019
+p-00311,930809,Ivan N. Ashwood,Process engineer,Engineering,Final assembly plant,p-00060
+p-00312,152271,Sofia R. Winridge,Mission-integration specialist,Engineering,Fabrication plant,p-00060
+p-00313,129324,Casey F. Greenmore,Machine operator,Production,Final assembly plant,p-00019
+p-00314,491963,Jamie P. Whitcombe,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00315,140453,Tomas P. Caldbrook,Maintenance engineer,Maintenance,Spares depot,p-00117
+p-00316,642826,Nadia R. Ashwell,Quality inspector,Quality,Final assembly plant,p-00105
+p-00317,481815,Elena D. Halwood,Machine operator,Production,Spares depot,p-00019
+p-00318,562695,Maria S. Thornman,HR business partner,People,Head office,p-00005
+p-00319,903010,Arjun D. Dunridge,Production technician,Production,Fabrication plant,p-00019
+p-00320,968849,Arjun D. Kesford,Test and qualification engineer,Test and qualification,Launch-site integration bay,p-00277
+p-00321,873587,Omar C. Thornridge,Machine operator,Production,Final assembly plant,p-00019
+p-00322,759396,Leslie V. Hartwick,Planner,Planning,Final assembly plant,p-00349
+p-00323,239704,Leila C. Carrson,Machine operator,Production,Spares depot,p-00019
+p-00324,958767,Dana B. Northcombe,Process engineer,Engineering,Fabrication plant,p-00060
+p-00325,473017,Fatima K. Oakwick,Mission-integration specialist,Engineering,Fabrication plant,p-00060
+p-00326,361099,Cyrus C. Halworth,General ledger accountant,Finance,Head office,p-00197
+p-00327,199362,Felix C. Langwood,Machine operator,Production,Final assembly plant,p-00019
+p-00328,238421,Grace B. Elmwood,Machine operator,Production,Final assembly plant,p-00019
+p-00329,666255,Jamie M. Garwell,Quality inspector,Quality,Final assembly plant,p-00105
+p-00330,900294,Nico W. Carrworth,Mission-integration specialist,Engineering,Final assembly plant,p-00060
+p-00331,749895,Kenji B. Thornstead,Production technician,Production,Spares depot,p-00019
+p-00332,852885,Emil C. Blackbrook,Maintenance engineer,Maintenance,Final assembly plant,p-00117
+p-00333,452968,Anya N. Stockford,HR business partner,People,Head office,p-00005
+p-00334,932087,Alex D. Everman,Maintenance engineer,Maintenance,Fabrication plant,p-00117
+p-00335,351609,Jonas C. Langson,Production technician,Production,Fabrication plant,p-00019
+p-00336,364517,Tessa M. Whitcombe,Machine operator,Production,Spares depot,p-00019
+p-00337,347602,Leslie R. Langworth,Machine operator,Production,Final assembly plant,p-00019
+p-00338,644237,Ivan D. Carrworth,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00339,414196,Emil K. Merwood,Department manager,Field service,Vacuum test facility,p-00005
+p-00340,770089,Fatima D. Oakby,Field service technician,Field service,Head office,p-00339
+p-00341,439846,Callum D. Langford,Production technician,Production,Launch-site integration bay,p-00019
+p-00342,743480,Helen D. Marlman,Production technician,Production,Final assembly plant,p-00019
+p-00343,170658,Lucas K. Fairmore,HR business partner,People,Head office,p-00005
+p-00344,705102,Robert Y. Fairman,Production technician,Production,Spares depot,p-00019
+p-00345,162715,Kofi T. Elmfield,Machine operator,Production,Final assembly plant,p-00019
+p-00346,555488,Taylor N. Cromton,Mission-integration specialist,Engineering,Spares depot,p-00060
+p-00347,317218,Mateo C. Dunby,Machine operator,Production,Spares depot,p-00019
+p-00348,858018,Robin V. Carrman,Machine operator,Production,Fabrication plant,p-00019
+p-00349,673733,Lena T. Winley,Department manager,Planning,Final assembly plant,p-00005
+p-00350,855127,Marcus K. Bradbrook,Mission-integration specialist,Engineering,Final assembly plant,p-00060

@@ -1,0 +1,711 @@
+Record,Item master data
+Source,"Anron Manufacturing, Inc."
+Number,Item master data
+Page,1
+Further pages,no
+
+Item,Description,Unit,Standard cost,Stocked at,Reorder quantity
+P-01,Vacuum-rated housing Mk I,each,174.91,SITE-07,274
+P-02,Anchoring system Mk IV,each,74.90,SITE-07,284
+P-03,Thruster assembly Mk IV,each,138.09,SITE-07,340
+P-04,Spare parts kit Mk III,each,93.19,SITE-07,381
+P-05,Thruster assembly Mk II,each,67.95,SITE-07,52
+P-06,Regolith drill Mk I,each,61.98,SITE-07,323
+P-07,Ore sorter Mk IV,each,196.46,SITE-07,108
+P-08,Survey sensor package Mk IV,each,55.80,SITE-07,132
+P-09,Tether system Mk II,each,60.49,SITE-07,219
+P-10,Survey sensor package Mk I,each,81.63,SITE-07,53
+P-11,Vacuum-rated housing Mk IV,each,49.63,SITE-07,360
+P-12,Spare parts kit Mk II,each,89.67,SITE-07,233
+S00002-01,Bearing housing Heavy duty,each,9.42,SITE-02,376
+S00002-02,Bearing housing Type B,each,46.22,SITE-05,289
+S00002-03,Dry-film lubricant kit Type A,each,6.59,SITE-04,13
+S00002-04,Roller bearing Series 4,each,20.86,SITE-03,209
+S00002-05,Roller bearing Series 2,each,15.40,SITE-05,280
+S00002-06,Vacuum-rated ball bearing Standard,each,61.10,SITE-03,259
+S00003-01,Nickel alloy bar Grade 2,kg,58.36,SITE-06,75
+S00003-02,Titanium alloy plate Grade 5,kg,17.90,SITE-05,281
+S00003-03,Tungsten rod Grade 1,kg,54.31,SITE-04,113
+S00003-04,Aluminium-lithium sheet Grade 5,kg,46.34,SITE-07,361
+S00003-05,Nickel alloy bar Grade 5,kg,21.15,SITE-03,193
+S00003-06,Tungsten rod Grade 2,kg,31.23,SITE-06,251
+S00005-01,Hex bolt M10,box,76.51,SITE-05,265
+S00005-02,Lock nut M8,box,43.13,SITE-02,77
+S00005-03,Hex bolt M6,box,4.57,SITE-05,47
+S00005-04,Lock nut M12,box,37.56,SITE-03,166
+S00007-01,Rotary actuator Standard,each,123.92,SITE-03,69
+S00007-02,Harmonic drive Type B,each,77.91,SITE-07,269
+S00007-03,Linear actuator Heavy duty,each,7.20,SITE-02,59
+S00007-04,Stepper motor Heavy duty,each,21.85,SITE-02,206
+S00008-01,Lidar window Type B,each,22.47,SITE-02,58
+S00008-02,Star tracker baffle Series 2,each,21.00,SITE-03,119
+S00008-03,Lidar window Standard,each,29.70,SITE-07,115
+S00008-04,Spectrometer grating Type A,each,9.26,SITE-04,167
+S00008-05,Survey camera lens Type B,each,16.27,SITE-07,231
+S00010-01,Propellant valve Type A,each,13.23,SITE-03,190
+S00010-02,Pressure regulator Standard,each,27.21,SITE-04,338
+S00010-03,Propellant valve Standard,each,9.48,SITE-06,252
+S00010-04,Feed line assembly Series 2,each,12.92,SITE-03,388
+S00010-05,Pressure regulator Heavy duty,each,20.20,SITE-06,64
+S00011-01,Survey camera lens Standard,each,44.18,SITE-02,385
+S00011-02,Spectrometer grating Series 2,each,63.25,SITE-03,372
+S00011-03,Lidar window Standard,each,13.62,SITE-06,377
+S00011-04,Star tracker baffle Series 4,each,50.55,SITE-04,79
+S00013-01,Tether fibre spool Grade 5,kg,15.68,SITE-07,147
+S00013-02,Honeycomb core Grade 5,kg,7.01,SITE-02,91
+S00013-03,Carbon fibre panel Series 2,each,12.62,SITE-04,241
+S00013-04,Carbon fibre panel Type A,each,42.24,SITE-07,101
+S00013-05,Tether fibre spool Grade 1,kg,8.48,SITE-05,118
+S00014-01,Elastomer O-ring set Series 4,box,13.99,SITE-05,131
+S00014-02,Elastomer O-ring set Series 2,box,10.69,SITE-02,326
+S00014-03,Bellows seal Series 2,each,197.21,SITE-06,350
+S00014-04,Metal C-seal Type A,each,158.51,SITE-07,85
+S00014-05,Metal C-seal Standard,each,16.96,SITE-07,23
+S00014-06,Flange gasket Series 2,box,25.15,SITE-03,225
+S00016-01,Power converter module Series 2,each,38.02,SITE-05,123
+S00016-02,Wiring harness Series 2,each,79.40,SITE-06,200
+S00016-03,Sensor interface board Type A,box,57.36,SITE-06,385
+S00016-04,Wiring harness Heavy duty,each,20.47,SITE-02,39
+S00016-05,Radiation-tolerant controller Grade 2,kg,94.39,SITE-05,87
+S00016-06,Power converter module Type B,each,45.61,SITE-03,389
+S00017-01,Flange gasket Series 4,box,58.05,SITE-06,353
+S00017-02,Flange gasket Series 2,box,19.94,SITE-06,135
+S00017-03,Elastomer O-ring set Series 2,box,15.95,SITE-04,299
+S00019-01,Vacuum-rated ball bearing Type A,each,54.82,SITE-03,193
+S00019-02,Roller bearing Heavy duty,each,8.45,SITE-05,274
+S00019-03,Bearing housing Standard,each,357.37,SITE-03,271
+S00019-04,Dry-film lubricant kit Type B,each,298.03,SITE-04,10
+S00019-05,Vacuum-rated ball bearing Series 2,each,94.65,SITE-02,132
+S00020-01,Heat pipe Standard,each,44.98,SITE-04,304
+S00020-02,Thermal strap Heavy duty,each,15.56,SITE-02,176
+S00020-03,Radiator panel Standard,each,14.54,SITE-06,22
+S00020-04,Multilayer insulation blanket Type B,each,17.94,SITE-05,31
+S00020-05,Multilayer insulation blanket Heavy duty,each,19.81,SITE-07,370
+S00020-06,Radiator panel Heavy duty,each,444.43,SITE-03,210
+S00022-01,Washer M6,box,13.61,SITE-04,229
+S00022-02,Rivet M10,box,74.23,SITE-05,204
+S00022-03,Hex bolt M10,box,196.13,SITE-03,258
+S00022-04,Lock nut M8,box,31.92,SITE-05,313
+S00022-05,Rivet M8,box,25.82,SITE-03,153
+S00026-01,Nickel alloy bar Grade 1,kg,35.32,SITE-04,296
+S00026-02,Aluminium-lithium sheet Grade 2,kg,72.70,SITE-05,260
+S00026-03,Aluminium-lithium sheet Grade 5,kg,5.58,SITE-02,12
+S00026-04,Titanium alloy plate Grade 2,kg,3.95,SITE-06,260
+S00031-01,Elastomer O-ring set Series 2,box,42.40,SITE-06,49
+S00031-02,Metal C-seal Type A,each,27.98,SITE-07,177
+S00031-03,Bellows seal Type A,each,27.21,SITE-04,212
+S00031-04,Bellows seal Heavy duty,each,30.28,SITE-05,340
+S00031-05,Flange gasket Type A,box,7.42,SITE-05,75
+S00031-06,Metal C-seal Series 4,each,21.74,SITE-05,390
+S00034-01,Heat pipe Heavy duty,each,82.47,SITE-03,61
+S00034-02,Heat pipe Standard,each,58.87,SITE-07,273
+S00034-03,Radiator panel Standard,each,101.97,SITE-03,10
+S00034-04,Thermal strap Type B,each,14.88,SITE-05,363
+S00039-01,Aluminium-lithium sheet Grade 5,kg,24.90,SITE-07,151
+S00039-02,Nickel alloy bar Grade 2,kg,50.21,SITE-06,191
+S00039-03,Nickel alloy bar Grade 5,kg,53.07,SITE-04,297
+S00039-04,Tungsten rod Grade 2,kg,138.83,SITE-02,231
+S00039-05,Tungsten rod Grade 5,kg,119.41,SITE-05,278
+S00041-01,Nickel alloy bar Grade 2,kg,88.47,SITE-04,391
+S00041-02,Titanium alloy plate Grade 5,kg,31.98,SITE-07,362
+S00041-03,Aluminium-lithium sheet Grade 1,kg,39.89,SITE-07,394
+S00041-04,Titanium alloy plate Grade 2,kg,8.86,SITE-07,56
+S00042-01,Heat pipe Heavy duty,each,6.52,SITE-03,75
+S00042-02,Radiator panel Standard,each,44.91,SITE-03,16
+S00042-03,Thermal strap Heavy duty,each,112.35,SITE-05,316
+S00042-04,Radiator panel Type A,each,145.64,SITE-05,374
+S00042-05,Multilayer insulation blanket Series 4,each,33.65,SITE-04,155
+S00042-06,Heat pipe Type B,each,25.94,SITE-06,252
+S00044-01,Multilayer insulation blanket Standard,each,18.95,SITE-06,356
+S00044-02,Multilayer insulation blanket Type B,each,11.99,SITE-04,97
+S00044-03,Thermal strap Type B,each,17.21,SITE-05,336
+S00044-04,Thermal strap Heavy duty,each,6.17,SITE-05,247
+S00044-05,Radiator panel Standard,each,23.49,SITE-03,190
+S00049-01,Honeycomb core Grade 1,kg,15.82,SITE-06,17
+S00049-02,Prepreg roll Grade 1,kg,80.62,SITE-06,182
+S00049-03,Tether fibre spool Grade 5,kg,33.03,SITE-07,223
+S00053-01,Elastomer O-ring set Standard,box,11.50,SITE-04,383
+S00053-02,Elastomer O-ring set Series 4,box,22.36,SITE-06,335
+S00053-03,Metal C-seal Type B,each,39.46,SITE-05,369
+S00053-04,Bellows seal Type B,each,36.22,SITE-03,289
+S00054-01,Star tracker baffle Series 2,each,34.80,SITE-03,294
+S00054-02,Spectrometer grating Type B,each,68.21,SITE-05,240
+S00054-03,Survey camera lens Type A,each,53.04,SITE-04,187
+S00055-01,Battery cell pack Standard,each,44.32,SITE-05,274
+S00055-02,Power bus bar Grade 1,kg,39.35,SITE-05,308
+S00055-03,Battery cell pack Series 4,each,41.67,SITE-02,36
+S00055-04,Charge controller Grade 1,kg,12.45,SITE-06,161
+S00057-01,Honeycomb core Grade 1,kg,20.34,SITE-07,235
+S00057-02,Prepreg roll Grade 1,kg,6.71,SITE-02,391
+S00057-03,Tether fibre spool Grade 1,kg,90.85,SITE-02,302
+S00057-04,Carbon fibre panel Heavy duty,each,27.88,SITE-02,10
+S00057-05,Honeycomb core Grade 2,kg,43.26,SITE-05,333
+S00058-01,Charge controller Grade 2,kg,176.25,SITE-03,93
+S00058-02,Power bus bar Grade 2,kg,183.43,SITE-03,188
+S00058-03,Power bus bar Grade 1,kg,38.38,SITE-06,89
+S00058-04,Solar array panel Series 2,each,118.16,SITE-04,275
+S00058-05,Battery cell pack Type B,each,192.43,SITE-05,124
+S00058-06,Charge controller Grade 1,kg,145.23,SITE-02,143
+S00059-01,Feed line assembly Series 2,each,188.51,SITE-07,276
+S00059-02,Thruster nozzle blank Series 2,each,84.32,SITE-04,234
+S00059-03,Pressure regulator Heavy duty,each,27.36,SITE-04,143
+S00060-01,Titanium alloy plate Grade 2,kg,93.90,SITE-03,282
+S00060-02,Aluminium-lithium sheet Grade 1,kg,3.50,SITE-06,106
+S00060-03,Titanium alloy plate Grade 5,kg,7.22,SITE-06,248
+S00061-01,Tungsten rod Grade 5,kg,60.05,SITE-05,200
+S00061-02,Aluminium-lithium sheet Grade 5,kg,9.92,SITE-03,267
+S00061-03,Titanium alloy plate Grade 2,kg,137.20,SITE-03,17
+S00061-04,Titanium alloy plate Grade 5,kg,38.24,SITE-06,368
+S00061-05,Nickel alloy bar Grade 2,kg,75.46,SITE-06,87
+S00061-06,Nickel alloy bar Grade 5,kg,8.84,SITE-06,160
+S00065-01,Sensor interface board Series 4,box,12.95,SITE-06,147
+S00065-02,Wiring harness Series 2,each,86.99,SITE-02,201
+S00065-03,Radiation-tolerant controller Grade 2,kg,16.28,SITE-02,119
+S00065-04,Wiring harness Heavy duty,each,100.17,SITE-04,137
+S00066-01,Tether fibre spool Grade 2,kg,17.17,SITE-03,330
+S00066-02,Prepreg roll Grade 5,kg,29.30,SITE-02,397
+S00066-03,Tether fibre spool Grade 5,kg,17.64,SITE-03,311
+S00066-04,Carbon fibre panel Series 2,each,22.78,SITE-02,196
+S00066-05,Honeycomb core Grade 1,kg,46.37,SITE-03,95
+S00067-01,Metal C-seal Type A,each,7.41,SITE-05,146
+S00067-02,Bellows seal Standard,each,90.09,SITE-06,225
+S00067-03,Bellows seal Type A,each,50.88,SITE-02,208
+S00067-04,Metal C-seal Type B,each,58.95,SITE-05,348
+S00072-01,Harmonic drive Type A,each,21.73,SITE-06,357
+S00072-02,Rotary actuator Type B,each,8.94,SITE-06,74
+S00072-03,Stepper motor Heavy duty,each,59.78,SITE-03,190
+S00072-04,Rotary actuator Standard,each,39.32,SITE-07,299
+S00072-05,Linear actuator Type B,each,10.35,SITE-06,361
+S00073-01,Charge controller Grade 1,kg,97.30,SITE-03,241
+S00073-02,Power bus bar Grade 5,kg,43.87,SITE-07,298
+S00073-03,Solar array panel Type A,each,97.44,SITE-06,171
+S00073-04,Battery cell pack Type B,each,83.83,SITE-03,298
+S00073-05,Battery cell pack Series 4,each,38.31,SITE-04,384
+S00073-06,Solar array panel Heavy duty,each,24.21,SITE-03,23
+S00075-01,Metal C-seal Standard,each,26.59,SITE-03,88
+S00075-02,Bellows seal Series 4,each,133.38,SITE-05,69
+S00075-03,Elastomer O-ring set Type B,box,41.04,SITE-03,327
+S00075-04,Metal C-seal Type B,each,13.66,SITE-06,27
+S00075-05,Elastomer O-ring set Series 4,box,57.11,SITE-03,81
+S00076-01,Star tracker baffle Type B,each,206.83,SITE-06,179
+S00076-02,Lidar window Series 4,each,78.39,SITE-06,343
+S00076-03,Lidar window Type B,each,35.94,SITE-05,17
+S00076-04,Spectrometer grating Series 4,each,13.61,SITE-04,358
+S00077-01,Pressure regulator Standard,each,15.87,SITE-04,252
+S00077-02,Propellant valve Type A,each,60.97,SITE-06,129
+S00077-03,Thruster nozzle blank Standard,each,14.03,SITE-05,277
+S00077-04,Thruster nozzle blank Heavy duty,each,22.82,SITE-04,179
+S00077-05,Feed line assembly Standard,each,61.64,SITE-05,157
+S00080-01,Flange gasket Heavy duty,box,120.89,SITE-04,56
+S00080-02,Metal C-seal Type A,each,17.12,SITE-04,33
+S00080-03,Elastomer O-ring set Type B,box,11.70,SITE-02,116
+S00080-04,Bellows seal Series 2,each,165.62,SITE-07,138
+S00082-01,Machined housing blank Series 2,each,12.24,SITE-02,172
+S00082-02,Crusher jaw casting Standard,each,28.19,SITE-05,305
+S00082-03,Anchor fluke forging Series 4,each,8.11,SITE-03,223
+S00082-04,Crusher jaw casting Type B,each,190.20,SITE-03,259
+S00083-01,Dry-film lubricant kit Heavy duty,each,61.03,SITE-07,279
+S00083-02,Vacuum-rated ball bearing Series 2,each,40.07,SITE-03,13
+S00083-03,Bearing housing Series 4,each,53.34,SITE-02,384
+S00083-04,Roller bearing Standard,each,26.93,SITE-03,392
+S00086-01,Vacuum-rated ball bearing Heavy duty,each,14.63,SITE-06,282
+S00086-02,Bearing housing Series 2,each,19.46,SITE-05,32
+S00086-03,Bearing housing Heavy duty,each,40.04,SITE-06,38
+S00086-04,Vacuum-rated ball bearing Type B,each,78.47,SITE-05,282
+S00086-05,Roller bearing Type A,each,22.74,SITE-06,285
+S00086-06,Dry-film lubricant kit Standard,each,6.76,SITE-02,348
+S00088-01,Washer M8,box,24.70,SITE-02,125
+S00088-02,Rivet M12,box,109.29,SITE-03,378
+S00088-03,Hex bolt M8,box,28.28,SITE-02,306
+S00090-01,Flange gasket Type B,box,16.71,SITE-02,85
+S00090-02,Elastomer O-ring set Type A,box,43.27,SITE-02,350
+S00090-03,Bellows seal Heavy duty,each,4.86,SITE-05,205
+S00090-04,Metal C-seal Heavy duty,each,143.72,SITE-04,254
+S00090-05,Flange gasket Series 2,box,10.34,SITE-02,255
+S00092-01,Pressure regulator Series 2,each,11.59,SITE-02,220
+S00092-02,Thruster nozzle blank Heavy duty,each,56.43,SITE-07,239
+S00092-03,Feed line assembly Series 2,each,54.27,SITE-06,130
+S00092-04,Pressure regulator Series 4,each,65.18,SITE-03,64
+S00092-05,Thruster nozzle blank Type B,each,7.74,SITE-04,37
+S00093-01,Thruster nozzle blank Type A,each,6.69,SITE-04,145
+S00093-02,Propellant valve Series 4,each,137.79,SITE-05,174
+S00093-03,Pressure regulator Heavy duty,each,221.97,SITE-03,293
+S00093-04,Thruster nozzle blank Type B,each,29.92,SITE-03,109
+S00093-05,Propellant valve Series 2,each,20.27,SITE-05,393
+S00094-01,Lidar window Series 2,each,46.96,SITE-04,60
+S00094-02,Lidar window Type B,each,21.24,SITE-04,242
+S00094-03,Survey camera lens Standard,each,48.41,SITE-07,140
+S00094-04,Star tracker baffle Heavy duty,each,46.27,SITE-03,330
+S00095-01,Elastomer O-ring set Series 2,box,30.88,SITE-04,228
+S00095-02,Flange gasket Standard,box,84.63,SITE-07,269
+S00095-03,Metal C-seal Heavy duty,each,70.95,SITE-02,382
+S00095-04,Bellows seal Type A,each,11.65,SITE-04,16
+S00095-05,Metal C-seal Type A,each,19.30,SITE-02,232
+S00096-01,Thruster nozzle blank Series 4,each,24.31,SITE-07,42
+S00096-02,Propellant valve Series 4,each,19.16,SITE-06,176
+S00096-03,Feed line assembly Type B,each,52.61,SITE-03,283
+S00096-04,Pressure regulator Standard,each,52.24,SITE-05,87
+S00097-01,Anchor fluke forging Series 4,each,37.73,SITE-06,294
+S00097-02,Crusher jaw casting Type B,each,66.73,SITE-06,22
+S00097-03,Drill head casting Heavy duty,each,12.88,SITE-03,191
+S00097-04,Drill head casting Type A,each,160.25,SITE-07,278
+S00097-05,Crusher jaw casting Series 4,each,11.48,SITE-06,392
+S00097-06,Anchor fluke forging Standard,each,43.84,SITE-02,190
+S00098-01,Radiation-tolerant controller Grade 5,kg,25.25,SITE-07,202
+S00098-02,Sensor interface board Series 2,box,22.46,SITE-02,194
+S00098-03,Radiation-tolerant controller Grade 2,kg,6.69,SITE-03,76
+S00098-04,Power converter module Heavy duty,each,64.75,SITE-03,19
+S00099-01,Stepper motor Heavy duty,each,49.91,SITE-04,114
+S00099-02,Linear actuator Heavy duty,each,33.84,SITE-07,261
+S00099-03,Harmonic drive Type B,each,37.22,SITE-05,194
+S00099-04,Stepper motor Standard,each,16.50,SITE-05,64
+S00099-05,Linear actuator Series 2,each,67.07,SITE-06,156
+S00100-01,Charge controller Grade 1,kg,4.42,SITE-07,270
+S00100-02,Charge controller Grade 2,kg,30.57,SITE-02,259
+S00100-03,Solar array panel Heavy duty,each,22.82,SITE-03,105
+S00100-04,Battery cell pack Type A,each,40.51,SITE-03,150
+S00100-05,Power bus bar Grade 2,kg,33.84,SITE-03,75
+S00100-06,Solar array panel Type B,each,12.13,SITE-07,388
+S00104-01,Washer M12,box,33.46,SITE-07,273
+S00104-02,Lock nut M6,box,91.71,SITE-05,242
+S00104-03,Hex bolt M10,box,30.60,SITE-04,394
+S00104-04,Rivet M12,box,42.58,SITE-05,280
+S00104-05,Lock nut M8,box,56.40,SITE-03,295
+S00105-01,Lidar window Heavy duty,each,61.96,SITE-07,108
+S00105-02,Star tracker baffle Type B,each,79.57,SITE-05,187
+S00105-03,Survey camera lens Standard,each,47.03,SITE-02,125
+S00105-04,Star tracker baffle Type A,each,20.77,SITE-02,69
+S00105-05,Survey camera lens Series 2,each,29.20,SITE-03,250
+S00105-06,Spectrometer grating Series 4,each,30.96,SITE-05,236
+S00106-01,Thermal strap Type A,each,22.85,SITE-02,73
+S00106-02,Radiator panel Heavy duty,each,37.42,SITE-02,11
+S00106-03,Multilayer insulation blanket Type B,each,49.76,SITE-02,283
+S00107-01,Flange gasket Type B,box,13.81,SITE-04,105
+S00107-02,Elastomer O-ring set Series 4,box,13.62,SITE-06,364
+S00107-03,Flange gasket Series 4,box,29.88,SITE-06,95
+S00107-04,Metal C-seal Type A,each,17.37,SITE-03,195
+S00107-05,Bellows seal Standard,each,79.89,SITE-07,117
+S00108-01,Drill head casting Type B,each,14.73,SITE-04,255
+S00108-02,Machined housing blank Series 4,each,73.16,SITE-03,386
+S00108-03,Crusher jaw casting Type B,each,86.68,SITE-04,370
+S00108-04,Machined housing blank Heavy duty,each,82.91,SITE-04,224
+S00108-05,Anchor fluke forging Type B,each,38.17,SITE-04,169
+S00111-01,Lidar window Type A,each,18.50,SITE-04,235
+S00111-02,Star tracker baffle Heavy duty,each,31.48,SITE-06,37
+S00111-03,Spectrometer grating Standard,each,49.41,SITE-04,364
+S00111-04,Spectrometer grating Type B,each,145.89,SITE-07,394
+S00111-05,Survey camera lens Standard,each,65.74,SITE-03,173
+S00111-06,Survey camera lens Type B,each,38.68,SITE-02,226
+S00113-01,Rotary actuator Standard,each,19.63,SITE-06,228
+S00113-02,Linear actuator Series 4,each,2.51,SITE-04,364
+S00113-03,Stepper motor Type A,each,31.89,SITE-02,279
+S00113-04,Harmonic drive Heavy duty,each,91.49,SITE-02,90
+S00119-01,Radiation-tolerant controller Grade 2,kg,46.70,SITE-06,392
+S00119-02,Wiring harness Standard,each,13.53,SITE-02,80
+S00119-03,Sensor interface board Heavy duty,box,64.26,SITE-03,385
+S00119-04,Wiring harness Type B,each,105.33,SITE-05,281
+S00119-05,Power converter module Series 2,each,20.60,SITE-07,287
+S00119-06,Radiation-tolerant controller Grade 5,kg,58.64,SITE-04,307
+S00120-01,Metal C-seal Heavy duty,each,32.11,SITE-04,133
+S00120-02,Metal C-seal Type B,each,40.83,SITE-06,69
+S00120-03,Elastomer O-ring set Series 2,box,136.50,SITE-06,331
+S00121-01,Dry-film lubricant kit Type A,each,8.06,SITE-05,52
+S00121-02,Vacuum-rated ball bearing Series 2,each,34.98,SITE-06,273
+S00121-03,Bearing housing Heavy duty,each,240.64,SITE-06,239
+S00121-04,Roller bearing Series 4,each,396.81,SITE-05,189
+S00121-05,Roller bearing Type B,each,343.85,SITE-03,144
+S00122-01,Elastomer O-ring set Type A,box,10.86,SITE-06,355
+S00122-02,Metal C-seal Heavy duty,each,12.19,SITE-04,145
+S00122-03,Flange gasket Type B,box,44.44,SITE-07,363
+S00122-04,Metal C-seal Type B,each,18.76,SITE-02,80
+S00123-01,Tungsten rod Grade 5,kg,48.01,SITE-02,66
+S00123-02,Titanium alloy plate Grade 5,kg,33.45,SITE-04,48
+S00123-03,Tungsten rod Grade 2,kg,25.96,SITE-03,96
+S00123-04,Aluminium-lithium sheet Grade 2,kg,15.22,SITE-06,161
+S00123-05,Titanium alloy plate Grade 2,kg,5.41,SITE-02,185
+S00124-01,Harmonic drive Series 4,each,67.65,SITE-02,337
+S00124-02,Stepper motor Standard,each,43.43,SITE-05,118
+S00124-03,Stepper motor Heavy duty,each,15.71,SITE-05,222
+S00125-01,Survey camera lens Type B,each,11.79,SITE-05,281
+S00125-02,Spectrometer grating Series 2,each,704.66,SITE-03,241
+S00125-03,Star tracker baffle Heavy duty,each,48.27,SITE-02,313
+S00126-01,Lock nut M12,box,98.80,SITE-02,307
+S00126-02,Washer M12,box,10.25,SITE-03,107
+S00126-03,Hex bolt M8,box,126.03,SITE-07,140
+S00127-01,Drill head casting Heavy duty,each,15.79,SITE-05,380
+S00127-02,Anchor fluke forging Type A,each,53.82,SITE-02,105
+S00127-03,Drill head casting Series 4,each,27.24,SITE-02,329
+S00127-04,Crusher jaw casting Type A,each,15.09,SITE-05,83
+S00127-05,Machined housing blank Standard,each,52.77,SITE-04,150
+S00127-06,Crusher jaw casting Series 4,each,40.73,SITE-05,269
+S00128-01,Stepper motor Heavy duty,each,102.86,SITE-04,384
+S00128-02,Stepper motor Series 4,each,45.63,SITE-06,36
+S00128-03,Harmonic drive Type B,each,21.61,SITE-02,254
+S00128-04,Rotary actuator Heavy duty,each,13.02,SITE-03,40
+S00129-01,Harmonic drive Type B,each,67.76,SITE-04,68
+S00129-02,Harmonic drive Heavy duty,each,18.87,SITE-05,157
+S00129-03,Rotary actuator Type A,each,11.47,SITE-06,307
+S00129-04,Linear actuator Heavy duty,each,11.78,SITE-06,141
+S00133-01,Rivet M6,box,60.52,SITE-03,296
+S00133-02,Rivet M10,box,57.07,SITE-03,344
+S00133-03,Hex bolt M10,box,62.73,SITE-03,47
+S00133-04,Lock nut M8,box,36.21,SITE-07,392
+S00134-01,Dry-film lubricant kit Type B,each,121.28,SITE-06,51
+S00134-02,Bearing housing Heavy duty,each,66.23,SITE-04,140
+S00134-03,Bearing housing Type B,each,104.80,SITE-05,183
+S00134-04,Vacuum-rated ball bearing Standard,each,30.36,SITE-04,182
+S00134-05,Dry-film lubricant kit Type A,each,70.13,SITE-03,25
+S00136-01,Rivet M10,box,42.76,SITE-04,323
+S00136-02,Washer M10,box,16.57,SITE-03,118
+S00136-03,Washer M6,box,57.45,SITE-04,281
+S00136-04,Hex bolt M8,box,12.87,SITE-05,88
+S00136-05,Lock nut M12,box,78.00,SITE-03,211
+S00137-01,Vacuum-rated ball bearing Type B,each,15.68,SITE-05,48
+S00137-02,Vacuum-rated ball bearing Type A,each,104.18,SITE-04,55
+S00137-03,Bearing housing Type A,each,38.72,SITE-02,247
+S00137-04,Roller bearing Type B,each,11.01,SITE-04,45
+S00137-05,Bearing housing Standard,each,32.78,SITE-06,220
+S00137-06,Dry-film lubricant kit Series 4,each,104.74,SITE-02,231
+S00138-01,Heat pipe Series 4,each,48.48,SITE-05,375
+S00138-02,Radiator panel Series 4,each,322.51,SITE-03,331
+S00138-03,Thermal strap Series 4,each,88.44,SITE-04,53
+S00138-04,Radiator panel Standard,each,44.14,SITE-02,199
+S00139-01,Spectrometer grating Type A,each,85.38,SITE-03,232
+S00139-02,Lidar window Type A,each,69.31,SITE-05,136
+S00139-03,Survey camera lens Type B,each,74.28,SITE-06,111
+S00139-04,Spectrometer grating Standard,each,17.30,SITE-02,23
+S00139-05,Lidar window Series 2,each,128.32,SITE-06,396
+S00139-06,Star tracker baffle Series 2,each,28.14,SITE-07,143
+S00140-01,Wiring harness Series 2,each,64.93,SITE-04,219
+S00140-02,Sensor interface board Type A,box,14.95,SITE-05,117
+S00140-03,Power converter module Series 4,each,30.58,SITE-03,134
+S00140-04,Radiation-tolerant controller Grade 1,kg,71.84,SITE-06,275
+S00141-01,Heat pipe Series 4,each,54.52,SITE-04,80
+S00141-02,Heat pipe Heavy duty,each,24.95,SITE-03,45
+S00141-03,Thermal strap Type A,each,17.03,SITE-03,33
+S00141-04,Radiator panel Heavy duty,each,38.74,SITE-02,349
+S00141-05,Thermal strap Type B,each,309.62,SITE-03,78
+S00141-06,Multilayer insulation blanket Standard,each,64.74,SITE-02,143
+S00142-01,Metal C-seal Type A,each,14.04,SITE-02,167
+S00142-02,Elastomer O-ring set Standard,box,49.43,SITE-04,330
+S00142-03,Flange gasket Heavy duty,box,57.22,SITE-04,129
+S00142-04,Elastomer O-ring set Heavy duty,box,134.60,SITE-02,237
+S00143-01,Star tracker baffle Type A,each,12.71,SITE-03,62
+S00143-02,Spectrometer grating Series 2,each,98.54,SITE-06,26
+S00143-03,Star tracker baffle Series 4,each,31.97,SITE-06,41
+S00143-04,Survey camera lens Type B,each,15.46,SITE-06,63
+S00144-01,Dry-film lubricant kit Type A,each,37.36,SITE-02,270
+S00144-02,Roller bearing Series 4,each,98.44,SITE-02,116
+S00144-03,Bearing housing Type B,each,28.33,SITE-04,385
+S00145-01,Star tracker baffle Type A,each,56.97,SITE-06,211
+S00145-02,Lidar window Heavy duty,each,107.15,SITE-02,55
+S00145-03,Lidar window Series 2,each,32.84,SITE-07,347
+S00145-04,Survey camera lens Series 4,each,181.49,SITE-02,311
+S00145-05,Spectrometer grating Series 2,each,88.25,SITE-06,287
+S00149-01,Elastomer O-ring set Type A,box,90.12,SITE-06,355
+S00149-02,Elastomer O-ring set Series 2,box,35.23,SITE-05,157
+S00149-03,Metal C-seal Heavy duty,each,9.27,SITE-05,212
+S00149-04,Bellows seal Series 2,each,65.44,SITE-07,139
+S00150-01,Anchor fluke forging Series 4,each,41.31,SITE-05,116
+S00150-02,Crusher jaw casting Type B,each,85.02,SITE-02,92
+S00150-03,Crusher jaw casting Standard,each,48.02,SITE-07,101
+S00150-04,Drill head casting Type B,each,166.87,SITE-07,173
+S00150-05,Anchor fluke forging Type B,each,41.59,SITE-04,381
+S00151-01,Rotary actuator Heavy duty,each,26.88,SITE-04,138
+S00151-02,Linear actuator Series 4,each,25.85,SITE-02,160
+S00151-03,Harmonic drive Series 2,each,27.03,SITE-07,336
+S00151-04,Harmonic drive Standard,each,126.78,SITE-04,133
+S00151-05,Rotary actuator Type A,each,12.81,SITE-03,284
+S00151-06,Stepper motor Type A,each,53.48,SITE-06,280
+S00152-01,Survey camera lens Type A,each,13.16,SITE-04,264
+S00152-02,Lidar window Standard,each,165.65,SITE-04,167
+S00152-03,Spectrometer grating Type B,each,38.15,SITE-04,397
+S00152-04,Survey camera lens Series 2,each,29.03,SITE-03,369
+S00152-05,Lidar window Heavy duty,each,98.15,SITE-04,265
+S00156-01,Carbon fibre panel Type B,each,108.05,SITE-02,331
+S00156-02,Carbon fibre panel Heavy duty,each,317.83,SITE-06,98
+S00156-03,Honeycomb core Grade 2,kg,12.15,SITE-07,252
+S00156-04,Tether fibre spool Grade 1,kg,328.47,SITE-03,74
+S00158-01,Washer M6,box,20.96,SITE-06,228
+S00158-02,Hex bolt M10,box,76.91,SITE-05,31
+S00158-03,Hex bolt M6,box,57.42,SITE-06,276
+S00159-01,Metal C-seal Series 4,each,27.49,SITE-07,239
+S00159-02,Bellows seal Type A,each,50.98,SITE-03,138
+S00159-03,Elastomer O-ring set Series 2,box,41.04,SITE-03,398
+S00159-04,Flange gasket Heavy duty,box,84.42,SITE-05,118
+S00159-05,Elastomer O-ring set Type B,box,42.92,SITE-05,178
+S00160-01,Rotary actuator Type A,each,12.50,SITE-05,119
+S00160-02,Linear actuator Series 4,each,36.56,SITE-02,146
+S00160-03,Stepper motor Type B,each,3.07,SITE-06,239
+S00160-04,Harmonic drive Heavy duty,each,18.97,SITE-07,217
+S00161-01,Anchor fluke forging Series 4,each,12.70,SITE-06,132
+S00161-02,Machined housing blank Series 4,each,101.98,SITE-04,325
+S00161-03,Crusher jaw casting Series 4,each,6.98,SITE-04,323
+S00161-04,Drill head casting Series 4,each,127.59,SITE-05,394
+S00161-05,Machined housing blank Heavy duty,each,451.23,SITE-02,100
+S00162-01,Power bus bar Grade 2,kg,6.61,SITE-07,395
+S00162-02,Power bus bar Grade 5,kg,36.06,SITE-03,31
+S00162-03,Battery cell pack Series 2,each,45.17,SITE-06,83
+S00164-01,Propellant valve Heavy duty,each,18.87,SITE-05,56
+S00164-02,Pressure regulator Series 2,each,41.13,SITE-04,248
+S00164-03,Thruster nozzle blank Heavy duty,each,45.48,SITE-03,58
+S00164-04,Feed line assembly Series 4,each,56.13,SITE-04,389
+S00164-05,Thruster nozzle blank Series 4,each,886.72,SITE-03,355
+S00165-01,Wiring harness Heavy duty,each,44.55,SITE-04,127
+S00165-02,Power converter module Standard,each,29.06,SITE-06,45
+S00165-03,Sensor interface board Series 2,box,121.29,SITE-06,223
+S00166-01,Elastomer O-ring set Type A,box,60.76,SITE-02,187
+S00166-02,Bellows seal Type B,each,8.09,SITE-06,20
+S00166-03,Flange gasket Standard,box,47.27,SITE-07,266
+S00166-04,Bellows seal Standard,each,9.98,SITE-03,148
+S00166-05,Metal C-seal Series 2,each,41.50,SITE-04,207
+S00166-06,Elastomer O-ring set Type B,box,9.76,SITE-02,389
+S00167-01,Dry-film lubricant kit Series 4,each,60.70,SITE-05,105
+S00167-02,Roller bearing Type A,each,51.88,SITE-05,248
+S00167-03,Vacuum-rated ball bearing Standard,each,28.66,SITE-04,236
+S00167-04,Roller bearing Series 2,each,22.39,SITE-03,204
+S00168-01,Hex bolt M8,box,274.49,SITE-05,374
+S00168-02,Hex bolt M10,box,9.76,SITE-04,212
+S00168-03,Washer M6,box,111.81,SITE-06,379
+S00168-04,Lock nut M6,box,20.19,SITE-06,359
+S00169-01,Prepreg roll Grade 1,kg,52.87,SITE-04,316
+S00169-02,Honeycomb core Grade 2,kg,16.06,SITE-05,183
+S00169-03,Tether fibre spool Grade 1,kg,36.96,SITE-06,213
+S00169-04,Tether fibre spool Grade 5,kg,17.58,SITE-03,10
+S00170-01,Harmonic drive Type B,each,18.86,SITE-03,179
+S00170-02,Linear actuator Heavy duty,each,8.79,SITE-06,222
+S00170-03,Harmonic drive Heavy duty,each,15.37,SITE-07,25
+S00170-04,Stepper motor Standard,each,33.92,SITE-02,205
+S00170-05,Rotary actuator Heavy duty,each,16.21,SITE-03,263
+S00170-06,Rotary actuator Series 4,each,37.78,SITE-06,37
+S00171-01,Crusher jaw casting Heavy duty,each,13.69,SITE-03,180
+S00171-02,Drill head casting Type A,each,23.50,SITE-02,265
+S00171-03,Crusher jaw casting Series 4,each,17.11,SITE-04,234
+S00171-04,Anchor fluke forging Standard,each,47.06,SITE-02,244
+S00171-05,Anchor fluke forging Series 2,each,26.22,SITE-02,161
+S00171-06,Machined housing blank Type A,each,41.46,SITE-06,123
+S00172-01,Anchor fluke forging Standard,each,4.74,SITE-04,73
+S00172-02,Anchor fluke forging Series 2,each,17.11,SITE-05,62
+S00172-03,Drill head casting Heavy duty,each,33.35,SITE-07,97
+S00173-01,Washer M8,box,120.45,SITE-02,216
+S00173-02,Lock nut M8,box,65.15,SITE-03,388
+S00173-03,Rivet M8,box,80.65,SITE-07,239
+S00173-04,Washer M10,box,45.01,SITE-03,230
+S00173-05,Lock nut M12,box,42.48,SITE-06,361
+S00173-06,Hex bolt M10,box,33.41,SITE-06,122
+S00174-01,Feed line assembly Type B,each,49.56,SITE-02,391
+S00174-02,Thruster nozzle blank Series 2,each,46.08,SITE-03,358
+S00174-03,Pressure regulator Heavy duty,each,35.21,SITE-04,185
+S00174-04,Pressure regulator Type B,each,58.91,SITE-07,146
+S00174-05,Propellant valve Type A,each,34.35,SITE-03,396
+S00175-01,Anchor fluke forging Standard,each,37.75,SITE-02,31
+S00175-02,Drill head casting Series 2,each,33.95,SITE-06,221
+S00175-03,Machined housing blank Series 4,each,133.41,SITE-07,17
+S00175-04,Drill head casting Type A,each,224.83,SITE-05,112
+S00175-05,Crusher jaw casting Series 2,each,17.23,SITE-04,151
+S00179-01,Stepper motor Type B,each,22.20,SITE-06,121
+S00179-02,Rotary actuator Heavy duty,each,58.34,SITE-02,25
+S00179-03,Harmonic drive Standard,each,56.01,SITE-05,290
+S00179-04,Linear actuator Series 2,each,8.99,SITE-07,91
+S00179-05,Stepper motor Heavy duty,each,21.92,SITE-05,372
+S00179-06,Linear actuator Type A,each,125.90,SITE-05,358
+S00182-01,Sensor interface board Heavy duty,box,23.67,SITE-04,307
+S00182-02,Wiring harness Type A,each,13.29,SITE-07,44
+S00182-03,Sensor interface board Standard,box,24.62,SITE-04,197
+S00182-04,Power converter module Type B,each,79.86,SITE-05,391
+S00183-01,Honeycomb core Grade 2,kg,53.20,SITE-03,101
+S00183-02,Tether fibre spool Grade 2,kg,18.02,SITE-02,274
+S00183-03,Tether fibre spool Grade 1,kg,14.04,SITE-02,249
+S00183-04,Honeycomb core Grade 5,kg,82.23,SITE-07,217
+S00185-01,Sensor interface board Heavy duty,box,6.42,SITE-04,220
+S00185-02,Power converter module Heavy duty,each,4.05,SITE-07,147
+S00185-03,Radiation-tolerant controller Grade 2,kg,203.73,SITE-04,143
+S00185-04,Wiring harness Type B,each,106.91,SITE-03,300
+S00185-05,Radiation-tolerant controller Grade 1,kg,12.84,SITE-02,195
+S00187-01,Battery cell pack Type A,each,21.36,SITE-03,131
+S00187-02,Charge controller Grade 5,kg,24.33,SITE-07,66
+S00187-03,Battery cell pack Series 4,each,20.47,SITE-02,43
+S00187-04,Solar array panel Series 2,each,219.26,SITE-06,150
+S00187-05,Charge controller Grade 2,kg,16.50,SITE-04,212
+S00187-06,Solar array panel Type A,each,19.97,SITE-05,51
+S00189-01,Sensor interface board Standard,box,29.21,SITE-04,181
+S00189-02,Wiring harness Type A,each,159.66,SITE-07,124
+S00189-03,Radiation-tolerant controller Grade 5,kg,65.15,SITE-04,260
+S00189-04,Radiation-tolerant controller Grade 1,kg,18.69,SITE-04,238
+S00189-05,Power converter module Type B,each,10.81,SITE-05,337
+S00190-01,Linear actuator Series 4,each,7.05,SITE-03,287
+S00190-02,Rotary actuator Type A,each,23.82,SITE-02,288
+S00190-03,Linear actuator Type A,each,4.89,SITE-06,175
+S00190-04,Harmonic drive Heavy duty,each,18.25,SITE-04,142
+S00190-05,Rotary actuator Heavy duty,each,64.28,SITE-02,315
+S00191-01,Hex bolt M8,box,81.75,SITE-04,35
+S00191-02,Lock nut M10,box,171.24,SITE-02,61
+S00191-03,Lock nut M6,box,30.18,SITE-04,359
+S00191-04,Hex bolt M12,box,110.61,SITE-05,393
+S00191-05,Washer M12,box,14.93,SITE-04,81
+S00192-01,Feed line assembly Heavy duty,each,11.12,SITE-03,75
+S00192-02,Pressure regulator Heavy duty,each,14.42,SITE-07,305
+S00192-03,Propellant valve Series 4,each,20.15,SITE-03,320
+S00192-04,Thruster nozzle blank Standard,each,30.20,SITE-04,41
+S00192-05,Pressure regulator Type B,each,37.43,SITE-02,249
+S00192-06,Thruster nozzle blank Type B,each,51.42,SITE-02,271
+S00193-01,Crusher jaw casting Type A,each,29.04,SITE-06,334
+S00193-02,Anchor fluke forging Standard,each,12.06,SITE-07,39
+S00193-03,Machined housing blank Series 4,each,33.15,SITE-05,97
+S00193-04,Drill head casting Standard,each,38.06,SITE-03,369
+S00194-01,Charge controller Grade 5,kg,218.97,SITE-07,78
+S00194-02,Charge controller Grade 2,kg,109.93,SITE-05,50
+S00194-03,Solar array panel Standard,each,19.18,SITE-04,65
+S00194-04,Battery cell pack Series 4,each,18.48,SITE-03,213
+S00195-01,Anchor fluke forging Standard,each,20.12,SITE-04,67
+S00195-02,Machined housing blank Heavy duty,each,7.53,SITE-07,69
+S00195-03,Anchor fluke forging Type A,each,46.14,SITE-03,286
+S00197-01,Pressure regulator Standard,each,8.46,SITE-03,131
+S00197-02,Feed line assembly Series 2,each,16.68,SITE-05,117
+S00197-03,Propellant valve Heavy duty,each,43.79,SITE-05,100
+S00197-04,Propellant valve Type A,each,21.42,SITE-02,396
+S00199-01,Flange gasket Heavy duty,box,48.16,SITE-06,387
+S00199-02,Metal C-seal Type A,each,14.01,SITE-03,392
+S00199-03,Elastomer O-ring set Series 2,box,36.28,SITE-05,322
+S00199-04,Bellows seal Heavy duty,each,64.36,SITE-05,266
+S00199-05,Elastomer O-ring set Type A,box,7.19,SITE-04,328
+S00199-06,Flange gasket Series 2,box,37.04,SITE-03,324
+S00201-01,Rotary actuator Series 4,each,10.89,SITE-06,243
+S00201-02,Stepper motor Series 2,each,37.13,SITE-04,117
+S00201-03,Rotary actuator Heavy duty,each,102.39,SITE-07,51
+S00202-01,Tungsten rod Grade 5,kg,62.46,SITE-07,208
+S00202-02,Nickel alloy bar Grade 1,kg,15.86,SITE-04,263
+S00202-03,Titanium alloy plate Grade 5,kg,27.08,SITE-02,315
+S00202-04,Tungsten rod Grade 2,kg,99.05,SITE-05,141
+S00202-05,Aluminium-lithium sheet Grade 5,kg,28.69,SITE-04,58
+S00202-06,Aluminium-lithium sheet Grade 2,kg,18.92,SITE-05,102
+S00203-01,Machined housing blank Series 2,each,6.00,SITE-06,211
+S00203-02,Drill head casting Series 4,each,72.14,SITE-06,261
+S00203-03,Anchor fluke forging Type A,each,53.18,SITE-07,209
+S00203-04,Drill head casting Type A,each,18.39,SITE-07,316
+S00203-05,Crusher jaw casting Series 4,each,89.23,SITE-04,75
+S00203-06,Anchor fluke forging Type B,each,12.46,SITE-02,336
+S00204-01,Charge controller Grade 2,kg,29.79,SITE-04,351
+S00204-02,Charge controller Grade 1,kg,11.59,SITE-06,127
+S00204-03,Power bus bar Grade 2,kg,17.57,SITE-05,104
+S00205-01,Sensor interface board Heavy duty,box,22.94,SITE-06,314
+S00205-02,Wiring harness Heavy duty,each,81.50,SITE-07,394
+S00205-03,Sensor interface board Series 4,box,54.30,SITE-07,365
+S00205-04,Power converter module Type A,each,14.29,SITE-03,12
+S00207-01,Machined housing blank Type B,each,14.21,SITE-03,190
+S00207-02,Anchor fluke forging Series 2,each,24.81,SITE-05,54
+S00207-03,Crusher jaw casting Standard,each,29.97,SITE-02,350
+S00207-04,Anchor fluke forging Series 4,each,7.57,SITE-04,145
+S00207-05,Machined housing blank Series 2,each,48.61,SITE-07,129
+S00207-06,Crusher jaw casting Heavy duty,each,4.89,SITE-07,132
+S00208-01,Radiation-tolerant controller Grade 2,kg,134.88,SITE-03,381
+S00208-02,Wiring harness Series 4,each,17.41,SITE-03,163
+S00208-03,Sensor interface board Series 4,box,83.80,SITE-05,338
+S00210-01,Star tracker baffle Standard,each,91.63,SITE-07,157
+S00210-02,Star tracker baffle Series 2,each,222.32,SITE-04,319
+S00210-03,Survey camera lens Type B,each,40.60,SITE-02,221
+S00210-04,Spectrometer grating Series 2,each,28.55,SITE-07,144
+S00210-05,Survey camera lens Type A,each,15.70,SITE-07,285
+S00210-06,Spectrometer grating Standard,each,43.45,SITE-03,158
+S00212-01,Linear actuator Series 2,each,225.39,SITE-05,325
+S00212-02,Harmonic drive Heavy duty,each,13.31,SITE-07,368
+S00212-03,Stepper motor Series 2,each,26.49,SITE-02,233
+S00212-04,Rotary actuator Heavy duty,each,4.61,SITE-05,195
+S00213-01,Honeycomb core Grade 1,kg,33.22,SITE-06,389
+S00213-02,Honeycomb core Grade 5,kg,5.99,SITE-03,306
+S00213-03,Carbon fibre panel Series 2,each,23.32,SITE-05,86
+S00213-04,Carbon fibre panel Type B,each,36.14,SITE-03,260
+S00213-05,Prepreg roll Grade 2,kg,11.21,SITE-06,205
+S00215-01,Elastomer O-ring set Heavy duty,box,125.08,SITE-07,227
+S00215-02,Bellows seal Series 2,each,58.15,SITE-05,262
+S00215-03,Flange gasket Standard,box,99.10,SITE-05,59
+S00215-04,Flange gasket Heavy duty,box,9.32,SITE-07,384
+S00215-05,Metal C-seal Series 4,each,30.57,SITE-04,54
+S00216-01,Lock nut M10,box,14.85,SITE-06,193
+S00216-02,Washer M10,box,108.11,SITE-02,211
+S00216-03,Hex bolt M10,box,21.69,SITE-03,77
+S00216-04,Hex bolt M8,box,19.71,SITE-07,70
+S00218-01,Wiring harness Series 4,each,15.28,SITE-05,206
+S00218-02,Sensor interface board Standard,box,114.98,SITE-06,215
+S00218-03,Power converter module Type B,each,22.34,SITE-04,320
+S00218-04,Radiation-tolerant controller Grade 2,kg,5.48,SITE-05,135
+S00219-01,Harmonic drive Heavy duty,each,7.46,SITE-06,397
+S00219-02,Rotary actuator Type A,each,40.75,SITE-02,293
+S00219-03,Stepper motor Series 4,each,30.70,SITE-02,108
+S00219-04,Harmonic drive Type B,each,68.43,SITE-04,231
+S00219-05,Linear actuator Series 4,each,64.37,SITE-04,296
+S00222-01,Power bus bar Grade 1,kg,59.02,SITE-07,337
+S00222-02,Power bus bar Grade 2,kg,7.44,SITE-02,234
+S00222-03,Charge controller Grade 5,kg,25.91,SITE-07,388
+S00222-04,Charge controller Grade 1,kg,40.55,SITE-07,71
+S00222-05,Solar array panel Type A,each,29.28,SITE-03,370
+S00225-01,Power converter module Standard,each,142.60,SITE-02,234
+S00225-02,Sensor interface board Heavy duty,box,11.10,SITE-02,48
+S00225-03,Radiation-tolerant controller Grade 2,kg,35.77,SITE-05,227
+S00225-04,Wiring harness Series 2,each,52.49,SITE-06,164
+S00225-05,Radiation-tolerant controller Grade 5,kg,11.49,SITE-03,232
+S00227-01,Roller bearing Standard,each,27.94,SITE-02,71
+S00227-02,Roller bearing Type A,each,116.86,SITE-05,135
+S00227-03,Vacuum-rated ball bearing Type B,each,30.00,SITE-02,148
+S00228-01,Pressure regulator Type B,each,28.59,SITE-05,107
+S00228-02,Thruster nozzle blank Series 2,each,24.62,SITE-06,323
+S00228-03,Thruster nozzle blank Heavy duty,each,128.49,SITE-07,255
+S00228-04,Feed line assembly Type B,each,51.61,SITE-05,179
+S00228-05,Pressure regulator Standard,each,80.44,SITE-07,293
+S00229-01,Elastomer O-ring set Series 2,box,23.08,SITE-06,238
+S00229-02,Flange gasket Heavy duty,box,32.88,SITE-04,392
+S00229-03,Flange gasket Standard,box,28.00,SITE-03,130
+S00229-04,Elastomer O-ring set Heavy duty,box,14.55,SITE-02,151
+S00231-01,Hex bolt M12,box,30.33,SITE-07,308
+S00231-02,Hex bolt M10,box,34.35,SITE-07,321
+S00231-03,Rivet M6,box,75.74,SITE-07,371
+S00231-04,Lock nut M10,box,70.03,SITE-04,38
+S00231-05,Washer M8,box,27.16,SITE-05,140
+S00234-01,Honeycomb core Grade 2,kg,152.57,SITE-07,55
+S00234-02,Prepreg roll Grade 2,kg,62.09,SITE-03,190
+S00234-03,Carbon fibre panel Type B,each,7.27,SITE-07,84
+S00235-01,Feed line assembly Series 4,each,15.18,SITE-04,100
+S00235-02,Pressure regulator Standard,each,133.51,SITE-04,132
+S00235-03,Thruster nozzle blank Type B,each,376.06,SITE-06,347
+S00235-04,Propellant valve Heavy duty,each,112.50,SITE-06,266
+S00235-05,Thruster nozzle blank Type A,each,30.56,SITE-06,222
+S00237-01,Power converter module Type B,each,86.47,SITE-07,176
+S00237-02,Power converter module Series 2,each,11.37,SITE-03,47
+S00237-03,Wiring harness Type A,each,59.79,SITE-05,205
+S00237-04,Wiring harness Standard,each,13.86,SITE-02,199
+S00237-05,Sensor interface board Heavy duty,box,32.36,SITE-05,15
+S00238-01,Elastomer O-ring set Type A,box,14.26,SITE-03,156
+S00238-02,Bellows seal Heavy duty,each,58.65,SITE-06,14
+S00238-03,Flange gasket Type B,box,48.66,SITE-06,188
+S00238-04,Bellows seal Type B,each,30.27,SITE-02,331
+S00238-05,Elastomer O-ring set Type B,box,13.02,SITE-02,365
+S00238-06,Metal C-seal Standard,each,82.00,SITE-03,66
+S00239-01,Lidar window Heavy duty,each,49.36,SITE-05,202
+S00239-02,Star tracker baffle Series 4,each,39.85,SITE-07,245
+S00239-03,Survey camera lens Type B,each,77.54,SITE-06,358
+S00239-04,Star tracker baffle Heavy duty,each,65.71,SITE-06,210
+S00240-01,Flange gasket Series 4,box,25.47,SITE-06,375
+S00240-02,Elastomer O-ring set Series 2,box,50.76,SITE-05,40
+S00240-03,Flange gasket Type B,box,17.23,SITE-05,380
+S00241-01,Lidar window Series 2,each,24.75,SITE-04,40
+S00241-02,Survey camera lens Standard,each,20.74,SITE-07,104
+S00241-03,Spectrometer grating Type B,each,22.35,SITE-02,243
+S00242-01,Feed line assembly Series 2,each,44.79,SITE-04,11
+S00242-02,Pressure regulator Type A,each,17.38,SITE-05,60
+S00242-03,Thruster nozzle blank Type B,each,121.26,SITE-05,232
+S00242-04,Thruster nozzle blank Series 4,each,19.12,SITE-02,158
+S00247-01,Battery cell pack Type A,each,107.65,SITE-06,270
+S00247-02,Charge controller Grade 2,kg,28.64,SITE-06,296
+S00247-03,Battery cell pack Standard,each,18.40,SITE-02,55
+S00247-04,Power bus bar Grade 2,kg,55.18,SITE-07,233
+S00247-05,Power bus bar Grade 5,kg,15.32,SITE-03,42
+S00247-06,Solar array panel Type B,each,25.19,SITE-06,341
+S00248-01,Bearing housing Type A,each,10.70,SITE-05,397
+S00248-02,Roller bearing Type B,each,18.27,SITE-06,289
+S00248-03,Vacuum-rated ball bearing Type B,each,49.12,SITE-07,284
+S00248-04,Vacuum-rated ball bearing Standard,each,58.49,SITE-06,71
+S00250-01,Nickel alloy bar Grade 1,kg,39.62,SITE-03,265
+S00250-02,Tungsten rod Grade 2,kg,17.88,SITE-02,93
+S00250-03,Tungsten rod Grade 5,kg,79.95,SITE-07,180
+S00250-04,Titanium alloy plate Grade 5,kg,69.60,SITE-07,313
+S00250-05,Aluminium-lithium sheet Grade 2,kg,101.31,SITE-02,377

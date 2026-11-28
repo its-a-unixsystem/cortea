@@ -1,0 +1,91 @@
+Record,System access rights listing
+Source,"Anron Manufacturing, Inc."
+Number,Access rights
+Filter,all
+
+Role,Title,Right
+ap,Accounts payable specialist,edit payment bank details
+ap,Accounts payable specialist,enter supplier invoices
+ap,Accounts payable specialist,override duplicate check
+ap,Accounts payable specialist,register own expense account
+ap,Accounts payable specialist,release payment runs
+ap,Accounts payable specialist,submit expense claims
+ap_sup,Accounts payable supervisor,enter supplier invoices
+ap_sup,Accounts payable supervisor,file supplier bank notice
+ap_sup,Accounts payable supervisor,maintain supplier master
+ap_sup,Accounts payable supervisor,override duplicate check
+ap_sup,Accounts payable supervisor,register own expense account
+ap_sup,Accounts payable supervisor,submit expense claims
+ar,Accounts receivable specialist,register own expense account
+ar,Accounts receivable specialist,release billing hold
+ar,Accounts receivable specialist,submit expense claims
+buyer,Buyer,accept goods and services
+buyer,Buyer,file supplier bank notice
+buyer,Buyer,register own expense account
+buyer,Buyer,request supplier onboarding
+buyer,Buyer,submit expense claims
+ceo,Chief executive officer,register own expense account
+ceo,Chief executive officer,submit expense claims
+cfo,Chief financial officer,register own expense account
+cfo,Chief financial officer,submit expense claims
+controller,Financial controller,post manual journals
+controller,Financial controller,register own expense account
+controller,Financial controller,submit expense claims
+coo,Operations director,register own expense account
+coo,Operations director,submit expense claims
+dept_mgr,Department manager,accept goods and services
+dept_mgr,Department manager,file supplier bank notice
+dept_mgr,Department manager,register own expense account
+dept_mgr,Department manager,request supplier onboarding
+dept_mgr,Department manager,submit expense claims
+field,Field service technician,register own expense account
+field,Field service technician,submit expense claims
+fin_mgr,Finance manager,post manual journals
+fin_mgr,Finance manager,register own expense account
+fin_mgr,Finance manager,set journal approval outside workflow
+fin_mgr,Finance manager,submit expense claims
+gl,General ledger accountant,post manual journals
+gl,General ledger accountant,register own expense account
+gl,General ledger accountant,set journal approval outside workflow
+gl,General ledger accountant,submit expense claims
+hr,HR business partner,change payroll status
+hr,HR business partner,create employee record
+hr,HR business partner,edit payroll bank details
+hr,HR business partner,register own expense account
+hr,HR business partner,set leave date
+hr,HR business partner,submit expense claims
+pay,Payroll administrator,change payroll status
+pay,Payroll administrator,create employee record
+pay,Payroll administrator,edit payroll bank details
+pay,Payroll administrator,register own expense account
+pay,Payroll administrator,run payroll
+pay,Payroll administrator,submit expense claims
+pay_mgr,Payroll manager,change payroll status
+pay_mgr,Payroll manager,create employee record
+pay_mgr,Payroll manager,edit payroll bank details
+pay_mgr,Payroll manager,register own expense account
+pay_mgr,Payroll manager,run payroll
+pay_mgr,Payroll manager,submit expense claims
+proc_dir,Procurement director,register own expense account
+proc_dir,Procurement director,submit expense claims
+rep,Account executive,register own expense account
+rep,Account executive,release billing hold
+rep,Account executive,submit expense claims
+sales_dir,Sales director,register own expense account
+sales_dir,Sales director,release billing hold
+sales_dir,Sales director,submit expense claims
+sales_mgr,Regional sales manager,register own expense account
+sales_mgr,Regional sales manager,release billing hold
+sales_mgr,Regional sales manager,submit expense claims
+staff,Production and technical staff,register own expense account
+staff,Production and technical staff,submit expense claims
+treasury,Treasury manager,register own expense account
+treasury,Treasury manager,release payment runs
+treasury,Treasury manager,submit expense claims
+wh,Stores operative,accept goods and services
+wh,Stores operative,register own expense account
+wh,Stores operative,submit expense claims
+wh_sup,Stores supervisor,accept goods and services
+wh_sup,Stores supervisor,register own expense account
+wh_sup,Stores supervisor,request supplier onboarding
+wh_sup,Stores supervisor,submit expense claims

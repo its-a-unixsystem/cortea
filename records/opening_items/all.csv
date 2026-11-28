@@ -1,0 +1,1262 @@
+Record,Opening receivables and payables
+Source,"Anron Manufacturing, Inc."
+Number,Opening items
+Filter,all
+Page,1
+Further pages,no
+
+Type,Party,Document,Document date,Amount,Settled by
+receivable,Fenshire Extraction Co (customer-000554),INV-33053,2024-11-17,15029.02,GJ-2025-0001929
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33134,2024-11-17,8815.57,GJ-2025-0003779
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33220,2024-11-17,12644.17,GJ-2025-0002002
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33260,2024-11-17,8455.49,GJ-2025-0000135
+receivable,Varwick Prospecting Corp (customer-000198),INV-33288,2024-11-17,3047.71,GJ-2025-0000445
+receivable,Quoriton Mining Consortium Ltd (customer-000003),INV-33378,2024-11-17,6688.17,GJ-2025-0000889
+receivable,Havland Mining Consortium Corp (customer-000353),INV-33386,2024-11-17,9914.68,GJ-2025-0000226
+receivable,Kelham Orbital Resources Co (customer-000523),INV-33512,2024-11-17,19189.54,GJ-2025-0005071
+receivable,Orlpoint Deep Space Mining Ltd (customer-000418),INV-33586,2024-11-17,8196.18,GJ-2025-0000844
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33591,2024-11-17,12245.08,GJ-2025-0001946
+receivable,Northcliff Orbital Resources LLC (customer-000054),INV-33607,2024-11-17,4234.06,GJ-2025-0001782
+receivable,Lumstone Mining Consortium LLC (customer-000163),INV-33630,2024-11-17,10622.93,GJ-2025-0001402
+receivable,Fenley Belt Resources Inc (customer-000570),INV-33649,2024-11-17,5629.49,GJ-2025-0003927
+receivable,Wexmark Orbital Resources Ltd (customer-000117),INV-33677,2024-11-17,5131.14,GJ-2025-0000547
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33694,2024-11-17,9391.24,GJ-2025-0001190
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33701,2024-11-17,17640.13,GJ-2025-0004427
+receivable,Junvard Metals Co (customer-000659),INV-33721,2024-11-17,19126.50,GJ-2025-0001375
+receivable,Ringate Orbital Resources Inc (customer-000546),INV-33728,2024-11-17,4291.49,GJ-2025-0003004
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33072,2024-11-18,6439.82,GJ-2025-0002012
+receivable,Corbrook Mining Consortium Inc (customer-000281),INV-33123,2024-11-18,23273.60,GJ-2025-0004994
+receivable,Junvard Metals Co (customer-000659),INV-33197,2024-11-18,1082.23,GJ-2025-0003874
+receivable,Pellland Mining Consortium Ltd (customer-000057),INV-33221,2024-11-18,5026.42,GJ-2025-0001464
+receivable,Zimgate Prospecting Co (customer-000224),INV-33229,2024-11-18,5418.90,GJ-2025-0003477
+receivable,Monpoint Minerals Ltd (customer-000528),INV-33236,2024-11-18,12103.74,GJ-2025-0002919
+receivable,Rinmill Extraction Co (customer-000600),INV-33284,2024-11-18,1462.03,GJ-2025-0003796
+receivable,Wexdale Prospecting Inc (customer-000269),INV-33291,2024-11-18,8624.09,GJ-2025-0000304
+receivable,Lumhaven Prospecting Co (customer-000619),INV-33329,2024-11-18,2847.14,GJ-2025-0002822
+receivable,Braxway Resources Co (customer-000345),INV-33451,2024-11-18,8199.11,GJ-2025-0000221
+receivable,Ternland Extraction Co (customer-000308),INV-33490,2024-11-18,1683.72,GJ-2025-0003387
+receivable,Dellcrest Deep Space Mining Co (customer-000382),INV-33522,2024-11-18,4521.95,GJ-2025-0003161
+receivable,Grencrest Belt Resources Inc (customer-000571),INV-33538,2024-11-18,3179.36,GJ-2025-0003765
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33546,2024-11-18,13299.94,GJ-2025-0000773
+receivable,Quixwell Prospecting Co (customer-000124),INV-33640,2024-11-18,7585.56,GJ-2025-0000577
+receivable,Junvard Metals Co (customer-000659),INV-33669,2024-11-18,18806.87,GJ-2025-0003752
+receivable,Ulford Orbital Resources Inc (customer-000374),INV-33080,2024-11-19,2136.85,GJ-2025-0003066
+receivable,Fenshire Extraction Co (customer-000554),INV-33084,2024-11-19,2032.20,GJ-2025-0004417
+receivable,Torridge Prospecting Corp (customer-000097),INV-33127,2024-11-19,19198.54,GJ-2025-0001646
+receivable,Galway Belt Resources Co (customer-000009),INV-33258,2024-11-19,2988.73,GJ-2025-0002388
+receivable,Estridge Ore Processing LLC (customer-000578),INV-33261,2024-11-19,31884.25,GJ-2025-0003190
+receivable,Jorley Belt Resources Inc (customer-000311),INV-33351,2024-11-19,6841.66,GJ-2025-0004614
+receivable,Wexstone Extraction Corp (customer-000099),INV-33383,2024-11-19,8017.80,GJ-2025-0004628
+receivable,Junvard Metals Co (customer-000659),INV-33430,2024-11-19,46520.42,GJ-2025-0000450
+receivable,Torcliff Belt Resources Inc (customer-000664),INV-33447,2024-11-19,9213.92,GJ-2025-0003939
+receivable,Junstone Mining Consortium LLC (customer-000181),INV-33532,2024-11-19,6499.98,GJ-2025-0004513
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33540,2024-11-19,16515.51,GJ-2025-0004659
+receivable,Dellland Minerals Co (customer-000616),INV-33541,2024-11-19,2616.31,GJ-2025-0000990
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33547,2024-11-19,11791.82,GJ-2025-0000434
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33639,2024-11-19,7930.29,GJ-2025-0001727
+receivable,Ostpoint Minerals Ltd (customer-000488),INV-33650,2024-11-19,5572.83,GJ-2025-0001637
+receivable,Norview Resources Ltd (customer-000068),INV-33664,2024-11-19,19926.78,GJ-2025-0000799
+receivable,Lorfield Deep Space Mining Inc (customer-000666),INV-33707,2024-11-19,1404.08,GJ-2025-0004558
+receivable,Braxmere Belt Resources Ltd (customer-000655),INV-33723,2024-11-19,93434.61,GJ-2025-0004905
+receivable,Kilstone Metals LLC (customer-000329),INV-33160,2024-11-20,42785.45,GJ-2025-0000688
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33180,2024-11-20,48875.90,GJ-2025-0001314
+receivable,Marstone Minerals LLC (customer-000011),INV-33181,2024-11-20,44887.35,GJ-2025-0001144
+receivable,Galmont Metals Inc (customer-000259),INV-33183,2024-11-20,28846.66,GJ-2025-0001036
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33205,2024-11-20,10582.31,GJ-2025-0005006
+receivable,Merrside Extraction Corp (customer-000621),INV-33265,2024-11-20,16217.14,GJ-2025-0002028
+receivable,Elkfield Minerals Inc (customer-000121),INV-33346,2024-11-20,27195.00,GJ-2025-0002981
+receivable,Merrington Mining Consortium Corp (customer-000223),INV-33463,2024-11-20,2994.33,GJ-2025-0004931
+receivable,Monwick Resources Inc (customer-000654),INV-33467,2024-11-20,43616.08,GJ-2025-0003111
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33469,2024-11-20,11076.55,GJ-2025-0000499
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33474,2024-11-20,9760.58,GJ-2025-0000660
+receivable,Ringate Orbital Resources Inc (customer-000546),INV-33557,2024-11-20,1008.74,GJ-2025-0000522
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33567,2024-11-20,4409.19,GJ-2025-0002024
+receivable,Belford Ore Processing Ltd (customer-000213),INV-33599,2024-11-20,14357.48,GJ-2025-0003074
+receivable,Northstone Prospecting Inc (customer-000103),INV-33719,2024-11-20,7893.88,GJ-2025-0000237
+receivable,Northshire Mining Corp (customer-000346),INV-33764,2024-11-20,1394.51,GJ-2025-0002829
+receivable,Terncrest Survey LLC (customer-000496),INV-33045,2024-11-21,7990.32,GJ-2025-0003826
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33049,2024-11-21,13090.19,GJ-2025-0004223
+receivable,Selgate Belt Resources Inc (customer-000279),INV-33062,2024-11-21,15473.58,GJ-2025-0001426
+receivable,Quoriton Mining Consortium Ltd (customer-000003),INV-33142,2024-11-21,4576.36,GJ-2025-0003871
+receivable,Torley Minerals Ltd (customer-000175),INV-33171,2024-11-21,636.78,GJ-2025-0004801
+receivable,Ravford Metals Corp (customer-000133),INV-33201,2024-11-21,26956.64,GJ-2025-0001795
+receivable,Terncrest Survey LLC (customer-000496),INV-33227,2024-11-21,3778.55,GJ-2025-0000213
+receivable,Jorwell Ore Processing Corp (customer-000412),INV-33241,2024-11-21,80748.04,GJ-2025-0001062
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33321,2024-11-21,27551.17,GJ-2025-0000722
+receivable,Lumport Mining Ltd (customer-000665),INV-33326,2024-11-21,883.59,GJ-2025-0003620
+receivable,Marside Survey Inc (customer-000491),INV-33478,2024-11-21,10450.37,GJ-2025-0002944
+receivable,Cormill Ore Processing Ltd (customer-000037),INV-33529,2024-11-21,1630.25,GJ-2025-0001114
+receivable,Paxhaven Deep Space Mining Inc (customer-000237),INV-33553,2024-11-21,1379.96,GJ-2025-0004863
+receivable,Paxmere Mining Ltd (customer-000453),INV-33582,2024-11-21,72782.20,GJ-2025-0001338
+receivable,Fenridge Metals Inc (customer-000409),INV-33610,2024-11-21,13129.26,GJ-2025-0003867
+receivable,Fenridge Metals Inc (customer-000409),INV-33628,2024-11-21,62307.73,GJ-2025-0001360
+receivable,Northmill Metals Co (customer-000001),INV-33747,2024-11-21,3473.27,GJ-2025-0001333
+payable,Zimgate Bearings LLC (supplier-00002),227941,2024-11-22,3606.93,GJ-2025-0000339
+payable,Kilside Facilities Co (supplier-00038),878250,2024-11-22,767.64,GJ-2025-0000948
+payable,Belham Cleaning LLC (supplier-00024),A521626,2024-11-22,2108.81,GJ-2025-0003235
+payable,Varpoint Thermal Materials LLC (supplier-00138),A703481,2024-11-22,19737.72,GJ-2025-0002480
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN707312,2024-11-22,1884.68,GJ-2025-0001547
+payable,Havfield Castings Corp (supplier-00150),IN990685,2024-11-22,7844.57,GJ-2025-0002773
+payable,Quorport Consulting Inc (supplier-00223),INV-166257,2024-11-22,910.28,GJ-2025-0003298
+payable,Cambridge Alloys Ltd (supplier-00041),INV-203612,2024-11-22,15401.32,GJ-2025-0003249
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33065,2024-11-22,5516.12,GJ-2025-0001419
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33075,2024-11-22,5560.22,GJ-2025-0001962
+receivable,Havpoint Mining Ltd (customer-000016),INV-33085,2024-11-22,9696.00,GJ-2025-0002532
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33089,2024-11-22,6181.09,GJ-2025-0003304
+receivable,Kelstone Prospecting LLC (customer-000644),INV-33092,2024-11-22,24517.26,GJ-2025-0003624
+receivable,Grenington Mining Consortium Ltd (customer-000592),INV-33140,2024-11-22,11580.06,GJ-2025-0003792
+receivable,Norbar Mining Consortium Co (customer-000526),INV-33150,2024-11-22,13839.09,GJ-2025-0003342
+receivable,Orlcliff Belt Resources Ltd (customer-000239),INV-33162,2024-11-22,5872.36,GJ-2025-0002696
+receivable,Elkburn Metals Ltd (customer-000325),INV-33186,2024-11-22,3622.08,GJ-2025-0000252
+receivable,Orlfield Minerals Corp (customer-000375),INV-33204,2024-11-22,15144.24,GJ-2025-0000594
+receivable,Monford Prospecting Inc (customer-000404),INV-33217,2024-11-22,8323.26,GJ-2025-0004545
+receivable,Ostpoint Minerals Ltd (customer-000488),INV-33246,2024-11-22,5572.22,GJ-2025-0004541
+receivable,Zenley Extraction Co (customer-000446),INV-33293,2024-11-22,3229.48,GJ-2025-0000818
+receivable,Havbrook Belt Resources Corp (customer-000357),INV-33312,2024-11-22,5848.56,GJ-2025-0000776
+receivable,Dellington Metals Ltd (customer-000173),INV-33359,2024-11-22,13445.61,GJ-2025-0001385
+receivable,Jorshire Resources Co (customer-000555),INV-33418,2024-11-22,9262.17,GJ-2025-0004691
+receivable,Braxmill Deep Space Mining Corp (customer-000399),INV-33633,2024-11-22,109706.21,GJ-2025-0004597
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33680,2024-11-22,25873.46,GJ-2025-0002366
+receivable,Quorburn Extraction LLC (customer-000336),INV-33715,2024-11-22,12079.41,GJ-2025-0002565
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33733,2024-11-22,4981.68,GJ-2025-0002031
+receivable,Merrland Prospecting LLC (customer-000324),INV-33735,2024-11-22,74023.28,GJ-2025-0000210
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33761,2024-11-22,1167.00,GJ-2025-0005118
+receivable,Alderham Mining Consortium LLC (customer-000573),INV-33763,2024-11-22,14450.49,GJ-2025-0000559
+payable,Torway Bearings LLC (supplier-00121),INV-527615,2024-11-22,1601.19,GJ-2025-0000387
+payable,Ostmark Actuators Inc (supplier-00007),INV-668314,2024-11-22,8146.51,GJ-2025-0001530
+payable,Elkridge Staffing LLC (supplier-00246),INV-717640,2024-11-22,40019.10,GJ-2025-0002504
+payable,Torwick Power Systems Inc (supplier-00055),INV-855934,2024-11-22,2769.27,GJ-2025-0004034
+payable,Elkwood Seals Co (supplier-00017),SI-465016,2024-11-22,24352.79,GJ-2025-0000347
+payable,Havburn Freight LLC (supplier-00032),2024-224112,2024-11-23,540.29,GJ-2025-0003241
+payable,Quorview Staffing Co (supplier-00028),2024-321806,2024-11-23,1567.32,GJ-2025-0002753
+payable,Belmont Cleaning Ltd (supplier-00030),A574332,2024-11-23,996.82,GJ-2025-0000942
+payable,Zenmont Actuators LLC (supplier-00113),A666026,2024-11-23,20058.46,GJ-2025-0002477
+payable,Monbrook Alloys Inc (supplier-00061),IN415105,2024-11-23,36423.34,GJ-2025-0000369
+payable,Arbhaven Radiation Electronics LLC (supplier-00185),IN495867,2024-11-23,3900.94,GJ-2025-0001834
+payable,Monwick Staffing Co (supplier-00109),IN657804,2024-11-23,3344.45,GJ-2025-0002474
+payable,Paxbridge Legal Services Co (supplier-00089),INV-291142,2024-11-23,37469.69,GJ-2025-0002469
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33093,2024-11-23,13511.27,GJ-2025-0005150
+receivable,Jorshire Resources Co (customer-000555),INV-33109,2024-11-23,31130.46,GJ-2025-0001942
+receivable,Northbridge Orbital Resources Corp (customer-000650),INV-33170,2024-11-23,5759.19,GJ-2025-0001407
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33182,2024-11-23,44180.30,GJ-2025-0002398
+receivable,Ixmere Mining Consortium Inc (customer-000225),INV-33259,2024-11-23,2517.27,GJ-2025-0001353
+receivable,Havburn Belt Resources LLC (customer-000355),INV-33486,2024-11-23,23849.54,GJ-2025-0003311
+receivable,Quorwick Extraction Inc (customer-000110),INV-33487,2024-11-23,13837.77,GJ-2025-0003027
+receivable,Grencrest Belt Resources Inc (customer-000571),INV-33492,2024-11-23,16025.03,GJ-2025-0004490
+receivable,Varwick Prospecting Corp (customer-000198),INV-33574,2024-11-23,1607.80,GJ-2025-0001397
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33601,2024-11-23,17310.71,GJ-2025-0004530
+receivable,Junvard Metals Co (customer-000659),INV-33665,2024-11-23,18985.46,GJ-2025-0001421
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33676,2024-11-23,37184.74,GJ-2025-0003324
+receivable,Corvard Mining Inc (customer-000365),INV-33716,2024-11-23,36052.77,GJ-2025-0001950
+payable,Cambridge Alloys Ltd (supplier-00041),INV-499969,2024-11-23,1533.06,GJ-2025-0002757
+payable,Quorington Bearings Ltd (supplier-00227),SI-475568,2024-11-23,22745.22,GJ-2025-0003299
+payable,Kelmere Radiation Electronics Co (supplier-00205),SI-985294,2024-11-23,1960.74,GJ-2025-0003295
+payable,Varburn Alloys LLC (supplier-00003),2024-637852,2024-11-24,4799.27,GJ-2025-0001528
+payable,Havham Seals Inc (supplier-00142),2024-757769,2024-11-24,23773.31,GJ-2025-0004083
+payable,Grenstone Energy Corp (supplier-00015),244664,2024-11-24,807.34,GJ-2025-0002440
+payable,Grenside Legal Services Corp (supplier-00114),351459,2024-11-24,18209.90,GJ-2025-0001577
+payable,Rinport Fasteners LLC (supplier-00005),693606,2024-11-24,40594.73,GJ-2025-0002435
+payable,Kilbridge Freight Corp (supplier-00084),A672017,2024-11-24,7265.47,GJ-2025-0002766
+payable,Belmont Cleaning Ltd (supplier-00030),A791323,2024-11-24,1373.90,GJ-2025-0001813
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN181107,2024-11-24,4013.70,GJ-2025-0001546
+receivable,Falside Mining Inc (customer-000583),INV-33100,2024-11-24,7026.82,GJ-2025-0000866
+receivable,Elkburn Metals Ltd (customer-000325),INV-33112,2024-11-24,3357.48,GJ-2025-0004623
+receivable,Jorgate Survey LLC (customer-000306),INV-33177,2024-11-24,21207.86,GJ-2025-0003881
+receivable,Holpoint Minerals LLC (customer-000270),INV-33193,2024-11-24,5736.32,GJ-2025-0003189
+receivable,Northstone Prospecting Inc (customer-000103),INV-33249,2024-11-24,9910.12,GJ-2025-0005074
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33331,2024-11-24,4868.05,GJ-2025-0004508
+receivable,Northmill Orbital Resources LLC (customer-000204),INV-33342,2024-11-24,32004.14,GJ-2025-0000905
+receivable,Elkburn Metals Ltd (customer-000325),INV-33509,2024-11-24,5771.01,GJ-2025-0001711
+receivable,Wexington Mining Co (customer-000572),INV-33629,2024-11-24,5611.88,GJ-2025-0002402
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33674,2024-11-24,29862.01,GJ-2025-0001033
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33691,2024-11-24,22603.11,GJ-2025-0002587
+receivable,Northstone Prospecting Inc (customer-000103),INV-33695,2024-11-24,6091.48,GJ-2025-0003879
+receivable,Lumport Mining Ltd (customer-000665),INV-33731,2024-11-24,12152.13,GJ-2025-0003179
+receivable,Ostport Survey LLC (customer-000096),INV-33773,2024-11-24,19095.53,GJ-2025-0003034
+payable,Grenway Alloys Ltd (supplier-00026),INV-516680,2024-11-24,5424.73,GJ-2025-0001164
+payable,Lumway Power Systems Corp (supplier-00162),INV-684091,2024-11-24,4361.63,GJ-2025-0003278
+payable,Cormere Cleaning Ltd (supplier-00117),INV-798513,2024-11-24,5882.89,GJ-2025-0000386
+payable,Dellgate Cleaning Co (supplier-00118),INV-853117,2024-11-24,1452.66,GJ-2025-0002478
+payable,Ulwell Radiation Electronics Inc (supplier-00218),SI-518543,2024-11-24,7103.34,GJ-2025-0000977
+payable,Zimgate Bearings LLC (supplier-00002),152010,2024-11-25,5300.78,GJ-2025-0000606
+payable,Monside Fasteners Co (supplier-00158),2024-378345,2024-11-25,2946.34,GJ-2025-0003276
+payable,Camdale Composites LLC (supplier-00183),2024-674799,2024-11-25,7544.33,GJ-2025-0002492
+payable,Belley Seals Co (supplier-00031),550962,2024-11-25,55905.53,GJ-2025-0001814
+payable,Grenwick Facilities Ltd (supplier-00001),887795,2024-11-25,1507.19,GJ-2025-0000915
+payable,Zimgate Bearings LLC (supplier-00002),895961,2024-11-25,6184.43,GJ-2025-0003540
+payable,Cammill Seals Co (supplier-00215),955416,2024-11-25,25188.28,GJ-2025-0003580
+payable,Zenford Fasteners LLC (supplier-00104),A312407,2024-11-25,3429.06,GJ-2025-0001571
+payable,Quixwell Actuators Corp (supplier-00128),A707029,2024-11-25,1991.61,GJ-2025-0000392
+payable,Holport Energy Ltd (supplier-00110),A922178,2024-11-25,1573.64,GJ-2025-0004064
+payable,Nevshire Seals Corp (supplier-00238),A953855,2024-11-25,321212.25,GJ-2025-0000404
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN836802,2024-11-25,2275.64,GJ-2025-0001166
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN931909,2024-11-25,2437.19,GJ-2025-0001548
+receivable,Ostgate Prospecting Ltd (customer-000294),INV-33050,2024-11-25,6731.41,GJ-2025-0001318
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33079,2024-11-25,22127.35,GJ-2025-0001085
+receivable,Marside Survey Inc (customer-000491),INV-33104,2024-11-25,19764.24,GJ-2025-0004130
+receivable,Elkshire Extraction Co (customer-000649),INV-33139,2024-11-25,6036.08,GJ-2025-0001924
+receivable,Arbside Mining Consortium Corp (customer-000473),INV-33189,2024-11-25,3004.14,GJ-2025-0001632
+receivable,Havpoint Mining Ltd (customer-000016),INV-33210,2024-11-25,40720.87,GJ-2025-0001707
+receivable,Quixhaven Resources Co (customer-000101),INV-33248,2024-11-25,6248.36,GJ-2025-0004187
+receivable,Monbar Ore Processing LLC (customer-000156),INV-33267,2024-11-25,3190.76,GJ-2025-0002555
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33282,2024-11-25,4623.73,GJ-2025-0004594
+receivable,Nevwell Survey Corp (customer-000612),INV-33285,2024-11-25,5717.57,GJ-2025-0000149
+receivable,Zimington Belt Resources LLC (customer-000132),INV-33319,2024-11-25,12440.40,GJ-2025-0000853
+receivable,Beliton Resources Inc (customer-000424),INV-33382,2024-11-25,17848.63,GJ-2025-0000638
+receivable,Ravcrest Minerals Corp (customer-000599),INV-33388,2024-11-25,4319.37,GJ-2025-0000171
+receivable,Braxport Extraction Co (customer-000164),INV-33407,2024-11-25,3861.41,GJ-2025-0001653
+receivable,Junpoint Extraction Corp (customer-000305),INV-33422,2024-11-25,32099.36,GJ-2025-0004354
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33514,2024-11-25,15482.75,GJ-2025-0002578
+receivable,Yarmont Belt Resources LLC (customer-000126),INV-33531,2024-11-25,42626.88,GJ-2025-0002546
+receivable,Ravshire Belt Resources Inc (customer-000608),INV-33589,2024-11-25,7705.36,GJ-2025-0003158
+receivable,Quixwell Prospecting Co (customer-000124),INV-33617,2024-11-25,5837.52,GJ-2025-0001308
+receivable,Pellland Mining Consortium Ltd (customer-000057),INV-33622,2024-11-25,50907.56,GJ-2025-0004338
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33655,2024-11-25,4634.39,GJ-2025-0003107
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33658,2024-11-25,8728.38,GJ-2025-0002395
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33713,2024-11-25,32493.95,GJ-2025-0003029
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33714,2024-11-25,6996.27,GJ-2025-0004324
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33741,2024-11-25,6805.29,GJ-2025-0004416
+payable,Nevmont Fasteners Corp (supplier-00136),INV-360817,2024-11-25,4190.41,GJ-2025-0000626
+payable,Grenway Castings Co (supplier-00161),INV-888369,2024-11-25,520.81,GJ-2025-0003277
+payable,Merrstone Cleaning Inc (supplier-00033),INV-976243,2024-11-25,4529.72,GJ-2025-0004022
+payable,Belwell Seals Co (supplier-00122),SI-991059,2024-11-25,14384.61,GJ-2025-0000389
+payable,Varburn Alloys LLC (supplier-00003),2024-374465,2024-11-26,1814.19,GJ-2025-0000342
+payable,Selvard Consulting Co (supplier-00012),2024-733820,2024-11-26,5476.61,GJ-2025-0004004
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-772314,2024-11-26,5222.63,GJ-2025-0001811
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-865604,2024-11-26,1239.73,GJ-2025-0003226
+payable,Havway Optics Ltd (supplier-00054),2024-960532,2024-11-26,6795.57,GJ-2025-0001557
+payable,Grenwick Facilities Ltd (supplier-00001),963759,2024-11-26,1812.40,GJ-2025-0003983
+payable,Alderford Optics Ltd (supplier-00125),A883090,2024-11-26,727.38,GJ-2025-0000965
+receivable,Junvard Metals Co (customer-000659),INV-33061,2024-11-26,3500.01,GJ-2025-0000101
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33096,2024-11-26,55985.32,GJ-2025-0000694
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33102,2024-11-26,19684.87,GJ-2025-0004676
+receivable,Jorshire Resources Co (customer-000555),INV-33105,2024-11-26,4343.64,GJ-2025-0000600
+receivable,Jorgate Survey LLC (customer-000306),INV-33145,2024-11-26,14410.21,GJ-2025-0003893
+receivable,Cormont Belt Resources Ltd (customer-000264),INV-33153,2024-11-26,6945.51,GJ-2025-0001137
+receivable,Seliton Ore Processing Inc (customer-000275),INV-33154,2024-11-26,4049.30,GJ-2025-0000242
+receivable,Lumport Mining Ltd (customer-000665),INV-33174,2024-11-26,2772.03,GJ-2025-0001851
+receivable,Ternland Mining Consortium LLC (customer-000506),INV-33206,2024-11-26,13706.51,GJ-2025-0003967
+receivable,Falwood Extraction Corp (customer-000386),INV-33245,2024-11-26,6769.68,GJ-2025-0000738
+receivable,Quorbar Resources LLC (customer-000179),INV-33280,2024-11-26,4644.68,GJ-2025-0002386
+receivable,Varford Survey Corp (customer-000024),INV-33304,2024-11-26,9977.00,GJ-2025-0004213
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33316,2024-11-26,5942.95,GJ-2025-0003079
+receivable,Holpoint Minerals LLC (customer-000270),INV-33323,2024-11-26,12010.24,GJ-2025-0000699
+receivable,Vexmark Survey Inc (customer-000278),INV-33361,2024-11-26,6704.91,GJ-2025-0000315
+receivable,Torley Minerals Ltd (customer-000175),INV-33396,2024-11-26,13142.03,GJ-2025-0004395
+receivable,Camington Metals Inc (customer-000647),INV-33437,2024-11-26,19277.95,GJ-2025-0000283
+receivable,Wexpoint Prospecting LLC (customer-000505),INV-33556,2024-11-26,1632.93,GJ-2025-0004142
+receivable,Terncrest Belt Resources Ltd (customer-000417),INV-33564,2024-11-26,2192.03,GJ-2025-0003794
+receivable,Dormill Prospecting Inc (customer-000137),INV-33578,2024-11-26,4653.58,GJ-2025-0000896
+receivable,Braxmill Deep Space Mining Corp (customer-000399),INV-33648,2024-11-26,1489.23,GJ-2025-0004537
+receivable,Lumport Mining Ltd (customer-000665),INV-33751,2024-11-26,5508.88,GJ-2025-0003018
+receivable,Zimbrook Belt Resources Ltd (customer-000070),INV-33758,2024-11-26,4107.97,GJ-2025-0004432
+payable,Holfield Thermal Materials Inc (supplier-00141),INV-883674,2024-11-26,8238.37,GJ-2025-0000627
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-222917,2024-11-27,9855.48,GJ-2025-0001572
+payable,Varburn Alloys LLC (supplier-00003),2024-473336,2024-11-27,3811.28,GJ-2025-0003213
+payable,Monland Test Labs Co (supplier-00135),2024-576023,2024-11-27,1827.03,GJ-2025-0000396
+payable,Jorfield Launch Brokers Inc (supplier-00045),2024-971105,2024-11-27,5901.66,GJ-2025-0001552
+payable,Estway Radiation Electronics Inc (supplier-00165),615759,2024-11-27,2173.85,GJ-2025-0003280
+payable,Zimiton Bearings Ltd (supplier-00019),A870185,2024-11-27,6823.59,GJ-2025-0000348
+payable,Zimiton Bearings Ltd (supplier-00019),A959182,2024-11-27,4334.21,GJ-2025-0001162
+payable,Wexley Consulting Co (supplier-00243),A989968,2024-11-27,1316.07,GJ-2025-0001841
+payable,Cormere Legal Services Ltd (supplier-00147),IN276272,2024-11-27,244.73,GJ-2025-0004085
+payable,Junington Castings Ltd (supplier-00082),INV-119129,2024-11-27,4623.81,GJ-2025-0001562
+payable,Grenway Alloys Ltd (supplier-00026),INV-145106,2024-11-27,7309.97,GJ-2025-0004019
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33043,2024-11-27,78378.73,GJ-2025-0001095
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33125,2024-11-27,32107.38,GJ-2025-0001358
+receivable,Holgate Belt Resources Corp (customer-000284),INV-33198,2024-11-27,3162.95,GJ-2025-0004945
+receivable,Terncrest Minerals Corp (customer-000427),INV-33235,2024-11-27,16714.40,GJ-2025-0001438
+receivable,Torley Minerals Ltd (customer-000175),INV-33264,2024-11-27,4633.41,GJ-2025-0003916
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33269,2024-11-27,45825.19,GJ-2025-0000704
+receivable,Marbridge Minerals Inc (customer-000033),INV-33274,2024-11-27,23175.40,GJ-2025-0003008
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33297,2024-11-27,6203.44,GJ-2025-0003803
+receivable,Varmill Survey Corp (customer-000010),INV-33309,2024-11-27,4943.51,GJ-2025-0001051
+receivable,Selshire Mining Consortium Co (customer-000071),INV-33332,2024-11-27,36732.73,GJ-2025-0001291
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33343,2024-11-27,8195.87,GJ-2025-0003770
+receivable,Grenwood Deep Space Mining Ltd (customer-000321),INV-33455,2024-11-27,6719.14,GJ-2025-0000765
+receivable,Ravham Prospecting LLC (customer-000317),INV-33495,2024-11-27,19377.08,GJ-2025-0001018
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33516,2024-11-27,10760.05,GJ-2025-0001260
+receivable,Havside Mining Consortium Inc (customer-000585),INV-33550,2024-11-27,1206.34,GJ-2025-0003889
+receivable,Orlfield Minerals Corp (customer-000375),INV-33588,2024-11-27,8492.29,GJ-2025-0000428
+receivable,Dellbrook Orbital Resources Inc (customer-000524),INV-33626,2024-11-27,6169.12,GJ-2025-0005138
+receivable,Lumport Mining Ltd (customer-000665),INV-33662,2024-11-27,6931.18,GJ-2025-0003836
+receivable,Junvard Metals Co (customer-000659),INV-33686,2024-11-27,7341.35,GJ-2025-0004821
+receivable,Holpoint Minerals LLC (customer-000270),INV-33736,2024-11-27,8892.89,GJ-2025-0001352
+receivable,Paxmere Mining Ltd (customer-000453),INV-33756,2024-11-27,604.31,GJ-2025-0003886
+payable,Cormere Cleaning Ltd (supplier-00117),INV-354085,2024-11-27,419.20,GJ-2025-0000962
+payable,Torway Bearings LLC (supplier-00121),INV-721570,2024-11-27,2814.08,GJ-2025-0000388
+payable,Lumway Cleaning LLC (supplier-00154),INV-791684,2024-11-27,1459.02,GJ-2025-0002485
+payable,Iskbridge Freight Co (supplier-00184),SI-907451,2024-11-27,2336.88,GJ-2025-0002779
+payable,Merrshire Radiation Electronics Co (supplier-00119),SI-917238,2024-11-27,14064.77,GJ-2025-0000963
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-554466,2024-11-28,6615.78,GJ-2025-0001178
+payable,Rinport Fasteners LLC (supplier-00005),378201,2024-11-28,10992.38,GJ-2025-0001809
+payable,Zimiton Bearings Ltd (supplier-00019),A715662,2024-11-28,3729.23,GJ-2025-0000939
+payable,Camwell Fasteners Co (supplier-00133),A983282,2024-11-28,3422.93,GJ-2025-0000395
+payable,Lumiton Power Systems Corp (supplier-00247),INV-249912,2024-11-28,2028.08,GJ-2025-0002505
+receivable,Paxmere Mining Ltd (customer-000453),INV-33044,2024-11-28,23772.28,GJ-2025-0003674
+receivable,Iskstone Deep Space Mining LLC (customer-000494),INV-33146,2024-11-28,16186.23,GJ-2025-0000779
+receivable,Ixstone Deep Space Mining Inc (customer-000397),INV-33360,2024-11-28,6428.06,GJ-2025-0004435
+receivable,Torland Ore Processing Inc (customer-000617),INV-33393,2024-11-28,1816.30,GJ-2025-0001676
+receivable,Aldercrest Resources LLC (customer-000263),INV-33438,2024-11-28,6665.90,GJ-2025-0001665
+receivable,Selcliff Orbital Resources Inc (customer-000304),INV-33440,2024-11-28,3915.47,GJ-2025-0001969
+receivable,Normont Deep Space Mining Inc (customer-000479),INV-33458,2024-11-28,10751.49,GJ-2025-0001356
+receivable,Quoriton Mining Consortium Ltd (customer-000003),INV-33485,2024-11-28,23636.27,GJ-2025-0000821
+receivable,Merrridge Resources Co (customer-000123),INV-33497,2024-11-28,11793.22,GJ-2025-0004193
+receivable,Northstone Prospecting Inc (customer-000103),INV-33562,2024-11-28,21299.42,GJ-2025-0001429
+receivable,Pellridge Prospecting Corp (customer-000420),INV-33566,2024-11-28,7686.98,GJ-2025-0000862
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33651,2024-11-28,6817.20,GJ-2025-0002836
+receivable,Elkgate Prospecting LLC (customer-000169),INV-33654,2024-11-28,18188.63,GJ-2025-0004879
+receivable,Wexvard Belt Resources Inc (customer-000076),INV-33702,2024-11-28,9928.26,GJ-2025-0001657
+receivable,Kilmont Mining Co (customer-000105),INV-33710,2024-11-28,36569.69,GJ-2025-0003798
+receivable,Northstone Prospecting Inc (customer-000103),INV-33753,2024-11-28,3811.26,GJ-2025-0004517
+payable,Merrstone Cleaning Inc (supplier-00033),INV-711124,2024-11-28,3196.84,GJ-2025-0000356
+payable,Galmark Freight Ltd (supplier-00180),SI-210055,2024-11-28,918.74,GJ-2025-0003286
+payable,Selwell Composites Co (supplier-00013),SI-303170,2024-11-28,1272.39,GJ-2025-0003220
+payable,Merrshire Radiation Electronics Co (supplier-00119),SI-753381,2024-11-28,7014.78,GJ-2025-0002769
+payable,Ternmere Radiation Electronics Ltd (supplier-00098),SI-909686,2024-11-28,139564.30,GJ-2025-0001174
+payable,Zimgate Bearings LLC (supplier-00002),198701,2024-11-29,13023.53,GJ-2025-0003987
+payable,Orlside Castings Inc (supplier-00193),2024-440306,2024-11-29,894.42,GJ-2025-0001835
+payable,Jorfield Launch Brokers Inc (supplier-00045),2024-474076,2024-11-29,8647.52,GJ-2025-0004029
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-497321,2024-11-29,7886.15,GJ-2025-0001160
+payable,Kilpoint Actuators Co (supplier-00190),2024-942460,2024-11-29,6411.64,GJ-2025-0004095
+payable,Northbrook Seals Ltd (supplier-00067),255101,2024-11-29,1794.02,GJ-2025-0002462
+payable,Selbar Power Systems Inc (supplier-00058),722119,2024-11-29,2775.49,GJ-2025-0003253
+payable,Northbrook Seals Ltd (supplier-00067),732334,2024-11-29,29441.72,GJ-2025-0000371
+payable,Holport Energy Ltd (supplier-00110),A237475,2024-11-29,11677.63,GJ-2025-0000960
+payable,Braxley Bearings Co (supplier-00083),A765115,2024-11-29,4794.32,GJ-2025-0000376
+payable,Lorside Legal Services Co (supplier-00200),IN259443,2024-11-29,423.11,GJ-2025-0004100
+payable,Aldervard Castings Corp (supplier-00172),IN424090,2024-11-29,10532.59,GJ-2025-0000401
+payable,Junington Castings Ltd (supplier-00082),INV-230283,2024-11-29,7391.93,GJ-2025-0000375
+payable,Torwick Power Systems Inc (supplier-00055),INV-244849,2024-11-29,1829.49,GJ-2025-0002759
+receivable,Northmill Metals Co (customer-000001),INV-33051,2024-11-29,19866.91,GJ-2025-0003853
+receivable,Paxmere Mining Ltd (customer-000453),INV-33056,2024-11-29,2692.09,GJ-2025-0003678
+receivable,Zimington Ore Processing Corp (customer-000086),INV-33070,2024-11-29,2452.57,GJ-2025-0000666
+receivable,Orlcliff Belt Resources Ltd (customer-000239),INV-33078,2024-11-29,24578.46,GJ-2025-0000847
+receivable,Lumbar Ore Processing Co (customer-000027),INV-33158,2024-11-29,6543.95,GJ-2025-0002560
+receivable,Elkgate Prospecting LLC (customer-000169),INV-33166,2024-11-29,11893.84,GJ-2025-0004653
+receivable,Northstone Prospecting Inc (customer-000103),INV-33179,2024-11-29,21100.87,GJ-2025-0000278
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33190,2024-11-29,4210.98,GJ-2025-0001643
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33212,2024-11-29,2007.10,GJ-2025-0004471
+receivable,Havland Mining Consortium Corp (customer-000353),INV-33266,2024-11-29,13364.93,GJ-2025-0001983
+receivable,Terncrest Belt Resources Ltd (customer-000417),INV-33270,2024-11-29,3856.24,GJ-2025-0003134
+receivable,Junshire Resources LLC (customer-000045),INV-33318,2024-11-29,6815.71,GJ-2025-0001366
+receivable,Ravington Orbital Resources Corp (customer-000172),INV-33355,2024-11-29,12114.24,GJ-2025-0002629
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33357,2024-11-29,121827.77,GJ-2025-0001344
+receivable,Ixmont Metals Ltd (customer-000182),INV-33410,2024-11-29,11062.18,GJ-2025-0001978
+receivable,Quorwick Extraction Inc (customer-000110),INV-33584,2024-11-29,5990.10,GJ-2025-0004917
+receivable,Varwick Prospecting Corp (customer-000198),INV-33604,2024-11-29,6324.45,GJ-2025-0004210
+receivable,Norside Ore Processing Ltd (customer-000056),INV-33661,2024-11-29,5835.01,GJ-2025-0003124
+receivable,Quixwell Prospecting Co (customer-000124),INV-33696,2024-11-29,1404.20,GJ-2025-0000741
+payable,Norcrest Cleaning Co (supplier-00009),INV-391000,2024-11-29,9735.43,GJ-2025-0003216
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-526514,2024-11-29,7628.81,GJ-2025-0001541
+payable,Monwick Actuators LLC (supplier-00129),SI-916461,2024-11-29,3042.02,GJ-2025-0000393
+payable,Kilington Optics LLC (supplier-00143),2024-944125,2024-11-30,4558.04,GJ-2025-0000968
+payable,Grenport Seals LLC (supplier-00075),492694,2024-11-30,18194.04,GJ-2025-0004042
+payable,Grenstone Energy Corp (supplier-00015),578084,2024-11-30,65288.15,GJ-2025-0002750
+payable,Zimgate Bearings LLC (supplier-00002),920627,2024-11-30,18570.18,GJ-2025-0002428
+payable,Quixwell Actuators Corp (supplier-00128),A443704,2024-11-30,1959.47,GJ-2025-0000624
+payable,Pellwell Fasteners Ltd (supplier-00231),A522092,2024-11-30,8998.13,GJ-2025-0000980
+payable,Grenwell Alloys Corp (supplier-00250),A664654,2024-11-30,3813.94,GJ-2025-0001184
+payable,Paxgate Launch Brokers LLC (supplier-00079),INV-154777,2024-11-30,6592.69,GJ-2025-0002467
+receivable,Camport Orbital Resources LLC (customer-000034),INV-33226,2024-11-30,1853.88,GJ-2025-0000900
+receivable,Braxmill Deep Space Mining Corp (customer-000399),INV-33239,2024-11-30,4069.45,GJ-2025-0000463
+receivable,Torgate Survey Ltd (customer-000229),INV-33385,2024-11-30,30176.72,GJ-2025-0003339
+receivable,Quixmont Ore Processing Co (customer-000369),INV-33513,2024-11-30,8399.98,GJ-2025-0002976
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33542,2024-11-30,1598.71,GJ-2025-0004289
+receivable,Beliton Mining Co (customer-000631),INV-33619,2024-11-30,1966.70,GJ-2025-0001004
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33672,2024-11-30,76782.35,GJ-2025-0004439
+receivable,Wexpoint Prospecting LLC (customer-000505),INV-33748,2024-11-30,43399.12,GJ-2025-0001914
+payable,Merrmark Security Co (supplier-00048),INV-488322,2024-11-30,1014.17,GJ-2025-0001817
+payable,Selwell Composites Co (supplier-00013),SI-424824,2024-11-30,9186.27,GJ-2025-0003221
+payable,Grenwick Facilities Ltd (supplier-00001),198926,2024-12-01,2021.05,GJ-2025-0003537
+payable,Ulmark Seals Co (supplier-00080),2024-294213,2024-12-01,786.65,GJ-2025-0002764
+payable,Kelridge Radiation Electronics Co (supplier-00182),2024-369833,2024-12-01,4378.57,GJ-2025-0003287
+payable,Zimgate Bearings LLC (supplier-00002),413948,2024-12-01,1231.67,GJ-2025-0002423
+payable,Grenwick Facilities Ltd (supplier-00001),837407,2024-12-01,1013.96,GJ-2025-0000914
+payable,Quormont Consulting Corp (supplier-00186),A288093,2024-12-01,395.13,GJ-2025-0001589
+payable,Northiton Launch Brokers Corp (supplier-00027),IN687190,2024-12-01,2577.52,GJ-2025-0000613
+payable,Ostmark Actuators Inc (supplier-00007),INV-174611,2024-12-01,10496.43,GJ-2025-0003215
+receivable,Yarwick Mining LLC (customer-000250),INV-33048,2024-12-01,25027.83,GJ-2025-0003840
+receivable,Braxbridge Survey Corp (customer-000521),INV-33059,2024-12-01,7616.76,GJ-2025-0004461
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33108,2024-12-01,12784.24,GJ-2025-0000179
+receivable,Dellgate Prospecting LLC (customer-000547),INV-33120,2024-12-01,62975.94,GJ-2025-0004806
+receivable,Normont Deep Space Mining Inc (customer-000479),INV-33211,2024-12-01,12779.46,GJ-2025-0000806
+receivable,Seldale Mining Consortium Inc (customer-000322),INV-33228,2024-12-01,2414.09,GJ-2025-0000565
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33233,2024-12-01,3397.51,GJ-2025-0002542
+receivable,Grencrest Belt Resources Inc (customer-000571),INV-33283,2024-12-01,6376.39,GJ-2025-0003732
+receivable,Varwick Prospecting Corp (customer-000198),INV-33335,2024-12-01,10147.86,GJ-2025-0001957
+receivable,Northpoint Belt Resources LLC (customer-000063),INV-33347,2024-12-01,30712.71,GJ-2025-0000261
+receivable,Nevburn Metals Ltd (customer-000581),INV-33372,2024-12-01,5661.98,GJ-2025-0003050
+receivable,Monbridge Deep Space Mining Inc (customer-000351),INV-33602,2024-12-01,3788.46,GJ-2025-0000254
+receivable,Havway Ore Processing Co (customer-000503),INV-33646,2024-12-01,1531.52,GJ-2025-0001263
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33720,2024-12-01,1512.87,GJ-2025-0000478
+receivable,Havbridge Prospecting LLC (customer-000643),INV-33767,2024-12-01,27224.19,GJ-2025-0000168
+payable,Coriton Seals Ltd (supplier-00199),INV-375446,2024-12-01,207.33,GJ-2025-0001836
+payable,Quorport Consulting Inc (supplier-00223),INV-681312,2024-12-01,293.92,GJ-2025-0000979
+payable,Ostmark Actuators Inc (supplier-00007),INV-868189,2024-12-01,531.93,GJ-2025-0002437
+payable,Fenridge Legal Services Ltd (supplier-00040),INV-987703,2024-12-01,4799.03,GJ-2025-0002455
+payable,Grencliff Optics Ltd (supplier-00011),SI-221811,2024-12-01,1792.06,GJ-2025-0000344
+payable,Ravmill Composites LLC (supplier-00049),SI-351956,2024-12-01,14915.96,GJ-2025-0004030
+payable,Elkwood Seals Co (supplier-00017),SI-379085,2024-12-01,8047.79,GJ-2025-0000936
+payable,Kelmere Radiation Electronics Co (supplier-00205),SI-957252,2024-12-01,1547.44,GJ-2025-0002497
+payable,Zimgate Bearings LLC (supplier-00002),159448,2024-12-02,3480.68,GJ-2025-0001521
+payable,Wexbridge Optics Co (supplier-00111),2024-291596,2024-12-02,4651.96,GJ-2025-0001575
+payable,Estshire Legal Services Ltd (supplier-00081),304070,2024-12-02,4663.92,GJ-2025-0003258
+payable,Havmark Test Labs Ltd (supplier-00249),639269,2024-12-02,1292.42,GJ-2025-0001599
+payable,Belley Seals Co (supplier-00031),689161,2024-12-02,1829.38,GJ-2025-0004020
+payable,Kilside Power Systems LLC (supplier-00100),A201263,2024-12-02,4696.82,GJ-2025-0001570
+payable,Yarview Consulting Ltd (supplier-00021),A442761,2024-12-02,5358.11,GJ-2025-0002443
+payable,Grenwell Alloys Corp (supplier-00250),A927653,2024-12-02,1775.53,GJ-2025-0000632
+receivable,Ravcrest Minerals Corp (customer-000599),INV-33060,2024-12-02,11670.34,GJ-2025-0000762
+receivable,Junpoint Extraction Corp (customer-000305),INV-33202,2024-12-02,3429.66,GJ-2025-0003887
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33207,2024-12-02,8828.42,GJ-2025-0002602
+receivable,Ostcliff Prospecting Co (customer-000291),INV-33262,2024-12-02,5175.89,GJ-2025-0001701
+receivable,Junvard Metals Co (customer-000659),INV-33398,2024-12-02,10954.01,GJ-2025-0001445
+receivable,Belstone Belt Resources Inc (customer-000640),INV-33475,2024-12-02,59604.57,GJ-2025-0000833
+receivable,Alderland Orbital Resources Ltd (customer-000238),INV-33518,2024-12-02,7735.88,GJ-2025-0002574
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33543,2024-12-02,21270.93,GJ-2025-0003846
+receivable,Paxmere Mining Ltd (customer-000453),INV-33572,2024-12-02,56599.80,GJ-2025-0001214
+receivable,Belbrook Survey Co (customer-000139),INV-33590,2024-12-02,1575.62,GJ-2025-0004566
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33598,2024-12-02,19453.09,GJ-2025-0000247
+receivable,Dellbrook Belt Resources Co (customer-000363),INV-33609,2024-12-02,13880.56,GJ-2025-0000273
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33631,2024-12-02,2261.21,GJ-2025-0001690
+receivable,Northmill Orbital Resources LLC (customer-000204),INV-33678,2024-12-02,21240.40,GJ-2025-0003651
+receivable,Ostport Survey LLC (customer-000096),INV-33718,2024-12-02,11061.17,GJ-2025-0004572
+payable,Coriton Seals Ltd (supplier-00199),INV-639171,2024-12-02,1235.50,GJ-2025-0002781
+payable,Lumway Power Systems Corp (supplier-00162),INV-787990,2024-12-02,5968.50,GJ-2025-0001828
+payable,Grenwick Facilities Ltd (supplier-00001),163473,2024-12-03,3140.52,GJ-2025-0000909
+payable,Ulmark Seals Co (supplier-00080),2024-418643,2024-12-03,4499.29,GJ-2025-0002765
+payable,Moncliff Cleaning Ltd (supplier-00087),2024-859372,2024-12-03,471.89,GJ-2025-0004046
+payable,Grenwick Facilities Ltd (supplier-00001),429579,2024-12-03,9147.07,GJ-2025-0000911
+payable,Zimgate Bearings LLC (supplier-00002),652369,2024-12-03,11954.44,GJ-2025-0002426
+payable,Estiton Consulting Inc (supplier-00036),IN340871,2024-12-03,3147.53,GJ-2025-0003555
+payable,Nevmont Fasteners Corp (supplier-00136),INV-252523,2024-12-03,762.55,GJ-2025-0004078
+receivable,Zenburn Prospecting Co (customer-000626),INV-33103,2024-12-03,5650.81,GJ-2025-0000554
+receivable,Elkmark Minerals LLC (customer-000652),INV-33137,2024-12-03,1689.52,GJ-2025-0003153
+receivable,Junvard Metals Co (customer-000659),INV-33141,2024-12-03,10951.52,GJ-2025-0003045
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33172,2024-12-03,18715.86,GJ-2025-0001395
+receivable,Junmark Ore Processing Inc (customer-000529),INV-33214,2024-12-03,8040.96,GJ-2025-0004700
+receivable,Merrside Belt Resources Co (customer-000108),INV-33242,2024-12-03,955.12,GJ-2025-0004533
+receivable,Orlbrook Prospecting Co (customer-000177),INV-33336,2024-12-03,11651.79,GJ-2025-0000268
+receivable,Selford Deep Space Mining Ltd (customer-000309),INV-33341,2024-12-03,2108.20,GJ-2025-0004217
+receivable,Selmark Resources Co (customer-000246),INV-33344,2024-12-03,32610.16,GJ-2025-0001943
+receivable,Monford Prospecting Inc (customer-000404),INV-33366,2024-12-03,7766.67,GJ-2025-0004940
+receivable,Nevmill Prospecting Ltd (customer-000465),INV-33445,2024-12-03,8883.06,GJ-2025-0001687
+receivable,Selbridge Resources Co (customer-000530),INV-33446,2024-12-03,9716.31,GJ-2025-0002648
+receivable,Pellland Mining Consortium Ltd (customer-000057),INV-33488,2024-12-03,7283.34,GJ-2025-0003773
+receivable,Dellbrook Orbital Resources Inc (customer-000524),INV-33544,2024-12-03,1913.94,GJ-2025-0003810
+receivable,Varwick Prospecting Corp (customer-000198),INV-33573,2024-12-03,14837.28,GJ-2025-0005157
+receivable,Varwick Prospecting Corp (customer-000198),INV-33634,2024-12-03,28672.09,GJ-2025-0001255
+receivable,Braxmark Mining Inc (customer-000436),INV-33706,2024-12-03,4012.27,GJ-2025-0003443
+receivable,Beliton Mining Co (customer-000631),INV-33772,2024-12-03,728.22,GJ-2025-0001010
+receivable,Monbar Ore Processing Corp (customer-000422),INV-33774,2024-12-03,16117.01,GJ-2025-0001393
+payable,Holfield Thermal Materials Inc (supplier-00141),INV-373319,2024-12-03,6645.77,GJ-2025-0001180
+payable,Selwell Composites Co (supplier-00013),SI-181439,2024-12-03,428.50,GJ-2025-0000932
+payable,Ternmere Radiation Electronics Ltd (supplier-00098),SI-279818,2024-12-03,1904.61,GJ-2025-0000381
+payable,Kelmere Radiation Electronics Co (supplier-00205),SI-608607,2024-12-03,6820.36,GJ-2025-0002496
+payable,Ulwell Radiation Electronics Inc (supplier-00218),SI-787889,2024-12-03,7269.23,GJ-2025-0003581
+payable,Pellbar Power Systems Ltd (supplier-00073),2024-206505,2024-12-04,2042.47,GJ-2025-0000618
+payable,Pellbar Power Systems Ltd (supplier-00073),2024-334885,2024-12-04,6215.36,GJ-2025-0000372
+payable,Havway Optics Ltd (supplier-00054),2024-455058,2024-12-04,3320.08,GJ-2025-0000951
+payable,Belley Seals Co (supplier-00031),509156,2024-12-04,2699.93,GJ-2025-0002445
+payable,Zimgate Bearings LLC (supplier-00002),611293,2024-12-04,1099.78,GJ-2025-0000340
+payable,Grenwick Facilities Ltd (supplier-00001),662735,2024-12-04,4666.04,GJ-2025-0001518
+payable,Dellport Staffing Inc (supplier-00029),778677,2024-12-04,10535.63,GJ-2025-0001165
+payable,Zimdale Actuators Inc (supplier-00099),980110,2024-12-04,6914.99,GJ-2025-0001175
+payable,Orlridge Alloys Co (supplier-00060),A751111,2024-12-04,1858.45,GJ-2025-0000954
+payable,Estiton Consulting Inc (supplier-00036),IN691266,2024-12-04,2093.25,GJ-2025-0002452
+payable,Braxgate Energy Corp (supplier-00232),IN730504,2024-12-04,6497.40,GJ-2025-0004107
+payable,Arbhaven Radiation Electronics LLC (supplier-00185),IN965126,2024-12-04,2127.24,GJ-2025-0000974
+receivable,Junvard Metals Co (customer-000659),INV-33135,2024-12-04,18177.51,GJ-2025-0003876
+receivable,Mondale Deep Space Mining LLC (customer-000295),INV-33209,2024-12-04,6878.28,GJ-2025-0004582
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33279,2024-12-04,17749.94,GJ-2025-0004368
+receivable,Dellland Minerals Co (customer-000616),INV-33315,2024-12-04,9075.00,GJ-2025-0004534
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33339,2024-12-04,2683.89,GJ-2025-0000736
+receivable,Paxmere Mining Ltd (customer-000453),INV-33349,2024-12-04,11401.17,GJ-2025-0003037
+receivable,Corburn Survey Ltd (customer-000575),INV-33460,2024-12-04,4910.13,GJ-2025-0000785
+receivable,Zimcliff Belt Resources LLC (customer-000180),INV-33466,2024-12-04,12112.91,GJ-2025-0002390
+receivable,Camdale Metals Co (customer-000636),INV-33645,2024-12-04,7979.11,GJ-2025-0002392
+receivable,Varmark Minerals Inc (customer-000476),INV-33663,2024-12-04,3488.35,GJ-2025-0003852
+receivable,Northstone Prospecting Inc (customer-000103),INV-33670,2024-12-04,16301.86,GJ-2025-0003501
+receivable,Cormont Belt Resources Ltd (customer-000264),INV-33687,2024-12-04,8367.83,GJ-2025-0001271
+receivable,Vardale Deep Space Mining Ltd (customer-000507),INV-33729,2024-12-04,18608.13,GJ-2025-0001630
+payable,Paxgate Launch Brokers LLC (supplier-00079),INV-519969,2024-12-04,71120.01,GJ-2025-0004045
+payable,Merrmark Security Co (supplier-00048),INV-559869,2024-12-04,7286.32,GJ-2025-0000361
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-772082,2024-12-04,3748.61,GJ-2025-0000350
+payable,Zimland Optics Corp (supplier-00139),SI-218550,2024-12-04,11198.33,GJ-2025-0002481
+payable,Ternmere Radiation Electronics Ltd (supplier-00098),SI-461864,2024-12-04,14804.35,GJ-2025-0004055
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-701763,2024-12-05,4600.99,GJ-2025-0001538
+payable,Rinport Fasteners LLC (supplier-00005),543044,2024-12-05,3430.96,GJ-2025-0003997
+payable,Grenwick Facilities Ltd (supplier-00001),744888,2024-12-05,3607.79,GJ-2025-0003982
+payable,Kilside Power Systems LLC (supplier-00100),A421015,2024-12-05,2053.79,GJ-2025-0000958
+payable,Zenmont Actuators LLC (supplier-00113),A591985,2024-12-05,31207.93,GJ-2025-0002476
+payable,Wexhaven Optics Ltd (supplier-00076),IN283626,2024-12-05,2190.40,GJ-2025-0000373
+payable,Jorway Launch Brokers Co (supplier-00131),IN523801,2024-12-05,3722.07,GJ-2025-0001826
+payable,Grenway Alloys Ltd (supplier-00026),INV-227108,2024-12-05,1279.64,GJ-2025-0003236
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33054,2024-12-05,9877.52,GJ-2025-0000262
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33148,2024-12-05,4155.30,GJ-2025-0003696
+receivable,Ixmont Ore Processing Ltd (customer-000167),INV-33213,2024-12-05,14625.75,GJ-2025-0004627
+receivable,Zenwell Mining LLC (customer-000454),INV-33295,2024-12-05,26116.57,GJ-2025-0001195
+receivable,Junham Prospecting Inc (customer-000158),INV-33303,2024-12-05,3032.51,GJ-2025-0003693
+receivable,Paxmere Mining Ltd (customer-000453),INV-33314,2024-12-05,16175.45,GJ-2025-0001450
+receivable,Paxmere Mining Ltd (customer-000453),INV-33390,2024-12-05,2968.95,GJ-2025-0003005
+receivable,Fenridge Metals Inc (customer-000409),INV-33395,2024-12-05,7160.96,GJ-2025-0003157
+receivable,Zenburn Prospecting Co (customer-000626),INV-33424,2024-12-05,1592.98,GJ-2025-0003160
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33436,2024-12-05,6933.51,GJ-2025-0000423
+receivable,Northstone Prospecting Inc (customer-000103),INV-33479,2024-12-05,12410.57,GJ-2025-0004688
+receivable,Wexmark Orbital Resources Ltd (customer-000117),INV-33502,2024-12-05,1026.54,GJ-2025-0004199
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33504,2024-12-05,18170.47,GJ-2025-0000572
+receivable,Yarway Ore Processing Co (customer-000292),INV-33571,2024-12-05,20944.59,GJ-2025-0000514
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33615,2024-12-05,3406.61,GJ-2025-0003435
+receivable,Braxbridge Survey Corp (customer-000521),INV-33752,2024-12-05,6462.90,GJ-2025-0001400
+payable,Selwell Composites Co (supplier-00013),SI-170238,2024-12-05,302.86,GJ-2025-0001810
+payable,Selvard Consulting Co (supplier-00012),2024-650181,2024-12-06,2869.89,GJ-2025-0000931
+payable,Orlside Castings Inc (supplier-00193),2024-664353,2024-12-06,7617.33,GJ-2025-0003575
+payable,Ravmark Optics Ltd (supplier-00239),2024-840279,2024-12-06,2423.78,GJ-2025-0001598
+payable,Iskvard Actuators Co (supplier-00072),A206635,2024-12-06,17586.38,GJ-2025-0000955
+payable,Nevgate Optics Inc (supplier-00094),IN430391,2024-12-06,2707.58,GJ-2025-0003261
+payable,Monbrook Alloys Inc (supplier-00061),IN687607,2024-12-06,2574.27,GJ-2025-0003255
+payable,Monbrook Alloys Inc (supplier-00061),IN910735,2024-12-06,961.61,GJ-2025-0003561
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-118195,2024-12-06,2673.58,GJ-2025-0003233
+receivable,Monstone Deep Space Mining Corp (customer-000389),INV-33064,2024-12-06,15046.24,GJ-2025-0000985
+receivable,Holpoint Minerals LLC (customer-000270),INV-33106,2024-12-06,9202.03,GJ-2025-0001000
+receivable,Braxbrook Extraction Inc (customer-000199),INV-33111,2024-12-06,11842.11,GJ-2025-0004592
+receivable,Zimwick Resources Co (customer-000155),INV-33114,2024-12-06,5337.34,GJ-2025-0000838
+receivable,Pellland Mining Consortium Ltd (customer-000057),INV-33157,2024-12-06,20417.46,GJ-2025-0003743
+receivable,Quorwick Minerals Inc (customer-000159),INV-33167,2024-12-06,17561.52,GJ-2025-0000224
+receivable,Ringate Orbital Resources Inc (customer-000546),INV-33251,2024-12-06,18713.17,GJ-2025-0000471
+receivable,Grenham Prospecting Ltd (customer-000209),INV-33272,2024-12-06,2193.54,GJ-2025-0001412
+receivable,Junvard Metals Co (customer-000659),INV-33325,2024-12-06,19077.30,GJ-2025-0000655
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33363,2024-12-06,36222.06,GJ-2025-0002925
+receivable,Quorwick Extraction Inc (customer-000110),INV-33364,2024-12-06,17943.65,GJ-2025-0001313
+receivable,Elkburn Metals Ltd (customer-000325),INV-33391,2024-12-06,5897.16,GJ-2025-0004179
+receivable,Junpoint Extraction Corp (customer-000305),INV-33453,2024-12-06,12992.77,GJ-2025-0005142
+receivable,Northmont Survey Ltd (customer-000402),INV-33456,2024-12-06,16397.74,GJ-2025-0000173
+receivable,Yarcrest Belt Resources Corp (customer-000255),INV-33666,2024-12-06,17903.92,GJ-2025-0004132
+receivable,Grenwood Deep Space Mining Ltd (customer-000321),INV-33668,2024-12-06,11676.75,GJ-2025-0001619
+receivable,Selley Extraction Co (customer-000380),INV-33757,2024-12-06,2917.60,GJ-2025-0001949
+receivable,Elkwood Minerals Inc (customer-000022),INV-33759,2024-12-06,1878.68,GJ-2025-0001985
+payable,Lumway Power Systems Corp (supplier-00162),INV-462805,2024-12-06,1319.29,GJ-2025-0002488
+payable,Grencliff Optics Ltd (supplier-00011),SI-146394,2024-12-06,14367.20,GJ-2025-0001159
+payable,Kelport Propellant Systems Corp (supplier-00093),SI-226622,2024-12-06,772.77,GJ-2025-0002471
+payable,Elkwood Seals Co (supplier-00017),SI-486424,2024-12-06,1752.35,GJ-2025-0000937
+payable,Ravridge Propellant Systems Ltd (supplier-00164),2024-125155,2024-12-07,5461.48,GJ-2025-0002489
+payable,Selvard Consulting Co (supplier-00012),2024-248430,2024-12-07,2939.34,GJ-2025-0000611
+payable,Selridge Energy Corp (supplier-00071),286688,2024-12-07,1100.03,GJ-2025-0003564
+payable,Grenwick Facilities Ltd (supplier-00001),538248,2024-12-07,1283.60,GJ-2025-0002414
+payable,Kilview Radiation Electronics Co (supplier-00189),552296,2024-12-07,22103.48,GJ-2025-0003289
+payable,Zimgate Bearings LLC (supplier-00002),681802,2024-12-07,18472.32,GJ-2025-0000920
+payable,Arbcrest Consulting LLC (supplier-00103),761240,2024-12-07,7641.54,GJ-2025-0003569
+payable,Grenwick Facilities Ltd (supplier-00001),782123,2024-12-07,1608.40,GJ-2025-0000334
+payable,Killey Bearings LLC (supplier-00137),784839,2024-12-07,1239.41,GJ-2025-0001827
+payable,Estshire Legal Services Ltd (supplier-00081),961828,2024-12-07,228.94,GJ-2025-0001173
+payable,Quixwell Actuators Corp (supplier-00128),A823426,2024-12-07,1522.00,GJ-2025-0000625
+payable,Ravgate Legal Services Ltd (supplier-00050),A959761,2024-12-07,1746.59,GJ-2025-0001555
+payable,Northmill Seals LLC (supplier-00159),IN687458,2024-12-07,8535.81,GJ-2025-0001586
+payable,Monbrook Alloys Inc (supplier-00061),IN982474,2024-12-07,647.04,GJ-2025-0003562
+payable,Norcrest Cleaning Co (supplier-00009),INV-278146,2024-12-07,2028.18,GJ-2025-0000610
+receivable,Iskside Belt Resources Inc (customer-000622),INV-33063,2024-12-07,10448.39,GJ-2025-0001075
+receivable,Galmont Metals Inc (customer-000259),INV-33107,2024-12-07,12113.79,GJ-2025-0003511
+receivable,Marbridge Minerals Inc (customer-000033),INV-33273,2024-12-07,20703.74,GJ-2025-0001299
+receivable,Ravham Prospecting LLC (customer-000317),INV-33354,2024-12-07,5946.63,GJ-2025-0002370
+receivable,Rinwood Extraction Inc (customer-000489),INV-33376,2024-12-07,44984.03,GJ-2025-0003348
+receivable,Braxland Resources Inc (customer-000403),INV-33394,2024-12-07,19396.53,GJ-2025-0004400
+receivable,Pellford Belt Resources LLC (customer-000092),INV-33472,2024-12-07,40093.19,GJ-2025-0000239
+receivable,Quorwick Extraction Inc (customer-000110),INV-33473,2024-12-07,14577.64,GJ-2025-0001348
+receivable,Elkgate Prospecting LLC (customer-000169),INV-33481,2024-12-07,12331.03,GJ-2025-0001918
+receivable,Arbway Metals Inc (customer-000129),INV-33484,2024-12-07,5312.88,GJ-2025-0001227
+receivable,Camdale Metals Co (customer-000636),INV-33535,2024-12-07,90246.36,GJ-2025-0004909
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33551,2024-12-07,18889.92,GJ-2025-0000216
+receivable,Northstone Prospecting Inc (customer-000103),INV-33552,2024-12-07,9851.23,GJ-2025-0002385
+receivable,Wexdale Survey Co (customer-000438),INV-33575,2024-12-07,2090.05,GJ-2025-0004311
+receivable,Yariton Orbital Resources Corp (customer-000635),INV-33583,2024-12-07,23949.82,GJ-2025-0001121
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33611,2024-12-07,20729.00,GJ-2025-0004869
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33683,2024-12-07,638.39,GJ-2025-0002857
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33726,2024-12-07,2219.75,GJ-2025-0001799
+receivable,Torcliff Belt Resources Inc (customer-000664),INV-33727,2024-12-07,20611.43,GJ-2025-0001939
+receivable,Northdale Extraction Corp (customer-000495),INV-33740,2024-12-07,2212.54,GJ-2025-0003384
+receivable,Holpoint Minerals LLC (customer-000270),INV-33762,2024-12-07,31693.60,GJ-2025-0002377
+payable,Camgate Seals Inc (supplier-00090),SI-128948,2024-12-07,1460.76,GJ-2025-0001818
+payable,Belwell Seals Co (supplier-00122),SI-544898,2024-12-07,1754.69,GJ-2025-0000964
+payable,Orlside Castings Inc (supplier-00193),2024-740149,2024-12-08,5591.08,GJ-2025-0004097
+payable,Grenwick Facilities Ltd (supplier-00001),469878,2024-12-08,2126.62,GJ-2025-0003205
+payable,Monstone Software LLC (supplier-00051),513581,2024-12-08,1663.46,GJ-2025-0000363
+payable,Grenside Legal Services Corp (supplier-00114),751124,2024-12-08,2665.10,GJ-2025-0000623
+payable,Zimshire Staffing Inc (supplier-00176),898841,2024-12-08,16193.99,GJ-2025-0003284
+payable,Alderford Optics Ltd (supplier-00125),A302518,2024-12-08,8214.13,GJ-2025-0000391
+payable,Zenford Fasteners LLC (supplier-00104),A413432,2024-12-08,2841.21,GJ-2025-0000383
+payable,Nevshire Seals Corp (supplier-00238),A683136,2024-12-08,3610.41,GJ-2025-0004109
+payable,Estiton Consulting Inc (supplier-00036),IN179118,2024-12-08,170.13,GJ-2025-0004025
+payable,Estiton Consulting Inc (supplier-00036),IN655564,2024-12-08,426.73,GJ-2025-0000947
+payable,Monbrook Alloys Inc (supplier-00061),IN928056,2024-12-08,7697.71,GJ-2025-0001559
+receivable,Cordale Minerals Co (customer-000563),INV-33231,2024-12-08,6108.92,GJ-2025-0001347
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33252,2024-12-08,24710.29,GJ-2025-0005011
+receivable,Kelshire Mining Consortium Inc (customer-000147),INV-33271,2024-12-08,19315.35,GJ-2025-0000683
+receivable,Quixley Deep Space Mining Corp (customer-000080),INV-33340,2024-12-08,4310.50,GJ-2025-0001501
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33384,2024-12-08,3842.43,GJ-2025-0002014
+receivable,Varwick Prospecting Corp (customer-000198),INV-33412,2024-12-08,18034.63,GJ-2025-0000771
+receivable,Lumport Mining Ltd (customer-000665),INV-33416,2024-12-08,3571.65,GJ-2025-0004358
+receivable,Northmill Orbital Resources LLC (customer-000204),INV-33431,2024-12-08,9784.26,GJ-2025-0003669
+receivable,Alderport Minerals Co (customer-000379),INV-33468,2024-12-08,10593.37,GJ-2025-0003067
+receivable,Ostport Survey LLC (customer-000096),INV-33510,2024-12-08,4188.84,GJ-2025-0000244
+receivable,Junvard Metals Co (customer-000659),INV-33530,2024-12-08,8764.15,GJ-2025-0001023
+receivable,Terncrest Belt Resources Ltd (customer-000417),INV-33555,2024-12-08,18351.67,GJ-2025-0003086
+receivable,Paxland Extraction LLC (customer-000539),INV-33579,2024-12-08,5399.39,GJ-2025-0002528
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33636,2024-12-08,10582.41,GJ-2025-0003735
+receivable,Orlcliff Belt Resources Ltd (customer-000239),INV-33679,2024-12-08,10725.01,GJ-2025-0000746
+payable,Paxbridge Legal Services Co (supplier-00089),INV-388955,2024-12-08,2715.00,GJ-2025-0003568
+payable,Torwick Power Systems Inc (supplier-00055),INV-445739,2024-12-08,1907.22,GJ-2025-0001558
+payable,Ravmill Composites LLC (supplier-00049),SI-553479,2024-12-08,7757.03,GJ-2025-0000362
+payable,Iskmill Castings Corp (supplier-00203),SI-788091,2024-12-08,2753.32,GJ-2025-0003294
+payable,Ulwell Castings Corp (supplier-00175),SI-796529,2024-12-08,1740.02,GJ-2025-0003283
+payable,Dellridge Software Inc (supplier-00116),2024-290126,2024-12-09,6787.09,GJ-2025-0002768
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-499144,2024-12-09,1023.11,GJ-2025-0002473
+payable,Havburn Freight LLC (supplier-00032),2024-737520,2024-12-09,1217.54,GJ-2025-0003242
+payable,Grenwick Facilities Ltd (supplier-00001),327686,2024-12-09,2508.78,GJ-2025-0001517
+payable,Selbar Power Systems Inc (supplier-00058),633032,2024-12-09,4204.17,GJ-2025-0004037
+payable,Aldervard Castings Corp (supplier-00172),IN807549,2024-12-09,3095.94,GJ-2025-0000630
+payable,Wexfield Actuators Corp (supplier-00201),INV-110974,2024-12-09,11562.48,GJ-2025-0001593
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-257590,2024-12-09,10111.63,GJ-2025-0001540
+receivable,Estshire Belt Resources Co (customer-000381),INV-33076,2024-12-09,915.80,GJ-2025-0000418
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33088,2024-12-09,5223.12,GJ-2025-0003102
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33124,2024-12-09,3217.36,GJ-2025-0003775
+receivable,Vexside Resources Corp (customer-000596),INV-33296,2024-12-09,6836.85,GJ-2025-0003868
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33408,2024-12-09,17385.46,GJ-2025-0003006
+receivable,Jorley Belt Resources Inc (customer-000311),INV-33423,2024-12-09,7033.12,GJ-2025-0003756
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33443,2024-12-09,11660.56,GJ-2025-0000733
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33614,2024-12-09,1004.11,GJ-2025-0003931
+receivable,Junfield Metals Ltd (customer-000535),INV-33737,2024-12-09,24836.22,GJ-2025-0004567
+receivable,Monstone Deep Space Mining Corp (customer-000389),INV-33780,2024-12-09,4936.23,GJ-2025-0000831
+payable,Selvard Consulting Co (supplier-00012),2024-495169,2024-12-10,703.63,GJ-2025-0000929
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-568469,2024-12-10,2735.95,GJ-2025-0004061
+payable,Grenwick Facilities Ltd (supplier-00001),273226,2024-12-10,5654.77,GJ-2025-0003204
+payable,Arbcrest Consulting LLC (supplier-00103),871768,2024-12-10,6867.25,GJ-2025-0004057
+payable,Grenport Seals LLC (supplier-00075),918479,2024-12-10,3258.30,GJ-2025-0000956
+payable,Zimgate Bearings LLC (supplier-00002),963167,2024-12-10,20283.89,GJ-2025-0003208
+payable,Alderford Optics Ltd (supplier-00125),A161535,2024-12-10,9044.40,GJ-2025-0000390
+payable,Northiton Launch Brokers Corp (supplier-00027),IN127978,2024-12-10,1055.53,GJ-2025-0002752
+payable,Wexhaven Optics Ltd (supplier-00076),IN244847,2024-12-10,24367.08,GJ-2025-0002466
+receivable,Kelmill Deep Space Mining LLC (customer-000362),INV-33057,2024-12-10,14301.36,GJ-2025-0003122
+receivable,Ravvard Prospecting Inc (customer-000266),INV-33066,2024-12-10,16900.01,GJ-2025-0004808
+receivable,Alderham Mining Consortium LLC (customer-000573),INV-33069,2024-12-10,6342.60,GJ-2025-0001236
+receivable,Jormont Minerals Corp (customer-000074),INV-33071,2024-12-10,6643.28,GJ-2025-0003046
+receivable,Kelham Orbital Resources Co (customer-000523),INV-33115,2024-12-10,12933.92,GJ-2025-0001992
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33136,2024-12-10,579.34,GJ-2025-0003857
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33253,2024-12-10,13362.81,GJ-2025-0002514
+receivable,Northmark Prospecting Co (customer-000302),INV-33255,2024-12-10,2000.37,GJ-2025-0000299
+receivable,Fenridge Metals Inc (customer-000409),INV-33290,2024-12-10,9176.94,GJ-2025-0001371
+receivable,Kilridge Ore Processing Co (customer-000464),INV-33368,2024-12-10,5835.58,GJ-2025-0005083
+receivable,Iskford Resources Inc (customer-000166),INV-33380,2024-12-10,33795.54,GJ-2025-0003072
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33441,2024-12-10,13423.13,GJ-2025-0000875
+receivable,Monwick Minerals Corp (customer-000330),INV-33450,2024-12-10,7333.88,GJ-2025-0001965
+receivable,Paxway Extraction Inc (customer-000461),INV-33457,2024-12-10,9597.71,GJ-2025-0000110
+receivable,Junvard Metals Co (customer-000659),INV-33483,2024-12-10,39074.30,GJ-2025-0002728
+receivable,Jorridge Orbital Resources Corp (customer-000320),INV-33493,2024-12-10,7789.72,GJ-2025-0002985
+receivable,Zenshire Ore Processing Co (customer-000208),INV-33561,2024-12-10,4422.09,GJ-2025-0001380
+receivable,Junpoint Extraction Corp (customer-000305),INV-33595,2024-12-10,4686.47,GJ-2025-0001483
+receivable,Junvard Metals Co (customer-000659),INV-33621,2024-12-10,9368.09,GJ-2025-0000200
+receivable,Jormont Minerals Corp (customer-000074),INV-33624,2024-12-10,9965.99,GJ-2025-0000768
+receivable,Vexfield Extraction Ltd (customer-000053),INV-33717,2024-12-10,7591.61,GJ-2025-0000716
+payable,Norcrest Cleaning Co (supplier-00009),INV-595900,2024-12-10,3069.28,GJ-2025-0001532
+payable,Kelport Propellant Systems Corp (supplier-00093),SI-293359,2024-12-10,2365.41,GJ-2025-0000380
+payable,Monpoint Propellant Systems Ltd (supplier-00197),SI-552678,2024-12-10,1853.31,GJ-2025-0001591
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-143585,2024-12-11,9933.20,GJ-2025-0003225
+payable,Osthaven Actuators LLC (supplier-00151),2024-319361,2024-12-11,22490.04,GJ-2025-0001181
+payable,Kilington Optics LLC (supplier-00143),2024-717417,2024-12-11,8643.94,GJ-2025-0004084
+payable,Zimgate Bearings LLC (supplier-00002),298151,2024-12-11,8684.31,GJ-2025-0002747
+payable,Zimgate Bearings LLC (supplier-00002),343452,2024-12-11,13103.74,GJ-2025-0000607
+payable,Selbar Power Systems Inc (supplier-00058),348187,2024-12-11,31017.25,GJ-2025-0000367
+payable,Killey Bearings LLC (supplier-00137),352766,2024-12-11,6417.83,GJ-2025-0004079
+payable,Killey Bearings LLC (supplier-00137),552924,2024-12-11,8020.96,GJ-2025-0004081
+payable,Pellmont Seals LLC (supplier-00166),805959,2024-12-11,2625.09,GJ-2025-0000629
+payable,Belham Cleaning LLC (supplier-00024),A286026,2024-12-11,860.93,GJ-2025-0000353
+payable,Zenford Fasteners LLC (supplier-00104),A336309,2024-12-11,7487.24,GJ-2025-0000959
+payable,Jorport Propellant Systems LLC (supplier-00096),IN218514,2024-12-11,428.34,GJ-2025-0004051
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-203622,2024-12-11,13105.58,GJ-2025-0000349
+payable,Dellgate Cleaning Co (supplier-00118),INV-315459,2024-12-11,8446.53,GJ-2025-0001578
+receivable,Dellbrook Belt Resources Co (customer-000363),INV-33046,2024-12-11,26811.22,GJ-2025-0005080
+receivable,Pelldale Mining Consortium Ltd (customer-000002),INV-33047,2024-12-11,5680.21,GJ-2025-0001469
+receivable,Rinstone Belt Resources Corp (customer-000313),INV-33149,2024-12-11,5218.95,GJ-2025-0003418
+receivable,Pellport Belt Resources LLC (customer-000564),INV-33247,2024-12-11,3781.03,GJ-2025-0001611
+receivable,Juncliff Mining Consortium Ltd (customer-000242),INV-33256,2024-12-11,5793.24,GJ-2025-0001239
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33289,2024-12-11,5352.14,GJ-2025-0001267
+receivable,Camport Mining Corp (customer-000109),INV-33338,2024-12-11,9838.54,GJ-2025-0003173
+receivable,Dellland Minerals Co (customer-000616),INV-33387,2024-12-11,6142.10,GJ-2025-0003110
+receivable,Dellley Metals Inc (customer-000449),INV-33397,2024-12-11,14450.33,GJ-2025-0004681
+receivable,Quixcliff Ore Processing Corp (customer-000401),INV-33411,2024-12-11,22749.25,GJ-2025-0001715
+receivable,Norbar Metals Ltd (customer-000220),INV-33419,2024-12-11,8693.06,GJ-2025-0004527
+receivable,Arbvard Extraction Ltd (customer-000561),INV-33452,2024-12-11,10027.12,GJ-2025-0004585
+receivable,Braxmere Belt Resources Ltd (customer-000655),INV-33521,2024-12-11,2683.56,GJ-2025-0002569
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33559,2024-12-11,30184.17,GJ-2025-0004160
+receivable,Paxway Extraction Inc (customer-000461),INV-33597,2024-12-11,9952.37,GJ-2025-0001490
+receivable,Falwood Extraction Corp (customer-000386),INV-33606,2024-12-11,3649.46,GJ-2025-0003373
+receivable,Lorhaven Belt Resources Inc (customer-000165),INV-33608,2024-12-11,7348.06,GJ-2025-0004665
+receivable,Wexshire Prospecting Inc (customer-000038),INV-33689,2024-12-11,8468.02,GJ-2025-0002667
+payable,Braxbrook Propellant Systems Co (supplier-00092),INV-630418,2024-12-11,4141.25,GJ-2025-0001567
+payable,Yarington Bearings Co (supplier-00086),SI-429897,2024-12-11,7854.81,GJ-2025-0002468
+payable,Monwick Actuators LLC (supplier-00129),SI-998928,2024-12-11,1554.74,GJ-2025-0002479
+payable,Monside Fasteners Co (supplier-00158),2024-217969,2024-12-12,8185.00,GJ-2025-0002774
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-999498,2024-12-12,5169.39,GJ-2025-0000385
+payable,Zimgate Bearings LLC (supplier-00002),500380,2024-12-12,27062.87,GJ-2025-0001155
+payable,Belley Seals Co (supplier-00031),546276,2024-12-12,6648.18,GJ-2025-0000943
+payable,Belley Seals Co (supplier-00031),773059,2024-12-12,9385.74,GJ-2025-0000355
+payable,Grenwick Facilities Ltd (supplier-00001),861894,2024-12-12,3349.94,GJ-2025-0000335
+payable,Grenwick Facilities Ltd (supplier-00001),880030,2024-12-12,12464.12,GJ-2025-0002416
+payable,Vexway Freight LLC (supplier-00064),A140887,2024-12-12,571.79,GJ-2025-0000370
+payable,Holport Energy Ltd (supplier-00110),A731483,2024-12-12,6130.05,GJ-2025-0004063
+payable,Monwick Staffing Co (supplier-00109),IN887364,2024-12-12,4388.93,GJ-2025-0001573
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33099,2024-12-12,30551.96,GJ-2025-0002019
+receivable,Braxport Minerals Co (customer-000300),INV-33118,2024-12-12,8969.78,GJ-2025-0003630
+receivable,Arbdale Extraction LLC (customer-000474),INV-33185,2024-12-12,7837.11,GJ-2025-0001960
+receivable,Vexmark Prospecting Co (customer-000066),INV-33461,2024-12-12,1828.28,GJ-2025-0004376
+receivable,Galmont Resources LLC (customer-000280),INV-33506,2024-12-12,21163.55,GJ-2025-0000270
+receivable,Lumburn Metals Inc (customer-000370),INV-33520,2024-12-12,394.80,GJ-2025-0002960
+receivable,Nevbrook Belt Resources Corp (customer-000645),INV-33536,2024-12-12,10475.80,GJ-2025-0000234
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33539,2024-12-12,10502.13,GJ-2025-0003356
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33568,2024-12-12,26950.16,GJ-2025-0000797
+receivable,Wexmark Orbital Resources Ltd (customer-000117),INV-33635,2024-12-12,5990.28,GJ-2025-0005105
+receivable,Merrside Belt Resources Co (customer-000108),INV-33765,2024-12-12,11974.70,GJ-2025-0003834
+payable,Lumway Cleaning LLC (supplier-00154),INV-362741,2024-12-12,4449.33,GJ-2025-0003275
+payable,Lumway Power Systems Corp (supplier-00162),INV-394847,2024-12-12,4436.08,GJ-2025-0004090
+payable,Cormere Cleaning Ltd (supplier-00117),INV-521890,2024-12-12,22641.45,GJ-2025-0004069
+payable,Merrstone Cleaning Inc (supplier-00033),INV-875070,2024-12-12,1515.38,GJ-2025-0000357
+payable,Havburn Freight LLC (supplier-00032),2024-655011,2024-12-13,1330.66,GJ-2025-0001545
+payable,Zimgate Bearings LLC (supplier-00002),509598,2024-12-13,4112.19,GJ-2025-0002425
+payable,Zimgate Bearings LLC (supplier-00002),571249,2024-12-13,2081.66,GJ-2025-0001522
+payable,Ostmark Actuators Inc (supplier-00007),INV-113133,2024-12-13,5183.13,GJ-2025-0001529
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33122,2024-12-13,330.43,GJ-2025-0001056
+receivable,Norridge Resources LLC (customer-000327),INV-33169,2024-12-13,11769.68,GJ-2025-0003600
+receivable,Merrbridge Resources Inc (customer-000602),INV-33173,2024-12-13,11238.09,GJ-2025-0000186
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33192,2024-12-13,8311.28,GJ-2025-0004206
+receivable,Holview Survey Co (customer-000267),INV-33294,2024-12-13,3979.79,GJ-2025-0000826
+receivable,Ternbar Belt Resources LLC (customer-000615),INV-33313,2024-12-13,6667.17,GJ-2025-0003883
+receivable,Vexhaven Metals Corp (customer-000628),INV-33317,2024-12-13,10545.49,GJ-2025-0003507
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33320,2024-12-13,35162.15,GJ-2025-0000814
+receivable,Northmont Survey Ltd (customer-000402),INV-33358,2024-12-13,6217.93,GJ-2025-0000858
+receivable,Rinwood Extraction Inc (customer-000489),INV-33371,2024-12-13,4531.69,GJ-2025-0003804
+receivable,Corburn Survey Ltd (customer-000575),INV-33480,2024-12-13,6434.63,GJ-2025-0003452
+receivable,Junvard Metals Co (customer-000659),INV-33525,2024-12-13,19386.45,GJ-2025-0000229
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33549,2024-12-13,6533.93,GJ-2025-0002735
+receivable,Wexdale Prospecting Inc (customer-000269),INV-33576,2024-12-13,25290.69,GJ-2025-0000265
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33600,2024-12-13,10027.67,GJ-2025-0003972
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33603,2024-12-13,8327.83,GJ-2025-0004398
+receivable,Nevmont Belt Resources Ltd (customer-000236),INV-33613,2024-12-13,1671.44,GJ-2025-0003825
+receivable,Junfield Metals Ltd (customer-000535),INV-33623,2024-12-13,4572.87,GJ-2025-0001432
+receivable,Merrpoint Belt Resources Co (customer-000637),INV-33671,2024-12-13,14737.02,GJ-2025-0004920
+receivable,Braxham Minerals Corp (customer-000579),INV-33684,2024-12-13,19504.07,GJ-2025-0002375
+receivable,Quixwell Prospecting Co (customer-000124),INV-33699,2024-12-13,6546.19,GJ-2025-0003427
+receivable,Nevwell Survey Corp (customer-000612),INV-33722,2024-12-13,12588.52,GJ-2025-0002519
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33743,2024-12-13,10731.77,GJ-2025-0004818
+receivable,Braxmill Deep Space Mining Corp (customer-000399),INV-33749,2024-12-13,13149.90,GJ-2025-0003745
+payable,Varpoint Radiation Electronics Inc (supplier-00065),INV-475200,2024-12-13,14206.49,GJ-2025-0001169
+payable,Lumway Power Systems Corp (supplier-00162),INV-908169,2024-12-13,13545.77,GJ-2025-0000970
+payable,Cambridge Alloys Ltd (supplier-00041),INV-947846,2024-12-13,13344.18,GJ-2025-0001551
+payable,Merrshire Radiation Electronics Co (supplier-00119),SI-437813,2024-12-13,38830.18,GJ-2025-0001825
+payable,Havford Actuators Inc (supplier-00212),SI-497293,2024-12-13,6689.03,GJ-2025-0002499
+payable,Wexford Bearings Co (supplier-00134),SI-611400,2024-12-13,14801.39,GJ-2025-0004075
+payable,Selwell Composites Co (supplier-00013),SI-808046,2024-12-13,35108.23,GJ-2025-0004007
+payable,Camdale Composites LLC (supplier-00183),2024-903486,2024-12-14,4581.18,GJ-2025-0001832
+payable,Killey Bearings LLC (supplier-00137),376536,2024-12-14,8291.56,GJ-2025-0004080
+payable,Grenwick Facilities Ltd (supplier-00001),486140,2024-12-14,14300.42,GJ-2025-0000332
+payable,Grenwick Facilities Ltd (supplier-00001),868079,2024-12-14,10703.50,GJ-2025-0000336
+payable,Rinport Fasteners LLC (supplier-00005),909263,2024-12-14,2851.96,GJ-2025-0001158
+payable,Kilside Power Systems LLC (supplier-00100),A179307,2024-12-14,1909.50,GJ-2025-0001821
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN690319,2024-12-14,9373.04,GJ-2025-0004023
+payable,Torwick Power Systems Inc (supplier-00055),INV-301699,2024-12-14,10711.38,GJ-2025-0002760
+receivable,Havway Ore Processing Co (customer-000503),INV-33130,2024-12-14,14293.66,GJ-2025-0001616
+receivable,Yarway Ore Processing Co (customer-000292),INV-33175,2024-12-14,9049.38,GJ-2025-0000759
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33223,2024-12-14,3070.16,GJ-2025-0003459
+receivable,Lumport Mining Ltd (customer-000665),INV-33234,2024-12-14,728.91,GJ-2025-0005054
+receivable,Quorside Minerals Co (customer-000078),INV-33299,2024-12-14,33003.82,GJ-2025-0005068
+receivable,Nevmill Prospecting Ltd (customer-000465),INV-33311,2024-12-14,4166.34,GJ-2025-0003101
+receivable,Marland Prospecting Corp (customer-000632),INV-33350,2024-12-14,36098.93,GJ-2025-0004371
+receivable,Paxmere Mining Ltd (customer-000453),INV-33369,2024-12-14,11627.68,GJ-2025-0004348
+receivable,Iskwood Mining Consortium Co (customer-000440),INV-33413,2024-12-14,5112.78,GJ-2025-0003090
+receivable,Estside Mining Consortium LLC (customer-000518),INV-33454,2024-12-14,8160.63,GJ-2025-0000794
+receivable,Grenwood Deep Space Mining Ltd (customer-000321),INV-33554,2024-12-14,5510.51,GJ-2025-0003033
+receivable,Junvard Metals Co (customer-000659),INV-33616,2024-12-14,4135.04,GJ-2025-0002789
+receivable,Junvard Metals Co (customer-000659),INV-33618,2024-12-14,96101.80,GJ-2025-0004331
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33638,2024-12-14,14147.81,GJ-2025-0001341
+receivable,Falmill Prospecting Inc (customer-000043),INV-33642,2024-12-14,3606.11,GJ-2025-0000541
+receivable,Paxland Resources Inc (customer-000512),INV-33688,2024-12-14,713.48,GJ-2025-0000189
+receivable,Arbway Metals Inc (customer-000129),INV-33704,2024-12-14,7076.26,GJ-2025-0001977
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33771,2024-12-14,8961.36,GJ-2025-0001247
+payable,Merrstone Cleaning Inc (supplier-00033),INV-629866,2024-12-14,1898.11,GJ-2025-0003243
+payable,Norcrest Cleaning Co (supplier-00009),INV-702132,2024-12-14,1001.30,GJ-2025-0002438
+payable,Yarington Bearings Co (supplier-00086),SI-354161,2024-12-14,2694.24,GJ-2025-0000378
+payable,Havway Optics Ltd (supplier-00054),2024-110976,2024-12-15,9240.73,GJ-2025-0000365
+payable,Selvard Consulting Co (supplier-00012),2024-258852,2024-12-15,1984.11,GJ-2025-0001533
+payable,Vexshire Fasteners Co (supplier-00168),2024-345358,2024-12-15,9943.77,GJ-2025-0000972
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-428305,2024-12-15,19225.49,GJ-2025-0000345
+payable,Terniton Alloys Ltd (supplier-00039),2024-858972,2024-12-15,1607.33,GJ-2025-0001549
+payable,Camdale Composites LLC (supplier-00183),2024-867926,2024-12-15,956.07,GJ-2025-0000973
+payable,Pellbar Power Systems Ltd (supplier-00073),2024-922599,2024-12-15,755.57,GJ-2025-0003565
+payable,Varburn Alloys LLC (supplier-00003),2024-940759,2024-12-15,3026.87,GJ-2025-0003995
+payable,Zenbridge Castings Corp (supplier-00097),2024-972803,2024-12-15,1608.45,GJ-2025-0001819
+payable,Rinport Fasteners LLC (supplier-00005),989445,2024-12-15,2379.92,GJ-2025-0002436
+payable,Grenwell Alloys Corp (supplier-00250),A459194,2024-12-15,7507.47,GJ-2025-0004114
+payable,Dellgate Cleaning Co (supplier-00118),INV-231862,2024-12-15,7838.89,GJ-2025-0001179
+receivable,Grenwood Mining Co (customer-000657),INV-33152,2024-12-15,4287.09,GJ-2025-0003144
+receivable,Torcliff Belt Resources Inc (customer-000664),INV-33333,2024-12-15,1564.78,GJ-2025-0001028
+receivable,Merrland Prospecting LLC (customer-000324),INV-33356,2024-12-15,2754.86,GJ-2025-0003843
+receivable,Zimvard Mining Consortium Corp (customer-000625),INV-33533,2024-12-15,4900.51,GJ-2025-0001509
+receivable,Holpoint Minerals LLC (customer-000270),INV-33697,2024-12-15,3470.49,GJ-2025-0001733
+receivable,Jormark Mining Consortium Inc (customer-000077),INV-33725,2024-12-15,6594.77,GJ-2025-0000743
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33755,2024-12-15,1612.41,GJ-2025-0001607
+receivable,Camdale Metals Co (customer-000636),INV-33766,2024-12-15,6642.60,GJ-2025-0003708
+payable,Wexbridge Optics Co (supplier-00111),2024-210634,2024-12-16,4063.62,GJ-2025-0004065
+payable,Dorfield Freight LLC (supplier-00221),2024-232357,2024-12-16,782.84,GJ-2025-0002501
+payable,Orlside Castings Inc (supplier-00193),2024-344884,2024-12-16,4400.76,GJ-2025-0000402
+payable,Dellridge Software Inc (supplier-00116),2024-492984,2024-12-16,2629.76,GJ-2025-0003267
+payable,Zimgate Bearings LLC (supplier-00002),314857,2024-12-16,1118.70,GJ-2025-0000917
+payable,Havmark Test Labs Ltd (supplier-00249),757415,2024-12-16,2028.57,GJ-2025-0003301
+payable,Braxley Bearings Co (supplier-00083),A943719,2024-12-16,5536.91,GJ-2025-0001563
+payable,Zenmont Actuators LLC (supplier-00113),A945433,2024-12-16,2701.28,GJ-2025-0001576
+payable,Zimiton Bearings Ltd (supplier-00019),A980986,2024-12-16,884.93,GJ-2025-0004011
+receivable,Dellbrook Belt Resources Co (customer-000363),INV-33082,2024-12-16,23417.10,GJ-2025-0001090
+receivable,Belwood Ore Processing Corp (customer-000301),INV-33232,2024-12-16,12402.94,GJ-2025-0001472
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33257,2024-12-16,6997.05,GJ-2025-0003800
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33370,2024-12-16,18417.24,GJ-2025-0001127
+receivable,Northcliff Orbital Resources LLC (customer-000054),INV-33405,2024-12-16,3261.04,GJ-2025-0004454
+receivable,Seliton Ore Processing Inc (customer-000275),INV-33421,2024-12-16,24317.34,GJ-2025-0000672
+receivable,Ternland Mining Consortium LLC (customer-000506),INV-33482,2024-12-16,12074.72,GJ-2025-0004837
+receivable,Terncliff Survey LLC (customer-000587),INV-33643,2024-12-16,7280.97,GJ-2025-0001870
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33700,2024-12-16,5795.63,GJ-2025-0003480
+receivable,Kildale Minerals Inc (customer-000499),INV-33781,2024-12-16,1981.53,GJ-2025-0000529
+payable,Coriton Seals Ltd (supplier-00199),INV-435794,2024-12-16,7523.51,GJ-2025-0001592
+payable,Varpoint Radiation Electronics Inc (supplier-00065),INV-489741,2024-12-16,4639.90,GJ-2025-0003256
+payable,Lumiton Power Systems Corp (supplier-00247),INV-518188,2024-12-16,27873.61,GJ-2025-0000407
+payable,Merrshire Radiation Electronics Co (supplier-00119),SI-573300,2024-12-16,2820.33,GJ-2025-0003268
+payable,Rinport Fasteners LLC (supplier-00005),140722,2024-12-17,2279.11,GJ-2025-0003543
+payable,Monside Fasteners Co (supplier-00158),2024-100711,2024-12-17,5888.81,GJ-2025-0000400
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-469976,2024-12-17,2038.27,GJ-2025-0000612
+payable,Zenbridge Castings Corp (supplier-00097),2024-704923,2024-12-17,16766.06,GJ-2025-0004054
+payable,Zimside Seals LLC (supplier-00053),2024-955679,2024-12-17,3727.23,GJ-2025-0004033
+payable,Grenside Legal Services Corp (supplier-00114),231572,2024-12-17,1311.12,GJ-2025-0000961
+payable,Grenwick Facilities Ltd (supplier-00001),701365,2024-12-17,1932.91,GJ-2025-0002415
+payable,Yarview Consulting Ltd (supplier-00021),A635864,2024-12-17,2229.35,GJ-2025-0000351
+payable,Belham Cleaning LLC (supplier-00024),A698249,2024-12-17,3165.36,GJ-2025-0004017
+payable,Northfield Radiation Electronics Inc (supplier-00140),A791048,2024-12-17,4040.81,GJ-2025-0004082
+payable,Quormont Consulting Corp (supplier-00186),A854268,2024-12-17,488.26,GJ-2025-0000975
+payable,Lumhaven Cleaning Co (supplier-00244),IN565224,2024-12-17,934.89,GJ-2025-0000981
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33090,2024-12-17,17013.12,GJ-2025-0003043
+receivable,Alderham Mining Consortium LLC (customer-000573),INV-33155,2024-12-17,74961.75,GJ-2025-0002023
+receivable,Iskstone Deep Space Mining LLC (customer-000494),INV-33196,2024-12-17,42706.58,GJ-2025-0001603
+receivable,Holmill Prospecting Corp (customer-000111),INV-33254,2024-12-17,1645.04,GJ-2025-0003785
+receivable,Paxmere Mining Ltd (customer-000453),INV-33292,2024-12-17,11998.25,GJ-2025-0000836
+receivable,Ternbar Belt Resources LLC (customer-000615),INV-33499,2024-12-17,2275.03,GJ-2025-0003166
+receivable,Terncliff Survey LLC (customer-000587),INV-33511,2024-12-17,12169.95,GJ-2025-0003524
+receivable,Junvard Metals Co (customer-000659),INV-33653,2024-12-17,17094.78,GJ-2025-0001861
+receivable,Lumburn Metals Inc (customer-000370),INV-33656,2024-12-17,13991.08,GJ-2025-0001041
+receivable,Kilview Extraction Ltd (customer-000316),INV-33681,2024-12-17,9336.19,GJ-2025-0002363
+payable,Galbridge Facilities Co (supplier-00068),INV-530944,2024-12-17,3325.48,GJ-2025-0001171
+payable,Ravmill Composites LLC (supplier-00049),SI-837286,2024-12-17,827.55,GJ-2025-0002456
+payable,Northbrook Seals Ltd (supplier-00067),146500,2024-12-18,3315.34,GJ-2025-0001560
+payable,Dellridge Software Inc (supplier-00116),2024-310920,2024-12-18,7195.50,GJ-2025-0003266
+payable,Varburn Alloys LLC (supplier-00003),2024-545707,2024-12-18,19816.37,GJ-2025-0002434
+payable,Zimiton Bearings Ltd (supplier-00019),A794146,2024-12-18,3248.63,GJ-2025-0003232
+payable,Braxgate Energy Corp (supplier-00232),IN215280,2024-12-18,304.42,GJ-2025-0002783
+payable,Nevgate Optics Inc (supplier-00094),IN441000,2024-12-18,1769.61,GJ-2025-0004050
+payable,Lumiton Power Systems Corp (supplier-00247),INV-311236,2024-12-18,4141.30,GJ-2025-0001842
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33129,2024-12-18,3140.59,GJ-2025-0003165
+receivable,Selbridge Resources Co (customer-000530),INV-33132,2024-12-18,17205.27,GJ-2025-0003472
+receivable,Zimdale Prospecting Co (customer-000448),INV-33161,2024-12-18,2684.29,GJ-2025-0003146
+receivable,Orlcliff Belt Resources Ltd (customer-000239),INV-33224,2024-12-18,12964.97,GJ-2025-0001625
+receivable,Terniton Survey Co (customer-000195),INV-33240,2024-12-18,605.43,GJ-2025-0003777
+receivable,Fenford Minerals LLC (customer-000463),INV-33286,2024-12-18,15898.62,GJ-2025-0000644
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33327,2024-12-18,24300.47,GJ-2025-0004404
+receivable,Lummill Resources LLC (customer-000358),INV-33389,2024-12-18,9464.62,GJ-2025-0001409
+receivable,Selley Extraction Co (customer-000380),INV-33399,2024-12-18,29632.88,GJ-2025-0001330
+receivable,Belmont Metals Co (customer-000658),INV-33409,2024-12-18,28245.60,GJ-2025-0003644
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33494,2024-12-18,18940.08,GJ-2025-0003821
+receivable,Galway Belt Resources Co (customer-000009),INV-33534,2024-12-18,4416.97,GJ-2025-0003197
+receivable,Ternbar Belt Resources LLC (customer-000615),INV-33581,2024-12-18,2943.71,GJ-2025-0000676
+receivable,Quixwell Prospecting Co (customer-000124),INV-33592,2024-12-18,4909.93,GJ-2025-0002638
+receivable,Paxmere Mining Ltd (customer-000453),INV-33652,2024-12-18,6442.51,GJ-2025-0000327
+receivable,Belmark Extraction Inc (customer-000201),INV-33709,2024-12-18,13706.96,GJ-2025-0004648
+receivable,Nevmont Belt Resources Ltd (customer-000236),INV-33745,2024-12-18,31338.99,GJ-2025-0000439
+payable,Coriton Seals Ltd (supplier-00199),INV-676694,2024-12-18,1368.23,GJ-2025-0000403
+payable,Ostmark Actuators Inc (supplier-00007),INV-857115,2024-12-18,2222.08,GJ-2025-0001531
+payable,Quormere Optics Inc (supplier-00210),SI-368451,2024-12-18,3254.04,GJ-2025-0001595
+payable,Zimland Optics Corp (supplier-00139),SI-541230,2024-12-18,20558.38,GJ-2025-0000967
+payable,Selwell Composites Co (supplier-00013),SI-555042,2024-12-18,4377.27,GJ-2025-0001534
+payable,Dellhaven Actuators LLC (supplier-00219),SI-617620,2024-12-18,8952.42,GJ-2025-0001183
+payable,Grenwick Facilities Ltd (supplier-00001),160312,2024-12-19,5874.49,GJ-2025-0003203
+payable,Orlside Castings Inc (supplier-00193),2024-748664,2024-12-19,116311.23,GJ-2025-0002493
+payable,Estmont Castings Co (supplier-00108),2024-999164,2024-12-19,9863.85,GJ-2025-0001823
+payable,Zimgate Bearings LLC (supplier-00002),216165,2024-12-19,2108.84,GJ-2025-0000916
+payable,Zimgate Bearings LLC (supplier-00002),437979,2024-12-19,5755.27,GJ-2025-0001805
+payable,Zimgate Bearings LLC (supplier-00002),558109,2024-12-19,57753.11,GJ-2025-0000919
+payable,Kelridge Test Labs Inc (supplier-00163),560583,2024-12-19,2142.17,GJ-2025-0003279
+payable,Selridge Energy Corp (supplier-00071),823959,2024-12-19,597.35,GJ-2025-0002465
+payable,Kilside Power Systems LLC (supplier-00100),A192634,2024-12-19,8968.73,GJ-2025-0004056
+payable,Northmill Seals LLC (supplier-00159),IN802226,2024-12-19,1980.32,GJ-2025-0004089
+payable,Nevgate Optics Inc (supplier-00094),IN872714,2024-12-19,16516.49,GJ-2025-0000620
+receivable,Dellland Minerals Co (customer-000616),INV-33058,2024-12-19,6230.07,GJ-2025-0004632
+receivable,Grenhaven Extraction Ltd (customer-000613),INV-33218,2024-12-19,2141.98,GJ-2025-0000097
+receivable,Camdale Metals Co (customer-000636),INV-33225,2024-12-19,10828.87,GJ-2025-0004444
+receivable,Quorford Ore Processing Inc (customer-000434),INV-33308,2024-12-19,1577.96,GJ-2025-0001417
+receivable,Marway Orbital Resources Ltd (customer-000569),INV-33310,2024-12-19,22899.23,GJ-2025-0000206
+receivable,Ixmont Ore Processing Ltd (customer-000167),INV-33362,2024-12-19,6413.51,GJ-2025-0001327
+receivable,Estwood Prospecting Co (customer-000373),INV-33377,2024-12-19,8226.61,GJ-2025-0000289
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33392,2024-12-19,2389.20,GJ-2025-0003520
+receivable,Junbar Mining Consortium LLC (customer-000342),INV-33403,2024-12-19,50795.51,GJ-2025-0004642
+receivable,Ostwood Prospecting LLC (customer-000064),INV-33491,2024-12-19,12338.55,GJ-2025-0000158
+receivable,Paxburn Ore Processing Ltd (customer-000098),INV-33515,2024-12-19,12467.76,GJ-2025-0001683
+receivable,Junvard Metals Co (customer-000659),INV-33523,2024-12-19,4009.46,GJ-2025-0000791
+receivable,Havgate Resources Ltd (customer-000562),INV-33580,2024-12-19,19410.45,GJ-2025-0001697
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33594,2024-12-19,16592.49,GJ-2025-0004334
+receivable,Rinmill Extraction Co (customer-000600),INV-33605,2024-12-19,2208.93,GJ-2025-0000710
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33620,2024-12-19,8915.85,GJ-2025-0002843
+receivable,Falwood Extraction Corp (customer-000386),INV-33660,2024-12-19,3548.83,GJ-2025-0004221
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33673,2024-12-19,13348.57,GJ-2025-0001996
+receivable,Merrwood Orbital Resources LLC (customer-000553),INV-33685,2024-12-19,2768.89,GJ-2025-0003899
+receivable,Estvard Mining Consortium Inc (customer-000072),INV-33698,2024-12-19,3260.11,GJ-2025-0003129
+receivable,Belbrook Prospecting Ltd (customer-000559),INV-33754,2024-12-19,9972.97,GJ-2025-0000209
+receivable,Selford Deep Space Mining Ltd (customer-000309),INV-33768,2024-12-19,24760.97,GJ-2025-0001890
+receivable,Northmill Orbital Resources LLC (customer-000204),INV-33776,2024-12-19,63400.23,GJ-2025-0000583
+receivable,Lumhaven Prospecting Co (customer-000619),INV-33778,2024-12-19,5465.19,GJ-2025-0003665
+payable,Kelmere Radiation Electronics Co (supplier-00205),SI-133651,2024-12-19,9169.95,GJ-2025-0001594
+payable,Galmark Freight Ltd (supplier-00180),SI-166303,2024-12-19,5452.60,GJ-2025-0001831
+payable,Ixbridge Optics LLC (supplier-00105),2024-209626,2024-12-20,3483.78,GJ-2025-0001177
+payable,Havway Optics Ltd (supplier-00054),2024-493951,2024-12-20,9802.18,GJ-2025-0003251
+payable,Elkvard Bearings Corp (supplier-00167),2024-501014,2024-12-20,4903.13,GJ-2025-0004091
+payable,Varburn Alloys LLC (supplier-00003),2024-918379,2024-12-20,1956.93,GJ-2025-0003214
+payable,Ravford Power Systems Co (supplier-00204),477661,2024-12-20,11031.41,GJ-2025-0002495
+payable,Grenwick Facilities Ltd (supplier-00001),771411,2024-12-20,2964.78,GJ-2025-0000333
+payable,Lorview Cleaning Co (supplier-00063),925087,2024-12-20,4907.00,GJ-2025-0002761
+payable,Zenford Fasteners LLC (supplier-00104),A413269,2024-12-20,3019.98,GJ-2025-0004059
+payable,Zimiton Bearings Ltd (supplier-00019),A459117,2024-12-20,23864.70,GJ-2025-0000938
+payable,Zenford Fasteners LLC (supplier-00104),A461689,2024-12-20,14364.36,GJ-2025-0000384
+payable,Lorland Castings LLC (supplier-00195),A870423,2024-12-20,3916.23,GJ-2025-0003291
+payable,Lorside Legal Services Co (supplier-00200),IN722584,2024-12-20,1766.66,GJ-2025-0002494
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33073,2024-12-20,50708.04,GJ-2025-0001382
+receivable,Falmill Prospecting Inc (customer-000043),INV-33077,2024-12-20,10250.02,GJ-2025-0004554
+receivable,Paxway Extraction Inc (customer-000461),INV-33091,2024-12-20,14702.51,GJ-2025-0003661
+receivable,Yarmont Belt Resources LLC (customer-000126),INV-33110,2024-12-20,12597.91,GJ-2025-0003089
+receivable,Zenley Extraction Co (customer-000446),INV-33199,2024-12-20,18950.15,GJ-2025-0002658
+receivable,Jorwell Ore Processing Corp (customer-000412),INV-33203,2024-12-20,4294.64,GJ-2025-0002368
+receivable,Ixridge Prospecting LLC (customer-000049),INV-33237,2024-12-20,58721.84,GJ-2025-0004569
+receivable,Havland Mining Consortium Corp (customer-000353),INV-33278,2024-12-20,32157.78,GJ-2025-0000729
+receivable,Ixpoint Mining Corp (customer-000019),INV-33307,2024-12-20,4468.85,GJ-2025-0001219
+receivable,Zenley Extraction Co (customer-000446),INV-33334,2024-12-20,4969.35,GJ-2025-0003063
+receivable,Marwood Belt Resources Ltd (customer-000360),INV-33404,2024-12-20,5400.67,GJ-2025-0000183
+receivable,Torvard Extraction Corp (customer-000364),INV-33414,2024-12-20,7003.30,GJ-2025-0001071
+receivable,Pellport Survey Inc (customer-000025),INV-33537,2024-12-20,3389.43,GJ-2025-0003078
+receivable,Lorstone Mining Consortium Co (customer-000431),INV-33570,2024-12-20,2828.98,GJ-2025-0002003
+receivable,Torridge Orbital Resources Ltd (customer-000428),INV-33627,2024-12-20,5348.75,GJ-2025-0003739
+receivable,Lumwell Extraction Ltd (customer-000297),INV-33647,2024-12-20,14711.45,GJ-2025-0003954
+receivable,Ternbar Belt Resources LLC (customer-000615),INV-33739,2024-12-20,4087.84,GJ-2025-0001149
+payable,Wexford Bearings Co (supplier-00134),SI-492956,2024-12-20,6640.95,GJ-2025-0004074
+payable,Havford Actuators Inc (supplier-00212),SI-863051,2024-12-20,11356.03,GJ-2025-0001837
+payable,Selwell Composites Co (supplier-00013),SI-932780,2024-12-20,6365.03,GJ-2025-0004008
+payable,Grenwick Facilities Ltd (supplier-00001),157556,2024-12-21,5026.46,GJ-2025-0002744
+payable,Osthaven Actuators LLC (supplier-00151),2024-376472,2024-12-21,922.22,GJ-2025-0003573
+payable,Kelridge Radiation Electronics Co (supplier-00182),2024-677225,2024-12-21,12145.16,GJ-2025-0001588
+payable,Ulmark Seals Co (supplier-00080),2024-935234,2024-12-21,4966.67,GJ-2025-0000374
+payable,Grenwick Facilities Ltd (supplier-00001),824855,2024-12-21,1457.42,GJ-2025-0000913
+payable,Wexley Consulting Co (supplier-00243),A405083,2024-12-21,1594.98,GJ-2025-0000406
+payable,Braxley Bearings Co (supplier-00083),A494003,2024-12-21,2162.46,GJ-2025-0003259
+payable,Wexhaven Cleaning LLC (supplier-00085),A932523,2024-12-21,7585.32,GJ-2025-0000377
+payable,Northiton Launch Brokers Corp (supplier-00027),IN541291,2024-12-21,1311.50,GJ-2025-0000941
+payable,Braxgate Energy Corp (supplier-00232),IN599623,2024-12-21,2373.09,GJ-2025-0004106
+payable,Vexford Security LLC (supplier-00023),IN996646,2024-12-21,712.20,GJ-2025-0003234
+payable,Paxbridge Legal Services Co (supplier-00089),INV-147645,2024-12-21,88.29,GJ-2025-0001564
+receivable,Monstone Metals Corp (customer-000215),INV-33126,2024-12-21,11516.45,GJ-2025-0001304
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33131,2024-12-21,33726.59,GJ-2025-0003688
+receivable,Braxcrest Prospecting LLC (customer-000106),INV-33168,2024-12-21,8746.22,GJ-2025-0000841
+receivable,Junford Survey LLC (customer-000115),INV-33277,2024-12-21,7863.57,GJ-2025-0001363
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33565,2024-12-21,883.19,GJ-2025-0000124
+receivable,Falburn Prospecting Co (customer-000430),INV-33659,2024-12-21,4807.60,GJ-2025-0004345
+receivable,Ternwood Deep Space Mining LLC (customer-000082),INV-33682,2024-12-21,5269.59,GJ-2025-0004183
+receivable,Lorpoint Orbital Resources Co (customer-000257),INV-33692,2024-12-21,14562.68,GJ-2025-0003781
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33760,2024-12-21,5849.06,GJ-2025-0001774
+payable,Estham Optics Co (supplier-00241),INV-483182,2024-12-21,3800.92,GJ-2025-0000405
+payable,Grenway Alloys Ltd (supplier-00026),INV-631753,2024-12-21,1749.11,GJ-2025-0000940
+payable,Elkwood Seals Co (supplier-00017),SI-333132,2024-12-21,9455.81,GJ-2025-0000346
+payable,Monwick Actuators LLC (supplier-00129),SI-705645,2024-12-21,7434.78,GJ-2025-0000966
+payable,Estview Alloys Co (supplier-00202),SI-860300,2024-12-21,19258.55,GJ-2025-0003293
+payable,Selwell Composites Co (supplier-00013),SI-938900,2024-12-21,2250.22,GJ-2025-0002439
+payable,Zimside Seals LLC (supplier-00053),2024-302095,2024-12-22,4632.82,GJ-2025-0000364
+payable,Wexmont Freight Co (supplier-00046),2024-370919,2024-12-22,4799.94,GJ-2025-0000360
+payable,Grenwick Facilities Ltd (supplier-00001),326872,2024-12-22,2078.72,GJ-2025-0000910
+payable,Grenwick Facilities Ltd (supplier-00001),934439,2024-12-22,1054.64,GJ-2025-0000337
+payable,Zenford Fasteners LLC (supplier-00104),A989094,2024-12-22,1252.29,GJ-2025-0003264
+receivable,Varwick Prospecting Corp (customer-000198),INV-33083,2024-12-22,11599.45,GJ-2025-0000114
+receivable,Ostburn Minerals Inc (customer-000552),INV-33113,2024-12-22,12345.56,GJ-2025-0002010
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33144,2024-12-22,1204.43,GJ-2025-0004139
+receivable,Junland Mining Consortium Co (customer-000131),INV-33176,2024-12-22,14834.09,GJ-2025-0004509
+receivable,Braxmere Belt Resources Ltd (customer-000655),INV-33200,2024-12-22,4645.55,GJ-2025-0004479
+receivable,Torpoint Ore Processing LLC (customer-000251),INV-33230,2024-12-22,15403.45,GJ-2025-0001759
+receivable,Quixington Extraction Co (customer-000122),INV-33337,2024-12-22,17983.04,GJ-2025-0000589
+receivable,Vexmill Mining Consortium LLC (customer-000118),INV-33345,2024-12-22,56295.53,GJ-2025-0000231
+receivable,Vexham Survey Co (customer-000286),INV-33352,2024-12-22,2394.26,GJ-2025-0001751
+receivable,Lorpoint Orbital Resources Co (customer-000257),INV-33426,2024-12-22,13674.77,GJ-2025-0000787
+receivable,Estshire Extraction Co (customer-000584),INV-33428,2024-12-22,2403.05,GJ-2025-0000196
+receivable,Havport Survey Co (customer-000444),INV-33505,2024-12-22,11223.95,GJ-2025-0002939
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33517,2024-12-22,4275.96,GJ-2025-0001956
+receivable,Orlbrook Prospecting Co (customer-000177),INV-33527,2024-12-22,6315.36,GJ-2025-0000870
+receivable,Braxcrest Prospecting LLC (customer-000106),INV-33585,2024-12-22,1453.92,GJ-2025-0001506
+receivable,Belway Extraction Co (customer-000193),INV-33625,2024-12-22,10901.31,GJ-2025-0003859
+receivable,Holpoint Minerals LLC (customer-000270),INV-33708,2024-12-22,4314.99,GJ-2025-0003908
+receivable,Varmark Minerals Inc (customer-000476),INV-33712,2024-12-22,15596.25,GJ-2025-0000128
+receivable,Grenhaven Extraction Ltd (customer-000613),INV-33742,2024-12-22,6227.85,GJ-2025-0003137
+receivable,Merrmont Ore Processing Co (customer-000541),INV-33750,2024-12-22,3633.06,GJ-2025-0002796
+payable,Merrstone Cleaning Inc (supplier-00033),INV-373005,2024-12-22,4760.12,GJ-2025-0002451
+payable,Elkwood Seals Co (supplier-00017),SI-576593,2024-12-22,7944.76,GJ-2025-0002441
+payable,Belwell Seals Co (supplier-00122),SI-975119,2024-12-22,6608.07,GJ-2025-0004070
+payable,Wexmont Freight Co (supplier-00046),2024-486089,2024-12-23,2517.35,GJ-2025-0003250
+payable,Zimgate Bearings LLC (supplier-00002),508099,2024-12-23,4138.64,GJ-2025-0002424
+payable,Estway Radiation Electronics Inc (supplier-00165),932984,2024-12-23,1912.44,GJ-2025-0000628
+payable,Ixwick Propellant Systems LLC (supplier-00228),IN359769,2024-12-23,9089.15,GJ-2025-0001838
+payable,Estiton Consulting Inc (supplier-00036),IN385137,2024-12-23,4867.71,GJ-2025-0003244
+payable,Cambridge Alloys Ltd (supplier-00041),INV-187312,2024-12-23,9284.04,GJ-2025-0000616
+payable,Norcrest Cleaning Co (supplier-00009),INV-200394,2024-12-23,2192.50,GJ-2025-0004001
+payable,Galbridge Facilities Co (supplier-00068),INV-306373,2024-12-23,1104.90,GJ-2025-0001170
+receivable,Rinwood Extraction Inc (customer-000489),INV-33052,2024-12-23,9640.08,GJ-2025-0004326
+receivable,Kildale Extraction Ltd (customer-000606),INV-33081,2024-12-23,2939.75,GJ-2025-0000413
+receivable,Ixmere Mining Consortium Inc (customer-000225),INV-33215,2024-12-23,2356.44,GJ-2025-0002908
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33244,2024-12-23,1959.89,GJ-2025-0001936
+receivable,Belbrook Prospecting Ltd (customer-000559),INV-33268,2024-12-23,1939.81,GJ-2025-0000286
+receivable,Northstone Prospecting Inc (customer-000103),INV-33275,2024-12-23,2733.99,GJ-2025-0003832
+receivable,Junpoint Extraction Corp (customer-000305),INV-33465,2024-12-23,2459.93,GJ-2025-0002818
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33498,2024-12-23,3297.56,GJ-2025-0001324
+receivable,Merrbridge Deep Space Mining Corp (customer-000222),INV-33507,2024-12-23,11613.69,GJ-2025-0004697
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33528,2024-12-23,3801.74,GJ-2025-0000192
+receivable,Yarmont Ore Processing Ltd (customer-000611),INV-33644,2024-12-23,4269.06,GJ-2025-0000155
+receivable,Lumport Mining Ltd (customer-000665),INV-33657,2024-12-23,700.23,GJ-2025-0001639
+receivable,Selford Deep Space Mining Ltd (customer-000309),INV-33675,2024-12-23,33208.29,GJ-2025-0003628
+payable,Norcrest Cleaning Co (supplier-00009),INV-491371,2024-12-23,1901.61,GJ-2025-0003545
+payable,Braxbrook Propellant Systems Co (supplier-00092),INV-984931,2024-12-23,2129.32,GJ-2025-0001568
+payable,Wexbridge Optics Co (supplier-00111),2024-380781,2024-12-24,2194.51,GJ-2025-0003571
+payable,Kilside Fasteners Ltd (supplier-00173),2024-669884,2024-12-24,1855.27,GJ-2025-0002490
+payable,Grenstone Energy Corp (supplier-00015),496269,2024-12-24,5835.82,GJ-2025-0003223
+payable,Zimgate Bearings LLC (supplier-00002),621134,2024-12-24,2969.67,GJ-2025-0000341
+payable,Grenstone Energy Corp (supplier-00015),634109,2024-12-24,971.99,GJ-2025-0003548
+payable,Grenwick Facilities Ltd (supplier-00001),756510,2024-12-24,752.99,GJ-2025-0000912
+payable,Zimgate Bearings LLC (supplier-00002),852211,2024-12-24,3579.61,GJ-2025-0002427
+payable,Kilside Power Systems LLC (supplier-00100),A334327,2024-12-24,3252.28,GJ-2025-0000382
+payable,Falbrook Composites LLC (supplier-00057),A861018,2024-12-24,5579.08,GJ-2025-0003252
+payable,Holwood Fasteners Inc (supplier-00216),IN310086,2024-12-24,89311.68,GJ-2025-0002500
+payable,Braxgate Energy Corp (supplier-00232),IN341593,2024-12-24,2460.18,GJ-2025-0001596
+payable,Estiton Consulting Inc (supplier-00036),IN733249,2024-12-24,3406.79,GJ-2025-0001816
+payable,Grenway Alloys Ltd (supplier-00026),INV-154553,2024-12-24,2357.02,GJ-2025-0001542
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33042,2024-12-24,30180.23,GJ-2025-0001848
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33067,2024-12-24,3192.72,GJ-2025-0002950
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33087,2024-12-24,3499.06,GJ-2025-0000249
+receivable,Northmont Survey Ltd (customer-000402),INV-33097,2024-12-24,13204.84,GJ-2025-0001973
+receivable,Marstone Minerals LLC (customer-000011),INV-33163,2024-12-24,22704.66,GJ-2025-0004853
+receivable,Norbar Mining Consortium Co (customer-000526),INV-33184,2024-12-24,37405.06,GJ-2025-0001881
+receivable,Zimington Ore Processing Corp (customer-000086),INV-33195,2024-12-24,4916.52,GJ-2025-0003152
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33219,2024-12-24,7586.47,GJ-2025-0000808
+receivable,Marside Survey Inc (customer-000491),INV-33222,2024-12-24,24362.29,GJ-2025-0003060
+receivable,Orlfield Minerals Corp (customer-000375),INV-33250,2024-12-24,6393.88,GJ-2025-0003604
+receivable,Yarmere Belt Resources Inc (customer-000088),INV-33263,2024-12-24,3886.05,GJ-2025-0003328
+receivable,Grencrest Belt Resources Inc (customer-000571),INV-33276,2024-12-24,6440.50,GJ-2025-0003951
+receivable,Ixdale Resources LLC (customer-000315),INV-33281,2024-12-24,7793.77,GJ-2025-0003975
+receivable,Iskwell Survey Ltd (customer-000415),INV-33305,2024-12-24,3932.71,GJ-2025-0003598
+receivable,Iskmere Mining Corp (customer-000218),INV-33381,2024-12-24,10685.83,GJ-2025-0001738
+receivable,Camington Metals Inc (customer-000647),INV-33508,2024-12-24,10616.69,GJ-2025-0004381
+receivable,Northmill Orbital Resources LLC (customer-000204),INV-33632,2024-12-24,7002.60,GJ-2025-0004228
+payable,Junford Castings LLC (supplier-00127),INV-622661,2024-12-24,1104.91,GJ-2025-0003271
+payable,Merrstone Cleaning Inc (supplier-00033),INV-809791,2024-12-24,471.58,GJ-2025-0000946
+payable,Zimland Optics Corp (supplier-00139),SI-996665,2024-12-24,5543.46,GJ-2025-0001583
+payable,Zimgate Bearings LLC (supplier-00002),121606,2024-12-25,5638.74,GJ-2025-0002422
+payable,Selvard Consulting Co (supplier-00012),2024-557699,2024-12-25,1788.03,GJ-2025-0000930
+payable,Havham Seals Inc (supplier-00142),2024-607535,2024-12-25,1762.09,GJ-2025-0000398
+payable,Quorview Staffing Co (supplier-00028),2024-771274,2024-12-25,14149.42,GJ-2025-0002754
+payable,Wexbridge Optics Co (supplier-00111),2024-869842,2024-12-25,11779.23,GJ-2025-0002475
+payable,Havway Optics Ltd (supplier-00054),2024-938182,2024-12-25,13699.29,GJ-2025-0001168
+payable,Killey Bearings LLC (supplier-00137),644213,2024-12-25,706.99,GJ-2025-0000397
+payable,Grenwick Facilities Ltd (supplier-00001),691145,2024-12-25,638.68,GJ-2025-0002745
+payable,Zimgate Bearings LLC (supplier-00002),933072,2024-12-25,22217.73,GJ-2025-0003988
+payable,Vexford Security LLC (supplier-00023),IN344320,2024-12-25,4624.66,GJ-2025-0000352
+payable,Aldervard Castings Corp (supplier-00172),IN497517,2024-12-25,13443.01,GJ-2025-0001829
+receivable,Selbridge Resources Co (customer-000530),INV-33159,2024-12-25,2460.12,GJ-2025-0001999
+receivable,Terncrest Minerals Corp (customer-000427),INV-33191,2024-12-25,21759.43,GJ-2025-0000258
+receivable,Nevwell Survey Corp (customer-000612),INV-33301,2024-12-25,34345.91,GJ-2025-0005099
+receivable,Kelstone Deep Space Mining Inc (customer-000135),INV-33406,2024-12-25,27354.59,GJ-2025-0002551
+receivable,Kelbridge Metals Inc (customer-000627),INV-33415,2024-12-25,16881.26,GJ-2025-0003903
+receivable,Ulford Mining Corp (customer-000127),INV-33501,2024-12-25,46248.48,GJ-2025-0002811
+receivable,Paxmere Mining Ltd (customer-000453),INV-33503,2024-12-25,11039.35,GJ-2025-0003864
+receivable,Marside Survey Inc (customer-000491),INV-33519,2024-12-25,5737.84,GJ-2025-0002027
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33526,2024-12-25,16490.21,GJ-2025-0003012
+receivable,Camhaven Deep Space Mining LLC (customer-000517),INV-33545,2024-12-25,13270.12,GJ-2025-0003081
+receivable,Junland Mining Consortium Co (customer-000131),INV-33730,2024-12-25,2724.27,GJ-2025-0000803
+payable,Merrstone Cleaning Inc (supplier-00033),INV-389646,2024-12-25,5678.00,GJ-2025-0000945
+payable,Ostmark Actuators Inc (supplier-00007),INV-441407,2024-12-25,11851.92,GJ-2025-0000927
+payable,Osthaven Actuators LLC (supplier-00151),2024-396807,2024-12-26,12646.66,GJ-2025-0004086
+payable,Zimside Seals LLC (supplier-00053),2024-844276,2024-12-26,10159.62,GJ-2025-0000617
+payable,Havway Optics Ltd (supplier-00054),2024-895872,2024-12-26,17042.45,GJ-2025-0001556
+payable,Zimgate Bearings LLC (supplier-00002),956388,2024-12-26,1155.97,GJ-2025-0001156
+payable,Zimgate Bearings LLC (supplier-00002),985220,2024-12-26,42388.52,GJ-2025-0002429
+payable,Yarview Consulting Ltd (supplier-00021),A244289,2024-12-26,7872.78,GJ-2025-0002442
+payable,Havbridge Insurance Brokers Inc (supplier-00115),A373940,2024-12-26,1375.24,GJ-2025-0004067
+payable,Jorway Launch Brokers Co (supplier-00131),IN414570,2024-12-26,1381.44,GJ-2025-0000394
+payable,Merrstone Cleaning Inc (supplier-00033),INV-179913,2024-12-26,5423.33,GJ-2025-0002450
+payable,Braxbrook Propellant Systems Co (supplier-00092),INV-300112,2024-12-26,1801.97,GJ-2025-0001566
+receivable,Yarcrest Ore Processing Inc (customer-000534),INV-33086,2024-12-26,19421.51,GJ-2025-0001201
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33165,2024-12-26,3856.84,GJ-2025-0004500
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33300,2024-12-26,10873.39,GJ-2025-0001414
+receivable,Dorbrook Resources Co (customer-000455),INV-33306,2024-12-26,7656.54,GJ-2025-0001109
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33322,2024-12-26,7549.50,GJ-2025-0003168
+receivable,Zimbrook Belt Resources Ltd (customer-000070),INV-33375,2024-12-26,4832.49,GJ-2025-0000275
+receivable,Torview Deep Space Mining LLC (customer-000287),INV-33379,2024-12-26,6067.01,GJ-2025-0004319
+receivable,Junvard Metals Co (customer-000659),INV-33400,2024-12-26,4184.63,GJ-2025-0000508
+receivable,Quorport Prospecting LLC (customer-000307),INV-33432,2024-12-26,44290.53,GJ-2025-0003807
+receivable,Paxmere Mining Ltd (customer-000453),INV-33524,2024-12-26,25338.81,GJ-2025-0000202
+receivable,Fenmere Belt Resources Corp (customer-000090),INV-33569,2024-12-26,7514.64,GJ-2025-0000281
+receivable,Aldermark Belt Resources LLC (customer-000060),INV-33587,2024-12-26,1359.38,GJ-2025-0002382
+receivable,Quorside Minerals Co (customer-000078),INV-33596,2024-12-26,1556.24,GJ-2025-0002904
+receivable,Paxmere Mining Ltd (customer-000453),INV-33637,2024-12-26,2609.05,GJ-2025-0002877
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33693,2024-12-26,13964.58,GJ-2025-0002899
+receivable,Grenington Mining Consortium Ltd (customer-000592),INV-33705,2024-12-26,3781.56,GJ-2025-0000756
+receivable,Lumbar Ore Processing Co (customer-000027),INV-33724,2024-12-26,2158.17,GJ-2025-0002007
+payable,Braxbrook Propellant Systems Co (supplier-00092),INV-451160,2024-12-26,8744.57,GJ-2025-0000619
+payable,Torwick Power Systems Inc (supplier-00055),INV-888365,2024-12-26,4843.99,GJ-2025-0000952
+payable,Vexmont Propellant Systems LLC (supplier-00174),SI-696529,2024-12-26,7676.43,GJ-2025-0003282
+payable,Quorview Staffing Co (supplier-00028),2024-295722,2024-12-27,4962.47,GJ-2025-0000614
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-975753,2024-12-27,4003.90,GJ-2025-0000934
+payable,Zimgate Bearings LLC (supplier-00002),494188,2024-12-27,2912.09,GJ-2025-0000918
+payable,Zimgate Bearings LLC (supplier-00002),649868,2024-12-27,1881.80,GJ-2025-0001523
+payable,Grenwick Facilities Ltd (supplier-00001),714294,2024-12-27,9623.02,GJ-2025-0001519
+payable,Grenstone Energy Corp (supplier-00015),741054,2024-12-27,1552.06,GJ-2025-0003549
+payable,Iskvard Actuators Co (supplier-00072),A206411,2024-12-27,5275.66,GJ-2025-0001172
+payable,Iskmont Software Ltd (supplier-00074),A463678,2024-12-27,1498.14,GJ-2025-0004041
+payable,Grenwell Alloys Corp (supplier-00250),A554781,2024-12-27,8587.97,GJ-2025-0004115
+payable,Ravgate Legal Services Ltd (supplier-00050),A872712,2024-12-27,1976.40,GJ-2025-0004032
+payable,Lumhaven Thermal Materials LLC (supplier-00034),IN511891,2024-12-27,72145.80,GJ-2025-0000358
+payable,Havwood Launch Brokers LLC (supplier-00078),IN861175,2024-12-27,7582.85,GJ-2025-0004043
+receivable,Havstone Extraction Inc (customer-000487),INV-33055,2024-12-27,6270.08,GJ-2025-0004858
+receivable,Quixcliff Ore Processing Corp (customer-000401),INV-33074,2024-12-27,5212.13,GJ-2025-0001486
+receivable,Northstone Prospecting Inc (customer-000103),INV-33147,2024-12-27,1921.73,GJ-2025-0002410
+receivable,Belside Extraction Inc (customer-000048),INV-33164,2024-12-27,2357.56,GJ-2025-0001242
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33208,2024-12-27,55349.68,GJ-2025-0002401
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33238,2024-12-27,10524.35,GJ-2025-0004662
+receivable,Pellford Belt Resources LLC (customer-000092),INV-33287,2024-12-27,4989.49,GJ-2025-0003352
+receivable,Nevwick Minerals Corp (customer-000160),INV-33367,2024-12-27,10493.92,GJ-2025-0001746
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33373,2024-12-27,10371.12,GJ-2025-0003680
+receivable,Holmill Prospecting Corp (customer-000111),INV-33401,2024-12-27,23526.62,GJ-2025-0004673
+receivable,Junmere Extraction LLC (customer-000191),INV-33402,2024-12-27,4044.00,GJ-2025-0003979
+receivable,Ixpoint Mining Corp (customer-000019),INV-33427,2024-12-27,22721.95,GJ-2025-0003700
+receivable,Junvard Metals Co (customer-000659),INV-33429,2024-12-27,12821.02,GJ-2025-0003822
+receivable,Falmill Prospecting Inc (customer-000043),INV-33434,2024-12-27,10288.39,GJ-2025-0002510
+receivable,Quorbar Resources LLC (customer-000179),INV-33667,2024-12-27,3643.95,GJ-2025-0004814
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33690,2024-12-27,1690.24,GJ-2025-0001284
+receivable,Holpoint Minerals LLC (customer-000270),INV-33711,2024-12-27,20120.55,GJ-2025-0004612
+receivable,Ulport Deep Space Mining Ltd (customer-000560),INV-33734,2024-12-27,5746.07,GJ-2025-0001875
+receivable,Dellland Minerals Co (customer-000616),INV-33746,2024-12-27,2851.61,GJ-2025-0004419
+receivable,Nevwick Minerals Corp (customer-000160),INV-33779,2024-12-27,2501.35,GJ-2025-0000144
+payable,Grenbridge Thermal Materials Ltd (supplier-00020),INV-878502,2024-12-27,1445.97,GJ-2025-0004014
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-215252,2024-12-28,4881.92,GJ-2025-0002751
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-404705,2024-12-28,1950.15,GJ-2025-0001537
+payable,Ulmark Seals Co (supplier-00080),2024-503881,2024-12-28,25962.37,GJ-2025-0003257
+payable,Varburn Alloys LLC (supplier-00003),2024-738832,2024-12-28,5159.84,GJ-2025-0000926
+payable,Monside Fasteners Co (supplier-00158),2024-855362,2024-12-28,4906.79,GJ-2025-0002487
+payable,Lorford Seals LLC (supplier-00120),614421,2024-12-28,1989.87,GJ-2025-0001579
+payable,Rinport Fasteners LLC (supplier-00005),679753,2024-12-28,50876.44,GJ-2025-0003998
+payable,Orlridge Alloys Co (supplier-00060),A485680,2024-12-28,5874.36,GJ-2025-0000368
+payable,Zimiton Bearings Ltd (supplier-00019),A514930,2024-12-28,2477.83,GJ-2025-0003230
+payable,Jorway Launch Brokers Co (supplier-00131),IN279171,2024-12-28,32204.65,GJ-2025-0003272
+payable,Monwick Staffing Co (supplier-00109),IN807139,2024-12-28,2041.46,GJ-2025-0000622
+receivable,Selside Mining Inc (customer-000116),INV-33095,2024-12-28,2632.26,GJ-2025-0003658
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33117,2024-12-28,33114.08,GJ-2025-0001994
+receivable,Cormont Belt Resources Ltd (customer-000264),INV-33143,2024-12-28,4444.72,GJ-2025-0003133
+receivable,Orliton Mining Consortium Corp (customer-000210),INV-33216,2024-12-28,3131.87,GJ-2025-0002850
+receivable,Ulridge Survey Corp (customer-000576),INV-33298,2024-12-28,128018.12,GJ-2025-0002611
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33328,2024-12-28,2656.03,GJ-2025-0001374
+receivable,Pellford Belt Resources LLC (customer-000092),INV-33365,2024-12-28,62682.65,GJ-2025-0002935
+receivable,Pellland Mining Consortium Ltd (customer-000057),INV-33433,2024-12-28,21867.41,GJ-2025-0005019
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33448,2024-12-28,4679.41,GJ-2025-0003849
+receivable,Ulcrest Orbital Resources Ltd (customer-000174),INV-33459,2024-12-28,3824.48,GJ-2025-0000492
+receivable,Torview Deep Space Mining LLC (customer-000287),INV-33462,2024-12-28,110920.66,GJ-2025-0005090
+receivable,Estside Mining Consortium LLC (customer-000518),INV-33563,2024-12-28,7377.35,GJ-2025-0004505
+receivable,Lumbar Ore Processing Co (customer-000027),INV-33612,2024-12-28,5262.91,GJ-2025-0001276
+receivable,Camport Orbital Resources LLC (customer-000034),INV-33744,2024-12-28,14552.69,GJ-2025-0001080
+receivable,Norbar Deep Space Mining Ltd (customer-000332),INV-33775,2024-12-28,18312.30,GJ-2025-0000485
+payable,Varpoint Radiation Electronics Inc (supplier-00065),INV-398863,2024-12-28,22602.37,GJ-2025-0004039
+payable,Ravmill Composites LLC (supplier-00049),SI-546427,2024-12-28,3628.28,GJ-2025-0000949
+payable,Zimgate Bearings LLC (supplier-00002),127844,2024-12-29,21155.48,GJ-2025-0000338
+payable,Killey Bearings LLC (supplier-00137),139323,2024-12-29,10025.94,GJ-2025-0002772
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-938729,2024-12-29,403.58,GJ-2025-0001539
+payable,Osthaven Actuators LLC (supplier-00151),2024-948402,2024-12-29,37523.36,GJ-2025-0000969
+payable,Nevstone Legal Services Ltd (supplier-00056),254144,2024-12-29,6333.03,GJ-2025-0004036
+payable,Lorford Seals LLC (supplier-00120),310959,2024-12-29,538.93,GJ-2025-0003269
+payable,Rinport Fasteners LLC (supplier-00005),313459,2024-12-29,788.63,GJ-2025-0000343
+payable,Grenstone Energy Corp (supplier-00015),402266,2024-12-29,2441.06,GJ-2025-0001536
+payable,Pellmont Seals LLC (supplier-00166),406988,2024-12-29,13563.53,GJ-2025-0000971
+payable,Nevstone Legal Services Ltd (supplier-00056),452371,2024-12-29,513.93,GJ-2025-0000953
+payable,Lorland Castings LLC (supplier-00195),A697261,2024-12-29,8210.53,GJ-2025-0001590
+payable,Monwick Staffing Co (supplier-00109),IN296835,2024-12-29,2856.68,GJ-2025-0001824
+payable,Braxbrook Propellant Systems Co (supplier-00092),INV-129597,2024-12-29,8723.22,GJ-2025-0000379
+receivable,Holpoint Minerals LLC (customer-000270),INV-33068,2024-12-29,4276.02,GJ-2025-0003422
+receivable,Torley Belt Resources Ltd (customer-000154),INV-33094,2024-12-29,9583.21,GJ-2025-0001452
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33156,2024-12-29,22106.08,GJ-2025-0003017
+receivable,Havland Mining Consortium Corp (customer-000353),INV-33187,2024-12-29,14644.83,GJ-2025-0003503
+receivable,Quorside Minerals Co (customer-000078),INV-33188,2024-12-29,27208.62,GJ-2025-0004667
+receivable,Junford Mining Consortium LLC (customer-000400),INV-33348,2024-12-29,10292.22,GJ-2025-0002537
+receivable,Kelport Extraction Corp (customer-000283),INV-33417,2024-12-29,8075.55,GJ-2025-0000166
+receivable,Yarwick Mining LLC (customer-000250),INV-33420,2024-12-29,7443.07,GJ-2025-0004610
+receivable,Yarcrest Survey Corp (customer-000509),INV-33442,2024-12-29,1195.55,GJ-2025-0000823
+receivable,Grenington Mining Inc (customer-000262),INV-33444,2024-12-29,12999.65,GJ-2025-0001320
+receivable,Fenridge Metals Inc (customer-000409),INV-33464,2024-12-29,5125.72,GJ-2025-0004452
+receivable,Paxmere Mining Ltd (customer-000453),INV-33496,2024-12-29,20677.05,GJ-2025-0001337
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33500,2024-12-29,3093.84,GJ-2025-0001390
+receivable,Seliton Ore Processing Inc (customer-000275),INV-33560,2024-12-29,20101.91,GJ-2025-0000310
+receivable,Falbridge Ore Processing Corp (customer-000609),INV-33577,2024-12-29,6220.15,GJ-2025-0001990
+receivable,Nevgate Mining Consortium Corp (customer-000200),INV-33732,2024-12-29,12789.14,GJ-2025-0001494
+receivable,Selbridge Resources Co (customer-000530),INV-33738,2024-12-29,6783.72,GJ-2025-0003923
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33777,2024-12-29,36098.94,GJ-2025-0000749
+payable,Kelport Propellant Systems Corp (supplier-00093),SI-676915,2024-12-29,14923.35,GJ-2025-0002472
+payable,Kelridge Radiation Electronics Co (supplier-00182),2024-294855,2024-12-30,16250.90,GJ-2025-0001182
+payable,Braxhaven Thermal Materials Inc (supplier-00106),2024-650670,2024-12-30,10955.49,GJ-2025-0001822
+payable,Varburn Alloys LLC (supplier-00003),2024-662546,2024-12-30,650.39,GJ-2025-0001157
+payable,Varburn Alloys LLC (supplier-00003),2024-994855,2024-12-30,2228.88,GJ-2025-0003996
+payable,Grenwick Facilities Ltd (supplier-00001),422311,2024-12-30,537.57,GJ-2025-0000331
+payable,Braxley Bearings Co (supplier-00083),A253887,2024-12-30,3318.63,GJ-2025-0000957
+payable,Belham Cleaning LLC (supplier-00024),A911498,2024-12-30,3128.65,GJ-2025-0004018
+payable,Kilvard Actuators LLC (supplier-00179),IN268075,2024-12-30,4457.88,GJ-2025-0004094
+payable,Grenway Alloys Ltd (supplier-00026),INV-140141,2024-12-30,1143.59,GJ-2025-0000354
+receivable,Jorgate Survey LLC (customer-000306),INV-33098,2024-12-30,7208.14,GJ-2025-0003154
+receivable,Orlview Metals Inc (customer-000319),INV-33101,2024-12-30,9864.22,GJ-2025-0004590
+receivable,Orlcliff Belt Resources Ltd (customer-000239),INV-33119,2024-12-30,15223.52,GJ-2025-0001456
+receivable,Braxport Minerals Co (customer-000300),INV-33151,2024-12-30,6134.77,GJ-2025-0001387
+receivable,Ravvard Prospecting Inc (customer-000266),INV-33178,2024-12-30,4012.96,GJ-2025-0000106
+receivable,Galdale Orbital Resources Co (customer-000187),INV-33194,2024-12-30,4396.36,GJ-2025-0004301
+receivable,Paxmere Mining Ltd (customer-000453),INV-33353,2024-12-30,7888.93,GJ-2025-0001755
+receivable,Dorgate Belt Resources Ltd (customer-000348),INV-33374,2024-12-30,4158.70,GJ-2025-0005126
+receivable,Junvard Metals Co (customer-000659),INV-33425,2024-12-30,24556.90,GJ-2025-0001423
+receivable,Zenford Minerals Inc (customer-000035),INV-33439,2024-12-30,23358.10,GJ-2025-0004152
+receivable,Quoriton Mining Consortium Ltd (customer-000003),INV-33593,2024-12-30,9595.89,GJ-2025-0004609
+receivable,Nevbrook Mining Consortium Inc (customer-000656),INV-33641,2024-12-30,1874.71,GJ-2025-0001046
+receivable,Northwell Ore Processing Corp (customer-000331),INV-33703,2024-12-30,9110.79,GJ-2025-0003398
+payable,Grenway Alloys Ltd (supplier-00026),INV-578994,2024-12-30,5732.57,GJ-2025-0003237
+payable,Grencliff Optics Ltd (supplier-00011),SI-850479,2024-12-30,2209.30,GJ-2025-0000928
+payable,Havham Seals Inc (supplier-00142),2024-118829,2024-12-31,7857.23,GJ-2025-0002483
+payable,Wexmont Freight Co (supplier-00046),2024-122210,2024-12-31,2415.81,GJ-2025-0000359
+payable,Varburn Alloys LLC (supplier-00003),2024-237630,2024-12-31,10768.71,GJ-2025-0000925
+payable,Holcliff Radiation Electronics LLC (supplier-00016),2024-726788,2024-12-31,1182.61,GJ-2025-0000933
+payable,Northbrook Seals Ltd (supplier-00067),923188,2024-12-31,475.06,GJ-2025-0002463
+payable,Havvard Composites Inc (supplier-00156),A491928,2024-12-31,4574.53,GJ-2025-0002486
+payable,Zimiton Bearings Ltd (supplier-00019),A546264,2024-12-31,2745.56,GJ-2025-0003231
+receivable,Iskbrook Belt Resources Corp (customer-000130),INV-33116,2024-12-31,14170.57,GJ-2025-0003380
+receivable,Havway Ore Processing Co (customer-000503),INV-33121,2024-12-31,5568.59,GJ-2025-0000320
+receivable,Holmill Prospecting Corp (customer-000111),INV-33128,2024-12-31,31040.75,GJ-2025-0000132
+receivable,Quixwell Prospecting Co (customer-000124),INV-33133,2024-12-31,2067.67,GJ-2025-0002524
+receivable,Kelstone Prospecting LLC (customer-000644),INV-33138,2024-12-31,2267.67,GJ-2025-0000092
+receivable,Dorwell Metals Ltd (customer-000258),INV-33243,2024-12-31,1370.52,GJ-2025-0000811
+receivable,Orlcrest Mining Consortium Corp (customer-000299),INV-33302,2024-12-31,8692.56,GJ-2025-0000175
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33324,2024-12-31,1049.38,GJ-2025-0002016
+receivable,Orlbar Survey Co (customer-000354),INV-33330,2024-12-31,2289.14,GJ-2025-0004383
+receivable,Vexway Orbital Resources Corp (customer-000152),INV-33435,2024-12-31,16965.14,GJ-2025-0000218
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33449,2024-12-31,5116.66,GJ-2025-0000182
+receivable,Paxford Deep Space Mining Co (customer-000508),INV-33470,2024-12-31,3394.91,GJ-2025-0003447
+receivable,Havland Mining Consortium Corp (customer-000353),INV-33471,2024-12-31,18775.02,GJ-2025-0004498
+receivable,Ixpoint Mining Corp (customer-000019),INV-33476,2024-12-31,11950.41,GJ-2025-0000782
+receivable,Varmark Minerals Inc (customer-000476),INV-33477,2024-12-31,23544.69,GJ-2025-0004811
+receivable,Falwood Extraction Corp (customer-000386),INV-33489,2024-12-31,7658.58,GJ-2025-0001905
+receivable,Orlcliff Prospecting Corp (customer-000566),INV-33548,2024-12-31,2167.09,GJ-2025-0004429
+receivable,Belford Ore Processing Ltd (customer-000213),INV-33558,2024-12-31,5263.52,GJ-2025-0001404
+receivable,Alderwood Survey Inc (customer-000398),INV-33769,2024-12-31,3678.18,GJ-2025-0004465
+receivable,Northstone Prospecting Inc (customer-000103),INV-33770,2024-12-31,24888.12,GJ-2025-0001131
+payable,Norcrest Cleaning Co (supplier-00009),INV-893111,2024-12-31,3055.84,GJ-2025-0004002

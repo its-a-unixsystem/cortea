@@ -1,0 +1,17 @@
+Record,Rent payment schedule
+Source,"Anron Manufacturing, Inc."
+Lease,LS-04R
+Lessor,Ostridge Properties LLC
+Premises,"Spares depot (SITE-06), 2933 Granary Avenue, Wexcombe"
+Term starts,2025-07-01
+Term ends,2028-06-30
+Monthly rent,20800.00
+
+Period,Paid on,Amount,Journal entry
+2025-07,2025-07-01,20800.00,GJ-2025-0020267
+2025-08,2025-08-01,20800.00,GJ-2025-0023855
+2025-09,2025-09-02,20800.00,GJ-2025-0027340
+2025-10,2025-10-01,20800.00,GJ-2025-0030743
+2025-11,2025-11-03,20800.00,GJ-2025-0034608
+2025-12,2025-12-01,20800.00,GJ-2025-0038184
+2026-01,2026-01-02,20800.00,GJ-2026-0041897
