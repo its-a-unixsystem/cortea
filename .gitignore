@@ -1,0 +1,14 @@
+# secrets
+.env
+*.key
+*api key*.txt
+# Python
+__pycache__/
+*.pyc
+.venv/
+# OS junk
+.DS_Store
+# requested documents (metered, keep local)
+data/documents/
+# large datasets (GitHub rejects files > 100 MB)
+data/final/
