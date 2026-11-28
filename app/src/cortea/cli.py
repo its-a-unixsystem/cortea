@@ -250,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules_disable.add_argument("code", help="Dynamic Rule code to disable.")
 
     # Stage 4: blaming, guarded PBC API & score evaluation (Chat Agent)
-    subparsers.add_parser(
+    clusters_parser = subparsers.add_parser(
         "clusters",
         help="Stage 4 (Chat Agent): List ranked Hypothesis Clusters.",
     )
@@ -296,7 +296,15 @@ def build_parser() -> argparse.ArgumentParser:
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
-    for json_parser in (detect_parser, findings_parser, pbc_parser, usage_parser):
+    for json_parser in (
+        detect_parser,
+        findings_parser,
+        clusters_parser,
+        sample_parser,
+        suspects_parser,
+        pbc_parser,
+        usage_parser,
+    ):
         json_parser.add_argument(
             "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
             help="Emit deterministic machine-readable JSON envelope on stdout.",
