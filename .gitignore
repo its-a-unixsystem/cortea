@@ -18,3 +18,4 @@ data/final/
 .pytest_cache/
 .ruff-cache/
 .scratch
+.worktrees/
