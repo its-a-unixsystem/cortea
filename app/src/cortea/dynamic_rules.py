@@ -172,6 +172,16 @@ def set_rule_config(
 
     tables = _require_ingested_dataset(conn, schema_name)
     _ensure_rules_tables(conn, tables)
+    if cleaned_key == "role_title_overrides" and "authority_limits" in tables:
+        known_roles = {
+            str(role) for (role,) in conn.execute("SELECT role_code FROM authority_limits")
+        }
+        unknown = sorted({role.strip() for role in validated_value.values()} - known_roles)
+        if unknown:
+            raise ValueError(
+                f"role_title_overrides maps to unknown role code(s) {unknown}; "
+                f"expected one of {sorted(known_roles)}."
+            )
     conn.execute(
         """
         INSERT INTO rule_config (key, value_json)
@@ -180,6 +190,11 @@ def set_rule_config(
         """,
         (cleaned_key, Jsonb(validated_value)),
     )
+    # Keep the canonical masters that ingest derived from these overrides in sync.
+    if cleaned_key == "account_archetype_overrides":
+        records.classify_account_archetypes(conn, schema_name)
+    elif cleaned_key == "role_title_overrides":
+        records.sync_staff_role_codes(conn, schema_name)
     return _read_catalog(conn, schema_name)
 
 
