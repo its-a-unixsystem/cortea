@@ -1,0 +1,33 @@
+{
+  "source_file": "ledger.csv",
+  "design": {
+    "table": "ledger",
+    "description": "General ledger: every journal line of the company for the audited year",
+    "reason": "Auditors filter by source (business flow), then date, then entry; low to high cardinality.",
+    "order_by": ["source", "posting_date", "entry_id"],
+    "links": [
+      {"column": "preparer_id", "to_table": "staff_directory", "to_column": "person_id"},
+      {"column": "approver_id", "to_table": "staff_directory", "to_column": "person_id"}
+    ],
+    "columns": [
+      {"source": "Entry number", "name": "entry_id", "type": "String", "role": "entry_id", "description": "Journal entry ID; the transaction ID for PBC requests", "reason": "45k distinct IDs, above LowCardinality range"},
+      {"source": "Line", "name": "line_no", "type": "UInt8", "role": "other", "description": "Line number within the entry", "reason": "1..18 fits UInt8"},
+      {"source": "Line ID", "name": "line_id", "type": "String", "role": "line_id", "description": "Unique journal line ID", "reason": "unique per row"},
+      {"source": "Parent line ID", "name": "parent_line_id", "type": "String", "role": "line_id", "description": "Parent journal line ID", "reason": "unique per row"},
+      {"source": "Posting date", "name": "posting_date", "type": "Date", "role": "date", "date_format": "%m/%d/%Y", "description": "Posting date", "reason": "US date format detected"},
+      {"source": "Source", "name": "source", "type": "LowCardinality(String)", "role": "category", "description": "Business flow (Sales, Payroll, Accounts Payable, ...)", "reason": "11 distinct values"},
+      {"source": "Document number", "name": "document_number", "type": "String", "role": "document_id", "description": "Invoice, payment or claim reference", "reason": "42k distinct values"},
+      {"source": "Memo", "name": "memo", "type": "String", "role": "description", "description": "Free text naming supplier, customer, invoice or employee", "reason": "free text"},
+      {"source": "Account", "name": "account", "type": "LowCardinality(String)", "role": "account", "description": "Ledger account", "reason": "40 distinct values"},
+      {"source": "Debit", "name": "debit", "type": "Decimal(18, 2)", "role": "debit", "description": "Debit amount (0 when empty)", "reason": "money, 2 decimals"},
+      {"source": "Credit", "name": "credit", "type": "Decimal(18, 2)", "role": "credit", "description": "Credit amount (0 when empty)", "reason": "money, 2 decimals"},
+      {"source": "Preparer", "name": "preparer", "type": "LowCardinality(String)", "role": "preparer", "description": "Name of who entered the line (SYSTEM for automatic)", "reason": "313 distinct values"},
+      {"source": "Approver", "name": "approver", "type": "LowCardinality(String)", "role": "approver", "description": "Name of who approved (empty when none)", "reason": "22 distinct values"},
+      {"source": "Status", "name": "status", "type": "LowCardinality(String)", "role": "status", "description": "Posting status (constant: posted)", "reason": "1 distinct value"},
+      {"source": "Company", "name": "company", "type": "LowCardinality(String)", "role": "other", "description": "Company name (constant)", "reason": "1 distinct value"},
+      {"source": "Company code", "name": "company_code", "type": "LowCardinality(String)", "role": "other", "description": "Company code (constant)", "reason": "1 distinct value"},
+      {"source": "Preparer ID", "name": "preparer_id", "type": "LowCardinality(String)", "role": "preparer", "description": "Person ID of the preparer; links to staff_directory", "reason": "312 distinct values"},
+      {"source": "Approver ID", "name": "approver_id", "type": "LowCardinality(String)", "role": "approver", "description": "Person ID of the approver; links to staff_directory", "reason": "22 distinct values"}
+    ]
+  }
+}

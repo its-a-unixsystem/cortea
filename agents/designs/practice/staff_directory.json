@@ -1,0 +1,19 @@
+{
+  "source_file": "records/company/staff-directory.csv",
+  "design": {
+    "table": "staff_directory",
+    "description": "Company staff list with titles, departments and managers",
+    "reason": "Filtered by department, then person.",
+    "order_by": ["department", "person_id"],
+    "links": [{"column": "manager_id", "to_table": "staff_directory", "to_column": "person_id"}],
+    "columns": [
+      {"source": "Person ID", "name": "person_id", "type": "String", "role": "person_id", "description": "Person ID used in the ledger's Preparer/Approver ID", "reason": "unique key"},
+      {"source": "Employee no", "name": "employee_no", "type": "UInt32", "role": "person_id", "description": "Employee number used in payroll and expense memos", "reason": "6-digit numbers fit UInt32"},
+      {"source": "Name", "name": "full_name", "type": "String", "role": "person_name", "description": "Full name", "reason": "unique text"},
+      {"source": "Title", "name": "title", "type": "LowCardinality(String)", "role": "category", "description": "Job title", "reason": "30 distinct values"},
+      {"source": "Department", "name": "department", "type": "LowCardinality(String)", "role": "category", "description": "Department", "reason": "14 distinct values"},
+      {"source": "Site", "name": "site", "type": "LowCardinality(String)", "role": "location", "description": "Work site", "reason": "6 distinct values"},
+      {"source": "Manager", "name": "manager_id", "type": "LowCardinality(String)", "role": "person_id", "description": "Person ID of the manager ('-' for none)", "reason": "20 distinct values"}
+    ]
+  }
+}

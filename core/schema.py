@@ -18,6 +18,7 @@ A design looks like:
   ],
   "order_by": ["department", "person_id"],
   "partition_by": null,
+  "links": [{"column": "manager_id", "to_table": "staff_directory", "to_column": "person_id"}],
   "reason": "..."
 }
 """
@@ -75,6 +76,18 @@ DESIGN_JSON_SCHEMA = {
         },
         "order_by": {"type": "array", "items": {"type": "string"}},
         "partition_by": {"type": "string"},
+        "links": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "column": {"type": "string"},
+                    "to_table": {"type": "string"},
+                    "to_column": {"type": "string"},
+                },
+                "required": ["column", "to_table", "to_column"],
+            },
+        },
         "reason": {"type": "string"},
     },
     "required": ["table", "columns", "order_by", "reason"],
@@ -101,6 +114,11 @@ def _base_type(t: str) -> tuple[str, bool]:
     if t.startswith("Nullable(") and t.endswith(")"):
         return t[len("Nullable("):-1].strip(), True
     return t, False
+
+
+def is_identifier(name: str) -> bool:
+    """Lower snake_case name that is safe to put in SQL."""
+    return bool(_IDENT.match(name or ""))
 
 
 def type_allowed(t: str) -> bool:
