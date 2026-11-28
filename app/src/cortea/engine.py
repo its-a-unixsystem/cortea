@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import db, ledger, pbc
+from cortea import db, ledger, pbc, records
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -157,7 +157,9 @@ class InvestigationEngine:
 
         with db.connect(self.config) as conn:
             db.ensure_schema(conn, schema_name, reset=reset_schema)
+            records_summary = records.ingest_records(conn, schema_name, target_records)
             entries_loaded, lines_loaded = ledger.ingest_ledger(conn, schema_name, target_ledger)
+            records.classify_account_archetypes(conn, schema_name)
             sanity_report = ledger.run_ledger_sanity(conn, schema_name)
             conn.commit()
 
@@ -165,9 +167,9 @@ class InvestigationEngine:
             dataset=schema_name,
             journal_entries_loaded=entries_loaded,
             journal_lines_loaded=lines_loaded,
-            records_loaded=0,
-            dynamic_tables_created=(),
-            company_documents_loaded=0,
+            records_loaded=records_summary.records_loaded,
+            dynamic_tables_created=records_summary.dynamic_tables_created,
+            company_documents_loaded=records_summary.company_documents_loaded,
             sanity_passed=sanity_report.passed,
         )
 
