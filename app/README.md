@@ -17,13 +17,30 @@ app/
 ├── src/cortea/
 │   ├── cli.py            # Self-discoverable CLI (--help, --ingest, --json)
 │   ├── config.py         # AppConfig & root .env loader (BEARER_TOKEN / CORTEA_TOKEN + PG*)
+│   ├── db.py             # Isolated per-dataset PostgreSQL schema & chunked COPY helpers
 │   ├── engine.py         # Deep InvestigationEngine interface (Stages 1–4)
+│   ├── ledger.py         # Stage 1 ledger COPY ingest, SQL aggregation & sanity checks
 │   ├── models.py         # Public domain dataclasses & enums
+│   ├── pbc.py            # Stage 4 deduplicated PBC vault & document text/table extraction
+│   ├── pbc_protocol.py   # Cross-process rate-limit & concurrency guardrails for PBC API
+│   ├── records.py        # Stage 1 dynamic rec_* CSV loader, HTML/PDF & master normalization
 │   └── adapters/
 │       ├── gateway.py    # Audit Clue protocol, HTTP adapter, and offline fake
 │       └── briefing.py   # LlmBriefingAdapter protocol + Live/Stub skeletons
-└── tests/                # Bootstrap & integration tests
+└── tests/                # Bootstrap & PostgreSQL integration tests
 ```
+
+## PostgreSQL Schema (per Dataset)
+
+Running `cortea --dataset <practice|final> --ingest --json` creates an isolated schema named after the dataset with:
+
+| Group | Tables |
+| --- | --- |
+| Core ledger | `journal_lines`, `journal_entries`, `ledger_ingest_meta` |
+| Dynamic Company Records | `record_meta`, `rec_<kind>_<slug>` (one per CSV in `records/index.csv`) |
+| Full-text Company Documents | `company_documents` (`kv_json`, `tables_json`, `raw_text`, `search_tsv` + `GIN`) |
+| Canonical master data | `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items` |
+| Guarded PBC vault | `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`) + `cortea_pbc_protocol.request_slots` |
 
 ## Usage (from repository root)
 

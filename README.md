@@ -47,6 +47,18 @@ uv run --project app cortea --dataset practice --ingest --json
 - **Dataset Isolation:** Each `--dataset` (`practice` or `final`) maps to `data/<dataset>/` and its own PostgreSQL schema.
 - **Metered Budget Guardrail:** PBC requests take `Entry number` (`GJ-...`), never `Line ID` (`JEL-...`). Each served PBC call costs `1` **Metered Unit** per `Entry number` and repeat server calls charge again — always route PBC fetches through `cortea pbc` (use `--dry-run` first) so the local vault deduplicates requests.
 
+## PostgreSQL Schema (`app/`)
+
+Every **Dataset** (`practice`, `final`, or ephemeral test schemas) is isolated inside its own PostgreSQL schema populated by `cortea --dataset <name> --ingest --json`:
+
+- **Core Ledger:** `journal_lines` (exact `BIGINT` `debit_cents`/`credit_cents` + all 18 raw columns), `journal_entries` (SQL-aggregated totals, account arrays, preparer/approver IDs, memo extractions), `ledger_ingest_meta`
+- **Dynamic Company Records:** `record_meta` (preamble `JSONB` per CSV) + auto-created `rec_<kind>_<slug>` tables for every CSV listed in `records/index.csv` (35 tables on `practice`)
+- **Full-Text Company Documents:** `company_documents` (extracted `.html` and `.pdf` text, `kv_json`, `tables_json`, and `search_tsv` with `GIN` index)
+- **Canonical Master Tables:** `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items`
+- **Metered PBC Vault:** `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`), plus shared cross-process rate-limit tracking in `cortea_pbc_protocol.request_slots`
+
+See [`app/README.md`](app/README.md) for CLI examples and vault details.
+
 ## Setup
 
 Requires Python 3.12+ and `uv` for `app/` (root `agents/` uses `requirements.txt`).
