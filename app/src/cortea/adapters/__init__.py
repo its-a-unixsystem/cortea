@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cortea.adapters.briefing import (
+    BriefingError,
     LiveLlmBriefingAdapter,
     LlmBriefingAdapter,
     StubLlmBriefingAdapter,
@@ -18,6 +19,7 @@ from cortea.adapters.gateway import (
 
 __all__ = [
     "AuditClueGateway",
+    "BriefingError",
     "FakeAuditClueAdapter",
     "GatewayError",
     "GatewayRetryableError",
