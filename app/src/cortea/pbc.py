@@ -10,12 +10,8 @@ import os
 import re
 import struct
 import tempfile
-import threading
-import time
 import zlib
-from collections import deque
-from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,17 +24,11 @@ from cortea import db
 from cortea.adapters.gateway import (
     AuditClueGateway,
     GatewayError,
-    GatewayRetryableError,
     PbcTooBroadError,
 )
+from cortea.config import AppConfig
 from cortea.models import PbcDocumentRef, PbcRequestResult, UsageSummary
-
-MAX_PBC_BATCH_SIZE = 3
-MAX_PBC_CONCURRENCY = 4
-MAX_PBC_REQUESTS_PER_MINUTE = 60
-DEFAULT_MAX_RETRIES = 5
-DEFAULT_BASE_BACKOFF_SECONDS = 0.5
-MAX_RETRY_DELAY_SECONDS = 60.0
+from cortea.pbc_protocol import PbcProtocol
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _KV_LINE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 _/#()-]{1,48}):\s+(.+)$")
@@ -51,6 +41,11 @@ CREATE TABLE IF NOT EXISTS pbc_entry_cache (
     idempotency_key TEXT,
     response_json JSONB NOT NULL DEFAULT '{}'::jsonb,
     requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pbc_pending_batches (
+    idempotency_key TEXT PRIMARY KEY,
+    entry_numbers TEXT[] NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS pbc_documents (
@@ -80,48 +75,9 @@ CREATE INDEX IF NOT EXISTS idx_pbc_docs_search_tsv ON pbc_documents USING GIN (s
 """
 
 
-class SlidingWindowRateLimiter:
-    """Thread-safe sliding-window rate limiter enforcing <= N requests per window."""
-
-    def __init__(
-        self,
-        *,
-        max_requests: int = MAX_PBC_REQUESTS_PER_MINUTE,
-        window_seconds: float = 60.0,
-        clock: Callable[[], float] = time.monotonic,
-        sleep_fn: Callable[[float], None] = time.sleep,
-    ) -> None:
-        if max_requests < 1:
-            raise ValueError("max_requests must be >= 1")
-        if window_seconds <= 0:
-            raise ValueError("window_seconds must be > 0")
-        self._max_requests = max_requests
-        self._window_seconds = window_seconds
-        self._clock = clock
-        self._sleep = sleep_fn
-        self._timestamps: deque[float] = deque()
-        self._lock = threading.Lock()
-
-    def acquire(self) -> None:
-        """Block until a request slot is available within the sliding window."""
-        while True:
-            with self._lock:
-                now = self._clock()
-                cutoff = now - self._window_seconds
-                while self._timestamps and self._timestamps[0] <= cutoff:
-                    self._timestamps.popleft()
-                if len(self._timestamps) < self._max_requests:
-                    self._timestamps.append(now)
-                    return
-                wait_seconds = max(0.0, (self._timestamps[0] + self._window_seconds) - now)
-            if wait_seconds > 0:
-                self._sleep(wait_seconds)
-
-
 @dataclass(frozen=True, slots=True)
 class _ParsedDocMeta:
     document_id: str
-    entry_number: str
     filename: str
     content_type: str
 
@@ -143,15 +99,14 @@ class ExtractedDocumentContent:
 
 
 def ensure_pbc_tables(conn: psycopg.Connection[Any]) -> None:
-    """Create `pbc_entry_cache` and `pbc_documents` tables and GIN indexes if absent."""
+    """Create dataset-local vault and pending-request tables if absent."""
     conn.execute(_PBC_DDL)
 
 
 def compute_idempotency_key(dataset: str, entry_numbers: Sequence[str]) -> str:
-    """Compute a deterministic Idempotency-Key for a dataset + batch of Journal Entries."""
-    canonical = f"{dataset}:pbc:{','.join(sorted(entry_numbers))}"
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:32]
-    return f"cortea-{digest}"
+    """Hash the exact ordered payload; the same key must never identify different bodies."""
+    canonical = json.dumps([dataset, list(entry_numbers)], separators=(",", ":"))
+    return f"cortea-{hashlib.sha256(canonical.encode()).hexdigest()}"
 
 
 def _sanitize_component(value: str, fallback: str) -> str:
@@ -161,18 +116,10 @@ def _sanitize_component(value: str, fallback: str) -> str:
 
 
 def _build_vault_file_path(vault_dir: Path, dataset: str, document_id: str, filename: str) -> Path:
-    target_dir = vault_dir / dataset
-    safe_doc_id = _sanitize_component(document_id, "doc")
-    safe_filename = _sanitize_component(filename, f"{safe_doc_id}.bin")
-    if safe_filename.startswith(f"{safe_doc_id}_") or safe_filename == safe_doc_id:
-        dest_name = safe_filename
-    else:
-        dest_name = f"{safe_doc_id}_{safe_filename}"
-    dest = (target_dir / dest_name).resolve()
-    resolved_dir = target_dir.resolve()
-    if not dest.is_relative_to(resolved_dir):
-        raise ValueError(f"Unsafe vault destination path for document {document_id!r}")
-    return target_dir / dest_name
+    target_dir = vault_dir.resolve() / dataset
+    id_digest = hashlib.sha256(document_id.encode()).hexdigest()
+    safe_filename = _sanitize_component(filename, "document.bin")[:160]
+    return target_dir / f"{id_digest}_{safe_filename}"
 
 
 def _write_bytes_atomic(path: Path, data: bytes) -> None:
@@ -226,21 +173,12 @@ def _normalize_and_validate_entry_inputs(entry_numbers: Sequence[str]) -> list[s
     return deduped
 
 
-def _parse_doc_meta(raw_doc: Mapping[str, Any], default_entry: str) -> _ParsedDocMeta:
-    doc_id = str(raw_doc.get("document_id") or raw_doc.get("id") or "").strip()
-    if not doc_id:
-        raise GatewayError(f"Malformed PBC document metadata missing document_id: {raw_doc!r}")
-    entry_no = str(raw_doc.get("entry_number") or default_entry).strip()
-    filename = str(raw_doc.get("filename") or raw_doc.get("name") or f"{doc_id}.bin").strip()
-    content_type = str(
-        raw_doc.get("content_type") or raw_doc.get("mime_type") or ""
-    ).strip()
-    return _ParsedDocMeta(
-        document_id=doc_id,
-        entry_number=entry_no,
-        filename=filename,
-        content_type=content_type,
-    )
+def _parse_doc_meta(raw_doc: Mapping[str, Any]) -> _ParsedDocMeta:
+    doc_id = raw_doc.get("document_id")
+    if not isinstance(doc_id, str) or not doc_id.strip():
+        raise GatewayError("Malformed PBC document metadata: missing document_id.")
+    filename = str(raw_doc.get("filename") or f"{doc_id}.bin")
+    return _ParsedDocMeta(doc_id, filename, str(raw_doc.get("content_type") or ""))
 
 
 def _parse_pbc_batch_response(
@@ -249,178 +187,114 @@ def _parse_pbc_batch_response(
     *,
     idempotency_key: str,
 ) -> list[_ParsedEntryOutcome]:
-    """Normalize server PBC JSON payloads (per-entry or flat-documents) into per-entry outcomes."""
-    outcomes: dict[str, _ParsedEntryOutcome] = {}
-
-    entries_field = payload.get("entries")
-    if entries_field is None:
-        entries_field = payload.get("results")
-
-    if isinstance(entries_field, list):
-        for item in entries_field:
-            if not isinstance(item, Mapping):
-                continue
-            entry_no = str(item.get("entry_number") or "").strip()
-            if not entry_no:
-                continue
-            raw_docs = item.get("documents") or []
-            parsed_docs = tuple(
-                _parse_doc_meta(d, entry_no)
-                for d in raw_docs
-                if isinstance(d, Mapping)
-            )
-            raw_status = str(item.get("status") or "").strip().lower()
-            if not raw_status:
-                raw_status = "granted" if parsed_docs else "no_evidence"
-            outcomes[entry_no] = _ParsedEntryOutcome(
-                entry_number=entry_no,
-                status=raw_status,
-                documents=parsed_docs,
-                raw_payload=dict(item),
-                idempotency_key=idempotency_key,
-            )
-    elif isinstance(entries_field, Mapping):
-        for entry_no, item in entries_field.items():
-            entry_str = str(entry_no).strip()
-            if isinstance(item, Mapping):
-                raw_docs = item.get("documents") or []
-                parsed_docs = tuple(
-                    _parse_doc_meta(d, entry_str)
-                    for d in raw_docs
-                    if isinstance(d, Mapping)
-                )
-                raw_status = str(item.get("status") or "").strip().lower()
-                if not raw_status:
-                    raw_status = "granted" if parsed_docs else "no_evidence"
-                outcomes[entry_str] = _ParsedEntryOutcome(
-                    entry_number=entry_str,
-                    status=raw_status,
-                    documents=parsed_docs,
-                    raw_payload=dict(item),
-                    idempotency_key=idempotency_key,
-                )
+    """Validate explicit per-entry results or the API's flat, singleton response."""
+    if payload.get("status") == "ready":
+        scope = payload.get("resolved_scope")
+        if (
+            len(batch) != 1
+            or not isinstance(scope, Mapping)
+            or scope.get("transaction_ids") != list(batch)
+            or not isinstance(payload.get("documents"), list)
+            or not isinstance(payload.get("unavailable"), list)
+        ):
+            raise GatewayError("Invalid PBC response: document scope does not match the request.")
+        items = [{
+            "entry_number": batch[0],
+            "status": (
+                "granted" if payload["documents"]
+                else "unavailable" if payload["unavailable"] else "no_evidence"
+            ),
+            "documents": payload["documents"],
+            "unavailable": payload["unavailable"],
+        }]
     else:
-        docs_by_entry: dict[str, list[_ParsedDocMeta]] = {e: [] for e in batch}
-        raw_docs = payload.get("documents") or []
-        if isinstance(raw_docs, list):
-            for raw_doc in raw_docs:
-                if not isinstance(raw_doc, Mapping):
-                    continue
-                default_e = batch[0] if len(batch) == 1 else ""
-                doc = _parse_doc_meta(raw_doc, default_e)
-                if doc.entry_number:
-                    docs_by_entry.setdefault(doc.entry_number, []).append(doc)
-        unavailable_set = {str(e) for e in (payload.get("unavailable") or [])}
-        no_evidence_set = {str(e) for e in (payload.get("no_evidence") or [])}
-        for entry_no in batch:
-            docs = tuple(docs_by_entry.get(entry_no, ()))
-            if docs:
-                status = "granted"
-            elif entry_no in unavailable_set:
-                status = "unavailable"
-            elif entry_no in no_evidence_set:
-                status = "no_evidence"
-            else:
-                status = "no_evidence"
-            outcomes[entry_no] = _ParsedEntryOutcome(
-                entry_number=entry_no,
-                status=status,
-                documents=docs,
-                raw_payload={"entry_number": entry_no, "status": status},
-                idempotency_key=idempotency_key,
-            )
+        items = payload.get("entries")
+    if not isinstance(items, list):
+        raise GatewayError("Invalid PBC response: missing entry outcomes.")
 
-    ordered: list[_ParsedEntryOutcome] = []
-    for entry_no in batch:
-        if entry_no in outcomes:
-            ordered.append(outcomes[entry_no])
-        else:
-            ordered.append(
-                _ParsedEntryOutcome(
-                    entry_number=entry_no,
-                    status="no_evidence",
-                    documents=(),
-                    raw_payload={"entry_number": entry_no, "status": "no_evidence"},
-                    idempotency_key=idempotency_key,
-                )
-            )
-    return ordered
+    outcomes: dict[str, _ParsedEntryOutcome] = {}
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise GatewayError("Invalid PBC response: malformed entry outcome.")
+        entry = item.get("entry_number")
+        status = item.get("status")
+        documents = item.get("documents")
+        if (
+            not isinstance(entry, str) or entry not in batch or entry in outcomes
+            or status not in ("granted", "no_evidence", "unavailable")
+            or not isinstance(documents, list)
+            or (status == "granted" and not documents)
+            or not all(isinstance(doc, Mapping) for doc in documents)
+        ):
+            raise GatewayError("Invalid PBC response: malformed entry outcome.")
+        outcomes[entry] = _ParsedEntryOutcome(
+            entry, status, tuple(_parse_doc_meta(doc) for doc in documents),
+            dict(item), idempotency_key,
+        )
+
+    if len(outcomes) != len(batch):
+        raise GatewayError("Invalid PBC response: missing entry outcomes.")
+    return [outcomes[entry] for entry in batch]
 
 
-def _call_with_retry[T](
-    fn: Callable[[], T],
-    *,
-    rate_limiter: SlidingWindowRateLimiter,
-    semaphore: threading.Semaphore,
-    max_retries: int = DEFAULT_MAX_RETRIES,
-    sleep_fn: Callable[[float], None] = time.sleep,
-) -> T:
-    """Invoke a gateway operation enforcing rate limit, concurrency cap, and Retry-After retries."""
-    attempt = 0
-    while True:
-        rate_limiter.acquire()
-        with semaphore:
-            try:
-                return fn()
-            except GatewayRetryableError as exc:
-                if attempt >= max_retries:
-                    raise
-                delay = (
-                    exc.retry_after
-                    if exc.retry_after is not None
-                    else DEFAULT_BASE_BACKOFF_SECONDS * (2**attempt)
-                )
-                delay = min(max(0.0, delay), MAX_RETRY_DELAY_SECONDS)
-                attempt += 1
-        if delay > 0:
-            sleep_fn(delay)
+def _reserve_batch(
+    conn: psycopg.Connection[Any], dataset: str, batch: list[str],
+) -> str:
+    key = compute_idempotency_key(dataset, batch)
+    conn.execute(
+        "INSERT INTO pbc_pending_batches (idempotency_key, entry_numbers) VALUES (%s, %s)",
+        (key, batch),
+    )
+    return key
 
 
-def _resolve_batch_with_bisection(
-    *,
-    gateway: AuditClueGateway,
-    dataset: str,
-    batch: Sequence[str],
-    rate_limiter: SlidingWindowRateLimiter,
-    semaphore: threading.Semaphore,
-    max_retries: int = DEFAULT_MAX_RETRIES,
-    sleep_fn: Callable[[float], None] = time.sleep,
-) -> list[_ParsedEntryOutcome]:
-    """Fetch a <=3-entry PBC batch, replaying Idempotency-Key on 429/503 and bisecting on 422."""
-    entries = list(batch)
-    idem_key = compute_idempotency_key(dataset, entries)
+def _fulfill_batch(
+    conn: psycopg.Connection[Any], *, dataset: str, gateway: AuditClueGateway,
+    protocol: PbcProtocol, key: str, batch: list[str],
+) -> None:
+    """Resolve a durable request, independently of whether its binaries can be read yet."""
     try:
-        payload = _call_with_retry(
-            lambda: gateway.request_pbc(dataset, entries, idempotency_key=idem_key),
-            rate_limiter=rate_limiter,
-            semaphore=semaphore,
-            max_retries=max_retries,
-            sleep_fn=sleep_fn,
-        )
-        return _parse_pbc_batch_response(entries, payload, idempotency_key=idem_key)
+        payload = protocol.call(lambda: gateway.request_pbc(dataset, batch, idempotency_key=key))
     except PbcTooBroadError:
-        if len(entries) <= 1:
+        # This rejection was free. Commit the replacement reservations before sending either half.
+        conn.execute("DELETE FROM pbc_pending_batches WHERE idempotency_key = %s", (key,))
+        if len(batch) == 1:
+            conn.commit()
             raise
-        mid = len(entries) // 2
-        left = _resolve_batch_with_bisection(
-            gateway=gateway,
-            dataset=dataset,
-            batch=entries[:mid],
-            rate_limiter=rate_limiter,
-            semaphore=semaphore,
-            max_retries=max_retries,
-            sleep_fn=sleep_fn,
+        middle = len(batch) // 2
+        left, right = batch[:middle], batch[middle:]
+        left_key = _reserve_batch(conn, dataset, left)
+        right_key = _reserve_batch(conn, dataset, right)
+        conn.commit()
+        for sub_key, sub_batch in ((left_key, left), (right_key, right)):
+            _fulfill_batch(
+                conn, dataset=dataset, gateway=gateway, protocol=protocol,
+                key=sub_key, batch=sub_batch,
+            )
+        return
+    except GatewayError as exc:
+        if exc.status_code in (400, 401, 403, 404, 413, 422):
+            # Definitively rejected, not an uncertain request that needs exact replay.
+            conn.execute("DELETE FROM pbc_pending_batches WHERE idempotency_key = %s", (key,))
+            conn.commit()
+        raise
+
+    for outcome in _parse_pbc_batch_response(batch, payload, idempotency_key=key):
+        conn.execute(
+            """
+            INSERT INTO pbc_entry_cache (
+                entry_number, status, document_ids, idempotency_key, response_json
+            )
+            VALUES (%s, %s, %s::jsonb, %s, %s::jsonb)
+            """,
+            (
+                outcome.entry_number, outcome.status,
+                json.dumps([doc.document_id for doc in outcome.documents]),
+                outcome.idempotency_key, json.dumps(outcome.raw_payload),
+            ),
         )
-        right = _resolve_batch_with_bisection(
-            gateway=gateway,
-            dataset=dataset,
-            batch=entries[mid:],
-            rate_limiter=rate_limiter,
-            semaphore=semaphore,
-            max_retries=max_retries,
-            sleep_fn=sleep_fn,
-        )
-        return left + right
+    conn.execute("DELETE FROM pbc_pending_batches WHERE idempotency_key = %s", (key,))
+    conn.commit()
 
 
 def _clean_pg_text(text: str) -> str:
@@ -439,9 +313,10 @@ def _extract_kv_from_lines(text: str) -> dict[str, Any]:
 
 def _extract_pdf(content: bytes) -> ExtractedDocumentContent:
     reader = pypdf.PdfReader(io.BytesIO(content))
-    pages = [_clean_pg_text(page.extract_text() or "") for page in reader.pages]
-    raw_text = "\n\n".join(p for p in pages if p)
-    kv: dict[str, Any] = {"page_count": len(reader.pages)}
+    page_texts = [_clean_pg_text(page.extract_text(extraction_mode="layout") or "")
+                  for page in reader.pages]
+    raw_text = "\n\n".join(text for text in page_texts if text)
+    kv: dict[str, Any] = {"page_count": len(page_texts)}
     if reader.metadata:
         for meta_key, meta_val in reader.metadata.items():
             clean_key = str(meta_key).lstrip("/").strip()
@@ -449,7 +324,24 @@ def _extract_pdf(content: bytes) -> ExtractedDocumentContent:
             if clean_key and clean_val:
                 kv[clean_key] = clean_val
     kv.update(_extract_kv_from_lines(raw_text))
-    return ExtractedDocumentContent(kv=kv, tables=[], raw_text=raw_text)
+    tables: list[dict[str, Any]] = []
+    for page_no, text in enumerate(page_texts, start=1):
+        # Layout mode preserves horizontal gaps. Only consecutive, same-width rows
+        # with a distinct header count as a table; isolated headings do not.
+        block: list[list[str]] = []
+        for line in [*text.splitlines(), ""]:
+            cells = re.split(r" {2,}", line.strip())
+            if block and (len(cells) != len(block[0]) or len(cells) < 2):
+                headers, *rows = block
+                if rows and len(set(headers)) == len(headers):
+                    tables.append({
+                        "page": page_no, "headers": headers,
+                        "rows": [dict(zip(headers, row, strict=True)) for row in rows],
+                    })
+                block.clear()
+            if len(cells) >= 2:
+                block.append(cells)
+    return ExtractedDocumentContent(kv=kv, tables=tables, raw_text=raw_text)
 
 
 def _extract_html(content: bytes) -> ExtractedDocumentContent:
@@ -809,16 +701,13 @@ def _load_cached_documents_for_entries(
 
     doc_rows = conn.execute(
         """
-        SELECT document_id, entry_number, filename, sha256, local_path
+        SELECT document_id, filename, sha256, local_path
         FROM pbc_documents
         WHERE document_id = ANY(%s)
         """,
         (list(all_doc_ids),),
     ).fetchall()
-    docs_by_id = {
-        str(r[0]): (str(r[1]), str(r[2]), str(r[3]), str(r[4]))
-        for r in doc_rows
-    }
+    docs_by_id = {doc_id: (filename, sha256, path) for doc_id, filename, sha256, path in doc_rows}
 
     refs: list[PbcDocumentRef] = []
     seen_pairs: set[tuple[str, str]] = set()
@@ -827,7 +716,7 @@ def _load_cached_documents_for_entries(
             if (doc_id, entry_no) in seen_pairs or doc_id not in docs_by_id:
                 continue
             seen_pairs.add((doc_id, entry_no))
-            _, filename, sha256, local_path_str = docs_by_id[doc_id]
+            filename, sha256, local_path_str = docs_by_id[doc_id]
             refs.append(
                 PbcDocumentRef(
                     document_id=doc_id,
@@ -840,163 +729,125 @@ def _load_cached_documents_for_entries(
     return refs
 
 
-def _load_existing_docs_map(
-    conn: psycopg.Connection[Any],
-    doc_ids: Sequence[str],
-) -> dict[str, tuple[str, str, str]]:
+def _cached_document_paths(
+    conn: psycopg.Connection[Any], doc_ids: list[str],
+) -> dict[str, Path]:
     if not doc_ids:
         return {}
-    rows = conn.execute(
-        """
-        SELECT document_id, filename, sha256, local_path
-        FROM pbc_documents
-        WHERE document_id = ANY(%s)
-        """,
-        (list(doc_ids),),
-    ).fetchall()
-    return {str(r[0]): (str(r[1]), str(r[2]), str(r[3])) for r in rows}
+    return {
+        doc_id: Path(path) for doc_id, path in conn.execute(
+            "SELECT document_id, local_path FROM pbc_documents WHERE document_id = ANY(%s)",
+            (doc_ids,),
+        )
+    }
 
 
-def _verify_and_store_document(
+def _load_verified_document(
     *,
     gateway: AuditClueGateway,
     dataset: str,
     doc: _ParsedDocMeta,
-    vault_dir: Path,
-    rate_limiter: SlidingWindowRateLimiter,
-    semaphore: threading.Semaphore,
-    sleep_fn: Callable[[float], None] = time.sleep,
-) -> tuple[str, str, Path, ExtractedDocumentContent]:
-    content, headers = _call_with_retry(
-        lambda: gateway.download_document(dataset, doc.document_id),
-        rate_limiter=rate_limiter,
-        semaphore=semaphore,
-        sleep_fn=sleep_fn,
-    )
+    path: Path,
+    receipt: Path,
+    protocol: PbcProtocol,
+) -> tuple[bytes, str, str]:
+    # A receipt is written only after the bytes pass the server's checksum.
+    # Keep it until extraction commits so parser failures never repeat a download.
+    if receipt.is_file() and path.is_file():
+        known_sha, _, content_type = receipt.read_text(encoding="utf-8").partition("\n")
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() == known_sha:
+            return content, known_sha, content_type
+
+    content, headers = protocol.call(lambda: gateway.download_document(dataset, doc.document_id))
     expected_sha = _lookup_header_ci(headers, "X-Content-SHA256")
     if not expected_sha or not expected_sha.strip():
         raise GatewayError(
             f"Missing X-Content-SHA256 header when downloading PBC document {doc.document_id!r}."
         )
-    actual_sha = hashlib.sha256(content).hexdigest().lower()
-    if actual_sha != expected_sha.strip().lower():
-        raise GatewayError(
-            f"X-Content-SHA256 mismatch for PBC document {doc.document_id!r}: "
-            f"expected {expected_sha.strip().lower()}, got {actual_sha}."
-        )
+    sha256 = hashlib.sha256(content).hexdigest()
+    if sha256 != expected_sha.strip().lower():
+        raise GatewayError(f"X-Content-SHA256 mismatch for PBC document {doc.document_id!r}.")
 
-    resolved_content_type = (
+    content_type = (
         doc.content_type
         or (_lookup_header_ci(headers, "Content-Type") or "").split(";", 1)[0].strip()
     )
-    extracted = extract_document_content(
-        content,
-        filename=doc.filename,
-        content_type=resolved_content_type,
-    )
-    local_path = _build_vault_file_path(vault_dir, dataset, doc.document_id, doc.filename)
-    _write_bytes_atomic(local_path, content)
-    return resolved_content_type, actual_sha, local_path, extracted
+    _write_bytes_atomic(receipt, f"{sha256}\n{content_type}".encode())
+    _write_bytes_atomic(path, content)
+    return content, sha256, content_type
 
 
-def _persist_batch_outcomes(
-    conn: psycopg.Connection[Any],
-    *,
-    schema_name: str,
-    outcomes: Sequence[_ParsedEntryOutcome],
-    gateway: AuditClueGateway,
-    vault_dir: Path,
-    rate_limiter: SlidingWindowRateLimiter,
-    semaphore: threading.Semaphore,
-    seen_ref_pairs: set[tuple[str, str]],
-    sleep_fn: Callable[[float], None],
-) -> list[PbcDocumentRef]:
-    """Download uncached granted docs, verify SHA-256, extract text, and persist to PostgreSQL."""
-    batch_doc_ids = list(
-        dict.fromkeys(doc.document_id for out in outcomes for doc in out.documents)
-    )
-    existing_docs = _load_existing_docs_map(conn, batch_doc_ids)
-    refs: list[PbcDocumentRef] = []
-
-    for out in outcomes:
-        for doc in out.documents:
-            existing = existing_docs.get(doc.document_id)
-            if existing is not None and existing[2] and Path(existing[2]).is_file():
-                filename, sha256_hex, local_path_str = existing
-                local_path = Path(local_path_str)
-            else:
-                content_type, sha256_hex, local_path, extracted = _verify_and_store_document(
-                    gateway=gateway,
-                    dataset=schema_name,
-                    doc=doc,
-                    vault_dir=vault_dir,
-                    rate_limiter=rate_limiter,
-                    semaphore=semaphore,
-                    sleep_fn=sleep_fn,
-                )
-                filename = doc.filename
-                conn.execute(
-                    """
-                    INSERT INTO pbc_documents (
-                        document_id, entry_number, filename, content_type,
-                        sha256, local_path, kv_json, tables_json, raw_text
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
-                    ON CONFLICT (document_id) DO UPDATE SET
-                        filename = EXCLUDED.filename,
-                        content_type = EXCLUDED.content_type,
-                        sha256 = EXCLUDED.sha256,
-                        local_path = EXCLUDED.local_path,
-                        kv_json = EXCLUDED.kv_json,
-                        tables_json = EXCLUDED.tables_json,
-                        raw_text = EXCLUDED.raw_text
-                    """,
-                    (
-                        doc.document_id,
-                        out.entry_number,
-                        filename,
-                        content_type,
-                        sha256_hex,
-                        str(local_path),
-                        json.dumps(extracted.kv),
-                        json.dumps(extracted.tables),
-                        extracted.raw_text,
-                    ),
-                )
-                existing_docs[doc.document_id] = (filename, sha256_hex, str(local_path))
-
-            pair = (doc.document_id, out.entry_number)
-            if pair not in seen_ref_pairs:
-                seen_ref_pairs.add(pair)
-                refs.append(
-                    PbcDocumentRef(
-                        document_id=doc.document_id,
-                        entry_number=out.entry_number,
-                        filename=filename,
-                        sha256=sha256_hex,
-                        local_path=local_path,
-                    )
-                )
-
-        doc_id_list = [d.document_id for d in out.documents]
+def _materialize_documents(
+    conn: psycopg.Connection[Any], *, dataset: str, entries: list[str],
+    gateway: AuditClueGateway, protocol: PbcProtocol, vault_dir: Path,
+) -> None:
+    outcomes = conn.execute(
+        "SELECT entry_number, response_json FROM pbc_entry_cache WHERE entry_number = ANY(%s)",
+        (entries,),
+    ).fetchall()
+    docs: dict[str, tuple[str, _ParsedDocMeta]] = {}
+    for entry, outcome in outcomes:
+        for raw_doc in outcome.get("documents", []):
+            doc = _parse_doc_meta(raw_doc)
+            docs.setdefault(doc.document_id, (entry, doc))
+    existing = _cached_document_paths(conn, list(docs))
+    for doc_id, (entry, doc) in docs.items():
+        if doc_id in existing and existing[doc_id].is_file():
+            continue
+        path = _build_vault_file_path(vault_dir, dataset, doc_id, doc.filename)
+        receipt = path.with_name(f".{path.name}.sha256")
+        content, sha256, content_type = _load_verified_document(
+            gateway=gateway, dataset=dataset, doc=doc, path=path, receipt=receipt, protocol=protocol,
+        )
+        try:
+            extracted = extract_document_content(
+                content, filename=doc.filename, content_type=content_type,
+            )
+        except pypdf.errors.PyPdfError:
+            raise GatewayError(f"Could not read PBC document {doc_id!r} as PDF.") from None
         conn.execute(
             """
-            INSERT INTO pbc_entry_cache (
-                entry_number, status, document_ids, idempotency_key, response_json
+            INSERT INTO pbc_documents (
+                document_id, entry_number, filename, content_type,
+                sha256, local_path, kv_json, tables_json, raw_text
             )
-            VALUES (%s, %s, %s::jsonb, %s, %s::jsonb)
-            ON CONFLICT (entry_number) DO NOTHING
+            VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+            ON CONFLICT (document_id) DO UPDATE SET
+                filename = EXCLUDED.filename,
+                content_type = EXCLUDED.content_type,
+                sha256 = EXCLUDED.sha256,
+                local_path = EXCLUDED.local_path,
+                kv_json = EXCLUDED.kv_json,
+                tables_json = EXCLUDED.tables_json,
+                raw_text = EXCLUDED.raw_text
             """,
             (
-                out.entry_number,
-                out.status,
-                json.dumps(doc_id_list),
-                out.idempotency_key,
-                json.dumps(out.raw_payload),
+                doc_id, entry, doc.filename, content_type, sha256, str(path),
+                json.dumps(extracted.kv), json.dumps(extracted.tables), extracted.raw_text,
             ),
         )
-    conn.commit()
-    return refs
+        conn.commit()
+        receipt.unlink(missing_ok=True)
+
+
+def _usage_counters(remote: Mapping[str, Any]) -> tuple[int, int | None]:
+    used = next((remote[k] for k in ("metered_units", "units_used", "used") if k in remote), None)
+    limit = next(
+        (remote[k] for k in ("units_limit", "metered_units_limit", "limit") if k in remote),
+        None,
+    )
+    if type(used) is not int or used < 0 or (limit is not None and (
+        type(limit) is not int or limit < 0
+    )):
+        raise GatewayError("Invalid Audit Clue usage response: expected Metered Unit counters.")
+    return used, limit
+
+
+def _protocol(conn: psycopg.Connection[Any], config: AppConfig) -> PbcProtocol:
+    # Limit all CLI commands sharing this account, without storing its bearer credential.
+    scope = json.dumps([config.base_url.rstrip("/"), config.bearer_token])
+    return PbcProtocol(conn, hashlib.sha256(scope.encode()).hexdigest())
 
 
 def execute_pbc_request(
@@ -1007,12 +858,12 @@ def execute_pbc_request(
     dry_run: bool,
     gateway: AuditClueGateway | None,
     vault_dir: Path,
-    max_concurrency: int = MAX_PBC_CONCURRENCY,
-    rate_limiter: SlidingWindowRateLimiter | None = None,
-    sleep_fn: Callable[[float], None] = time.sleep,
+    config: AppConfig,
 ) -> PbcRequestResult:
     """Validate inputs locally, partition cached vs uncached entries, and preview or fetch PBC."""
     normalized = _normalize_and_validate_entry_inputs(entry_numbers)
+    if not dry_run:
+        db.lock_pbc(conn)
 
     if not db.schema_exists(conn, schema_name):
         raise ValueError(
@@ -1050,112 +901,61 @@ def execute_pbc_request(
 
     cached_entries = [e for e in normalized if e in cached_set]
     uncached_entries = [e for e in normalized if e not in cached_set]
-    cached_docs = _load_cached_documents_for_entries(conn, cached_entries, tables)
-
-    if dry_run or not uncached_entries:
+    if dry_run:
         return PbcRequestResult(
             dataset=schema_name,
-            dry_run=dry_run,
+            dry_run=True,
             requested_entries=tuple(uncached_entries),
             cached_entries=tuple(cached_entries),
             net_new_units=len(uncached_entries),
-            documents=tuple(cached_docs),
+            documents=tuple(_load_cached_documents_for_entries(conn, cached_entries, tables)),
         )
 
-    if gateway is None:
-        raise RuntimeError("AuditClueGateway is required for live PBC requests.")
-
-    ensure_pbc_tables(conn)
-    conn.commit()
-
-    batches = [
-        uncached_entries[i : i + MAX_PBC_BATCH_SIZE]
-        for i in range(0, len(uncached_entries), MAX_PBC_BATCH_SIZE)
-    ]
-
-    effective_concurrency = max(1, min(max_concurrency, MAX_PBC_CONCURRENCY))
-    semaphore = threading.Semaphore(effective_concurrency)
-    limiter = rate_limiter or SlidingWindowRateLimiter(
-        max_requests=MAX_PBC_REQUESTS_PER_MINUTE,
-        window_seconds=60.0,
-        sleep_fn=sleep_fn,
-    )
-
-    newly_fetched_refs: list[PbcDocumentRef] = []
-    seen_ref_pairs: set[tuple[str, str]] = {(d.document_id, d.entry_number) for d in cached_docs}
-    outcomes_by_batch_idx: dict[int, list[_ParsedEntryOutcome]] = {}
-
-    if len(batches) == 1:
-        outcomes = _resolve_batch_with_bisection(
-            gateway=gateway,
-            dataset=schema_name,
-            batch=batches[0],
-            rate_limiter=limiter,
-            semaphore=semaphore,
-            sleep_fn=sleep_fn,
-        )
-        outcomes_by_batch_idx[0] = outcomes
-        newly_fetched_refs.extend(
-            _persist_batch_outcomes(
-                conn,
-                schema_name=schema_name,
-                outcomes=outcomes,
-                gateway=gateway,
-                vault_dir=vault_dir,
-                rate_limiter=limiter,
-                semaphore=semaphore,
-                seen_ref_pairs=seen_ref_pairs,
-                sleep_fn=sleep_fn,
+    assert gateway is not None
+    protocol = _protocol(conn, config)
+    if uncached_entries:
+        ensure_pbc_tables(conn)
+        conn.commit()
+        # Settle overlapping uncertain POSTs with their exact original bodies before regrouping.
+        resumed: set[str] = set()
+        for key, batch in conn.execute(
+            """
+            SELECT idempotency_key, entry_numbers FROM pbc_pending_batches
+            WHERE entry_numbers && %s ORDER BY idempotency_key
+            """,
+            (uncached_entries,),
+        ).fetchall():
+            _fulfill_batch(
+                conn, dataset=schema_name, gateway=gateway, protocol=protocol, key=key, batch=batch,
             )
-        )
-    else:
-        workers = min(effective_concurrency, len(batches))
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            future_to_idx = {
-                executor.submit(
-                    _resolve_batch_with_bisection,
-                    gateway=gateway,
-                    dataset=schema_name,
-                    batch=batch,
-                    rate_limiter=limiter,
-                    semaphore=semaphore,
-                    sleep_fn=sleep_fn,
-                ): idx
-                for idx, batch in enumerate(batches)
-            }
-            first_error: Exception | None = None
-            for future in as_completed(future_to_idx):
-                idx = future_to_idx[future]
-                try:
-                    outcomes = future.result()
-                except (GatewayError, ValueError, KeyError, RuntimeError, OSError) as exc:
-                    if first_error is None:
-                        first_error = exc
-                    continue
-                outcomes_by_batch_idx[idx] = outcomes
-                # Persist each succeeded batch immediately on main thread so units are never lost
-                newly_fetched_refs.extend(
-                    _persist_batch_outcomes(
-                        conn,
-                        schema_name=schema_name,
-                        outcomes=outcomes,
-                        gateway=gateway,
-                        vault_dir=vault_dir,
-                        rate_limiter=limiter,
-                        semaphore=semaphore,
-                        seen_ref_pairs=seen_ref_pairs,
-                        sleep_fn=sleep_fn,
-                    )
-                )
-            if first_error is not None:
-                raise first_error
+            resumed.update(batch)
 
-    # Keep deterministic document ordering by input entry order
-    entry_order = {entry: pos for pos, entry in enumerate(normalized)}
-    all_docs = sorted(
-        cached_docs + newly_fetched_refs,
-        key=lambda d: (entry_order.get(d.entry_number, len(normalized)), d.document_id),
+        new_entries = [entry for entry in uncached_entries if entry not in resumed]
+        if new_entries:
+            used, limit = _usage_counters(protocol.call(lambda: gateway.get_usage(schema_name)))
+            if limit is not None and used + len(new_entries) > limit:
+                raise GatewayError(
+                    f"PBC requires {len(new_entries)} Metered Units, "
+                    f"but only {max(0, limit - used)} remain."
+                )
+            batch_size = max(1, min(3, gateway.pbc_batch_size))
+            for i in range(0, len(new_entries), batch_size):
+                batch = new_entries[i:i + batch_size]
+                key = _reserve_batch(conn, schema_name, batch)
+                conn.commit()
+                _fulfill_batch(
+                    conn, dataset=schema_name, gateway=gateway, protocol=protocol,
+                    key=key, batch=batch,
+                )
+        tables.update(("pbc_entry_cache", "pbc_documents"))
+
+    _materialize_documents(
+        conn, dataset=schema_name, entries=normalized, gateway=gateway,
+        protocol=protocol, vault_dir=vault_dir,
     )
+    all_docs = _load_cached_documents_for_entries(conn, normalized, tables)
+    order = {entry: i for i, entry in enumerate(normalized)}
+    all_docs.sort(key=lambda doc: (order[doc.entry_number], doc.document_id))
 
     return PbcRequestResult(
         dataset=schema_name,
@@ -1172,23 +972,13 @@ def get_usage_summary(
     *,
     schema_name: str,
     gateway: AuditClueGateway,
+    config: AppConfig,
 ) -> UsageSummary:
     """Combine live gateway Metered Unit counters with local PostgreSQL PBC vault cache counts."""
-    remote = gateway.get_usage(schema_name)
-
-    raw_used = remote.get("units_used")
-    if raw_used is None:
-        raw_used = remote.get("metered_units")
-    if raw_used is None:
-        raw_used = remote.get("used", 0)
-    units_used = int(raw_used)
-
-    raw_limit = remote.get("units_limit")
-    if raw_limit is None:
-        raw_limit = remote.get("limit")
-    if raw_limit is None:
-        raw_limit = remote.get("metered_units_limit")
-    units_limit = int(raw_limit) if raw_limit is not None else None
+    db.lock_pbc(conn)
+    units_used, units_limit = _usage_counters(
+        _protocol(conn, config).call(lambda: gateway.get_usage(schema_name)),
+    )
 
     cached_entries_count = 0
     cached_documents_count = 0

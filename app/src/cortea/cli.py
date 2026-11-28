@@ -283,10 +283,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Preview net new Metered Unit cost without making network requests.",
     )
 
-    subparsers.add_parser(
+    usage_parser = subparsers.add_parser(
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
+    for vault_parser in (pbc_parser, usage_parser):
+        vault_parser.add_argument(
+            "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
 
     inspect_parser = subparsers.add_parser(
         "inspect",

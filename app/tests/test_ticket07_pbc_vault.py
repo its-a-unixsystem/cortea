@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import struct
 import uuid
 import zlib
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
+from threading import Barrier
 
 import httpx
 import psycopg
@@ -25,10 +29,8 @@ from cortea.adapters import (
 from cortea.cli import main
 from cortea.config import AppConfig, load_config
 from cortea.engine import InvestigationEngine
-from cortea.pbc import SlidingWindowRateLimiter
 
 WORKTREE_ENV = Path(__file__).resolve().parents[2] / ".env"
-MAIN_REPO_ENV = Path("/Users/thomas/src/cortea/.env")
 
 LEDGER_HEADER = [
     "Entry number",
@@ -53,8 +55,7 @@ LEDGER_HEADER = [
 
 
 def _load_pg_base_config() -> AppConfig:
-    env_path = WORKTREE_ENV if WORKTREE_ENV.is_file() else MAIN_REPO_ENV
-    cfg = load_config(env_path if env_path.is_file() else None)
+    cfg = load_config(WORKTREE_ENV if WORKTREE_ENV.is_file() else None)
     if not (cfg.database_url or cfg.pghost or cfg.pgdatabase):
         pytest.skip("No PostgreSQL credentials configured in .env")
     return cfg
@@ -128,7 +129,7 @@ def ingested_pg_config(tmp_path: Path) -> Iterator[tuple[AppConfig, list[str]]]:
         pguser=base.pguser,
         pgpassword=base.pgpassword,
         pgdatabase=base.pgdatabase,
-        bearer_token="test-secret-token-07",
+        bearer_token=f"test-token-{schema}",
         base_url=base.base_url,
         vault_dir=tmp_path / "documents",
         ledger_path=tmp_path / schema / "ledger.csv",
@@ -325,60 +326,72 @@ def test_pbc_batches_max_three_bisects_too_broad_and_replays_idempotency_key_on_
     assert engine_single.get_status().cached_pbc_entries_count == 7  # failed entry NOT cached
 
 
-def test_pbc_concurrency_cap_and_sliding_window_rate_limiter(
+def test_overlapping_pbc_calls_spend_once_per_entry(
     ingested_pg_config: tuple[AppConfig, list[str]],
 ) -> None:
-    import threading
-    import time
-
     cfg, entries = ingested_pg_config
-    active = 0
-    peak = 0
-    lock = threading.Lock()
+    gateway = FakeAuditClueAdapter()
+    start = Barrier(2, timeout=5)
 
-    class ConcurrencyTrackingGateway(FakeAuditClueAdapter):
+    def request(batch: list[str]) -> tuple[str, ...]:
+        start.wait()
+        return InvestigationEngine(cfg, gateway=gateway).request_pbc(batch).requested_entries
+
+    with ThreadPoolExecutor(2) as pool:
+        left = pool.submit(request, entries[:2])
+        right = pool.submit(request, entries[1:3])
+        assert sorted(left.result() + right.result()) == entries[:3]
+    assert gateway.get_usage(cfg.dataset)["units_used"] == 3
+
+
+def test_ambiguous_post_replays_original_body_when_a_subset_is_retried(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+
+    class LostResponseGateway(FakeAuditClueAdapter):
         def request_pbc(self, dataset, entry_numbers, *, idempotency_key):
-            nonlocal active, peak
-            with lock:
-                active += 1
-                peak = max(peak, active)
-            try:
-                time.sleep(0.02)
-                return super().request_pbc(dataset, entry_numbers, idempotency_key=idempotency_key)
-            finally:
-                with lock:
-                    active -= 1
+            response = super().request_pbc(dataset, entry_numbers, idempotency_key=idempotency_key)
+            if len(self.pbc_requests) == 1:
+                return {}  # The server charged the request but its reply was incomplete.
+            return response
 
-    gw = ConcurrencyTrackingGateway()
-    engine = InvestigationEngine(cfg, gateway=gw)
-    result = engine.request_pbc(entries, dry_run=False)
-    assert result.net_new_units == len(entries)
-    assert 1 <= peak <= 4
+    gateway = LostResponseGateway(units_limit=2)
+    with pytest.raises(GatewayError, match="missing entry outcomes"):
+        InvestigationEngine(cfg, gateway=gateway).request_pbc(entries[:2][::-1])
+    engine = InvestigationEngine(cfg, gateway=gateway)
+    engine.request_pbc([entries[1]])
+    first, replay = gateway.pbc_requests
+    assert replay["outcome"] == "idempotent_replay"
+    assert first["entry_numbers"] == replay["entry_numbers"] == entries[:2][::-1]
+    assert first["idempotency_key"] == replay["idempotency_key"]
+    assert engine.get_usage().units_used == 2
+    assert engine.request_pbc(entries[:2], dry_run=True).net_new_units == 0
 
-    # Verify SlidingWindowRateLimiter throttles once window capacity is hit
-    now = [0.0]
-    sleeps: list[float] = []
 
-    def fake_clock() -> float:
-        return now[0]
+def test_pbc_rejects_inadequate_remaining_budget_before_any_post(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+    gateway = FakeAuditClueAdapter(initial_units_used=9, units_limit=10)
+    engine = InvestigationEngine(cfg, gateway=gateway)
 
-    def fake_sleep(seconds: float) -> None:
-        sleeps.append(seconds)
-        now[0] += seconds
+    with pytest.raises(GatewayError, match="only 1 remain"):
+        engine.request_pbc(entries[:2])
+    assert gateway.pbc_requests == []
+    assert engine.request_pbc(entries[:1]).net_new_units == 1
 
-    limiter = SlidingWindowRateLimiter(
-        max_requests=3,
-        window_seconds=60.0,
-        clock=fake_clock,
-        sleep_fn=fake_sleep,
-    )
-    for _ in range(3):
-        limiter.acquire()
-    assert sleeps == []
-    now[0] = 10.0
-    limiter.acquire()
-    assert len(sleeps) == 1
-    assert sleeps[0] == pytest.approx(50.0)
+
+def test_resetting_ingest_keeps_paid_pbc_outcomes(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+    gateway = FakeAuditClueAdapter()
+    engine = InvestigationEngine(cfg, gateway=gateway)
+    engine.request_pbc(entries[:2])
+    engine.ingest(reset_schema=True)
+    assert engine.request_pbc(entries[:2]).cached_entries == tuple(entries[:2])
+    assert len(gateway.pbc_requests) == 1
 
 
 def _build_minimal_pdf(lines: list[str]) -> bytes:
@@ -467,10 +480,34 @@ def test_pbc_sha256_mismatch_and_missing_header_fail_cleanly_without_caching_cor
     with pytest.raises(GatewayError, match="Missing X-Content-SHA256"):
         engine.request_pbc([e_no_hash], dry_run=False)
 
-    # No corrupted files written to vault_dir and nothing persisted in pbc_documents
+    # Both paid grants survive, but neither corrupt document enters the vault.
     dataset_vault = cfg.vault_dir / cfg.dataset
     assert not dataset_vault.exists() or list(dataset_vault.iterdir()) == []
-    assert engine.get_status().cached_pbc_entries_count == 0
+    usage = engine.get_usage()
+    assert usage.cached_entries_count == 2
+    assert usage.cached_documents_count == 0
+
+    repaired_gateway = FakeAuditClueAdapter(documents={"doc-corrupt": _build_minimal_pdf(["Invoice"])})
+    retry = InvestigationEngine(cfg, gateway=repaired_gateway).request_pbc([e_bad_hash])
+    assert retry.net_new_units == 0
+    assert retry.documents[0].document_id == "doc-corrupt"
+    assert repaired_gateway.pbc_requests == []
+
+
+def test_verified_file_is_reused_when_pdf_extraction_fails(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+) -> None:
+    cfg, entries = ingested_pg_config
+    gateway = FakeAuditClueAdapter(
+        pbc_grants={entries[0]: [{"document_id": "doc-bad-pdf", "filename": "bad.pdf"}]},
+        documents={"doc-bad-pdf": b"%PDF-1.4\ntruncated"},
+    )
+    for _ in range(2):
+        engine = InvestigationEngine(cfg, gateway=gateway)
+        with pytest.raises(GatewayError, match="Could not read PBC document"):
+            engine.request_pbc(entries[:1])
+    assert gateway.downloaded_documents == [(cfg.dataset, "doc-bad-pdf")]
+    assert len(gateway.pbc_requests) == 1
 
 
 def test_pbc_extracts_pdf_html_csv_and_image_into_pbc_documents_with_tsvector_gin_and_jsonb(
@@ -484,6 +521,8 @@ def test_pbc_extracts_pdf_html_csv_and_image_into_pbc_documents_with_tsvector_gi
             "Purchase Order PO-7788",
             "Requester: Victor Vance",
             "Beneficiary: Shadowline Holdings LLC",
+            "Item                         Quantity",
+            "Valve assembly               2",
         ]
     )
     html_bytes = (
@@ -543,7 +582,7 @@ def test_pbc_extracts_pdf_html_csv_and_image_into_pbc_documents_with_tsvector_gi
         # Verify PDF extraction + full-text search
         pdf_row = conn.execute(
             """
-            SELECT kv_json, raw_text
+            SELECT kv_json, raw_text, tables_json
             FROM pbc_documents
             WHERE document_id = 'doc-pdf-1'
               AND search_tsv @@ plainto_tsquery('english', 'Shadowline Victor')
@@ -553,6 +592,10 @@ def test_pbc_extracts_pdf_html_csv_and_image_into_pbc_documents_with_tsvector_gi
         assert pdf_row[0].get("Requester") == "Victor Vance"
         assert pdf_row[0].get("page_count") == 1
         assert "Shadowline Holdings LLC" in pdf_row[1]
+        assert pdf_row[2] == [{
+            "page": 1, "headers": ["Item", "Quantity"],
+            "rows": [{"Item": "Valve assembly", "Quantity": "2"}],
+        }]
 
         # Verify HTML extraction (kv_json, tables_json, search_tsv)
         html_row = conn.execute(
@@ -603,8 +646,6 @@ def test_pbc_extracts_pdf_html_csv_and_image_into_pbc_documents_with_tsvector_gi
 
 
 def test_http_adapter_pbc_download_usage_protocol_and_secret_redaction() -> None:
-    import hashlib
-
     seen: list[httpx.Request] = []
     doc_payload = b"PDF-CONTENT-BYTES"
     doc_sha = hashlib.sha256(doc_payload).hexdigest()
@@ -613,15 +654,17 @@ def test_http_adapter_pbc_download_usage_protocol_and_secret_redaction() -> None
         seen.append(request)
         if request.url.path == "/api/practice/pbc":
             body = json.loads(request.content.decode("utf-8"))
-            entries = body["entry_numbers"]
+            entries = body["transaction_ids"]
             if entries == ["GJ-TOO-BROAD-1", "GJ-TOO-BROAD-2"]:
-                return httpx.Response(422, json={"error": "too_broad", "detail": "Split batch"})
+                return httpx.Response(
+                    422, json={"code": "CLARIFICATION_REQUIRED", "reason": "too_broad"},
+                )
             if entries == ["GJ-RATE-LIMIT"]:
                 return httpx.Response(429, headers={"Retry-After": "1.5"}, text="slow down")
             if entries == ["GJ-UNAVAIL"]:
                 return httpx.Response(503, headers={"Retry-After": "2"}, text="busy")
             if entries == ["GJ-SECRET-LEAK"]:
-                return httpx.Response(500, text="Error with super-secret-bearer-token-07")
+                return httpx.Response(500, text="x" * 290 + "super-secret-bearer-token-07")
             return httpx.Response(
                 200,
                 json={
@@ -640,7 +683,7 @@ def test_http_adapter_pbc_download_usage_protocol_and_secret_redaction() -> None
         if request.url.path == "/api/practice/documents/doc-err":
             return httpx.Response(403, text="Forbidden for super-secret-bearer-token-07")
         if request.url.path == "/api/practice/usage":
-            return httpx.Response(200, json={"units_used": 12, "units_limit": 100})
+            return httpx.Response(200, json={"metered_units": 12})
         if request.url.path == "/api/broken/usage":
             return httpx.Response(401, text="Bad token super-secret-bearer-token-07")
         return httpx.Response(404, text="not found")
@@ -684,7 +727,7 @@ def test_http_adapter_pbc_download_usage_protocol_and_secret_redaction() -> None
     with pytest.raises(GatewayError) as exc_500:
         adapter.request_pbc("practice", ["GJ-SECRET-LEAK"], idempotency_key="idem-500")
     assert "super-secret-bearer-token-07" not in str(exc_500.value)
-    assert "***REDACTED***" in str(exc_500.value)
+    assert "super-secr" not in str(exc_500.value)
 
     # download_document returns bytes + headers, blocks traversal, redacts errors
     raw, headers = adapter.download_document("practice", "doc-100")
@@ -700,12 +743,66 @@ def test_http_adapter_pbc_download_usage_protocol_and_secret_redaction() -> None
 
     # get_usage returns payload and redacts errors
     usage = adapter.get_usage("practice")
-    assert usage["units_used"] == 12
-    assert usage["units_limit"] == 100
+    assert usage["metered_units"] == 12
 
     with pytest.raises(GatewayError) as exc_usage:
         adapter.get_usage("broken")
     assert "super-secret-bearer-token-07" not in str(exc_usage.value)
+
+
+def test_pbc_uses_published_flat_grants_and_waits_full_retry_after(
+    ingested_pg_config: tuple[AppConfig, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg, entries = ingested_pg_config
+    # Keep the test on a fake origin, even if the environment uses the competition host.
+    cfg = replace(cfg, base_url="https://audit-clue.test")
+    e_granted, e_unavailable = entries[:2]
+    delays: list[float] = []
+    posts: list[tuple[list[str], str]] = []
+    content = b"Item,Amount\nValve,15.00\n"
+    doc_path = f"/api/{cfg.dataset}/documents/d-0001"
+    monkeypatch.setattr("cortea.pbc_protocol.time.sleep", delays.append)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        match request.method, request.url.path:
+            case "GET", path if path.endswith("/usage"):
+                return httpx.Response(200, json={"metered_units": 1})
+            case "GET", path if path == doc_path:
+                return httpx.Response(
+                    200, content=content,
+                    headers={"X-Content-SHA256": hashlib.sha256(content).hexdigest()},
+                )
+            case "POST", path if path.endswith("/pbc"):
+                scope = json.loads(request.content)["transaction_ids"]
+                posts.append((scope, request.headers["Idempotency-Key"]))
+                if len(posts) == 1:
+                    return httpx.Response(429, headers={"Retry-After": "120"})
+                assert len(scope) == 1  # The published list has no per-document entry IDs.
+                return httpx.Response(200, json={
+                    "status": "ready",
+                    "resolved_scope": {"transaction_ids": scope, "sources": []},
+                    "documents": [{
+                        "filename": "invoice.csv", "content_type": "text/csv",
+                        "document_id": "d-0001", "download_path": doc_path,
+                    }] if scope == [e_granted] else [],
+                    "unavailable": [{
+                        "reference": "GR-100", "status": "unavailable",
+                        "reason": "Original was not retained",
+                    }] if scope == [e_unavailable] else [],
+                })
+            case _:
+                raise AssertionError(f"Unexpected request: {request.method} {request.url.path}")
+
+    gateway = HttpAuditClueAdapter(base_url=cfg.base_url, transport=httpx.MockTransport(handler))
+    engine = InvestigationEngine(cfg, gateway=gateway)
+    result = engine.request_pbc(entries[:2])
+    assert [doc.entry_number for doc in result.documents] == [e_granted]
+    assert result.documents[0].local_path.read_bytes() == content
+    assert delays == [120]
+    assert posts[0] == posts[1]
+    assert engine.request_pbc(entries[:2]).net_new_units == 0
+    assert len(posts) == 3
 
 
 def _write_pg_env_file(path: Path, cfg: AppConfig) -> Path:
@@ -744,8 +841,7 @@ def test_cli_pbc_dry_run_and_usage_json_envelopes(
         [
             "--env-file", str(env_file),
             "--dataset", cfg.dataset,
-            "--json",
-            "pbc", entries[0], entries[1], "--dry-run",
+            "pbc", entries[0], entries[1], "--dry-run", "--json",
         ]
     )
     assert rc == 0
@@ -779,8 +875,7 @@ def test_cli_pbc_dry_run_and_usage_json_envelopes(
         [
             "--env-file", str(env_file),
             "--dataset", cfg.dataset,
-            "--json",
-            "usage",
+            "usage", "--json",
         ]
     )
     assert rc_usage == 0

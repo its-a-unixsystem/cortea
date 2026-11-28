@@ -20,7 +20,7 @@ app/
 │   ├── engine.py         # Deep InvestigationEngine interface (Stages 1–4)
 │   ├── models.py         # Public domain dataclasses & enums
 │   └── adapters/
-│       ├── gateway.py    # AuditClueGateway protocol + HTTP/Fake skeletons
+│       ├── gateway.py    # Audit Clue protocol, HTTP adapter, and offline fake
 │       └── briefing.py   # LlmBriefingAdapter protocol + Live/Stub skeletons
 └── tests/                # Bootstrap & integration tests
 ```
@@ -34,3 +34,24 @@ uv run --project app cortea --dataset practice --ingest --json
 uv run --project app pytest
 uv run --project app ruff check app/src app/tests
 ```
+
+## PBC vault
+
+```bash
+uv run --project app cortea --dataset practice pbc GJ-2025-0000123 --dry-run --json
+uv run --project app cortea --dataset practice pbc GJ-2025-0000123 --json
+uv run --project app cortea --dataset practice usage --json
+```
+
+The dry run checks the ledger and shows at most one new Metered Unit per uncached
+entry, without contacting Audit Clue. `usage` reports the server's actual Metered
+Units and the local entry and document cache counts. The CLI checks remaining
+budget if the gateway advertises a limit; the public Audit Clue API reports
+usage, not a fixed cap.
+
+Use the same PostgreSQL database across CLI invocations for shared rate limiting
+and caching. The vault survives dataset re-ingestion, including `--reset`. If
+download or verification fails, rerun `pbc` to resume without buying the grant
+again. The [Audit Clue API](https://audit-clue.exe.xyz/api) returns documents as
+a flat list with no per-document entry ID, so the production adapter uses
+one-entry requests to preserve evidence provenance.

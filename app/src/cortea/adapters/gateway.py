@@ -1,8 +1,10 @@
-"""Audit Clue remote API gateway seam and adapter skeletons."""
+"""Audit Clue remote API gateway and offline test adapter."""
 
 from __future__ import annotations
 
 import hashlib
+import math
+import re
 import threading
 from collections import deque
 from collections.abc import Mapping, Sequence
@@ -62,8 +64,8 @@ def _validate_dataset_artifact(artifact: str) -> str:
 
 def _validate_document_id(document_id: str) -> str:
     cleaned = document_id.strip()
-    if not cleaned or "/" in cleaned or "\\" in cleaned or ".." in cleaned:
-        raise ValueError(f"Invalid document_id {document_id!r}: must not contain path separators or '..'.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", cleaned) or ".." in cleaned:
+        raise ValueError(f"Invalid document_id {document_id!r}.")
     return cleaned
 
 
@@ -74,7 +76,8 @@ def _parse_retry_after(header_value: str | None) -> float | None:
     if not raw:
         return None
     try:
-        return max(0.0, float(raw))
+        seconds = float(raw)
+        return max(0.0, seconds) if math.isfinite(seconds) else None
     except ValueError:
         pass
     try:
@@ -93,20 +96,14 @@ def _is_too_broad_response(response: httpx.Response) -> bool:
         payload = response.json()
     except ValueError:
         payload = None
-    if isinstance(payload, Mapping):
-        for key in ("error", "code", "error_code", "reason"):
-            val = payload.get(key)
-            if isinstance(val, str) and "too_broad" in val.lower():
-                return True
-        detail = payload.get("detail")
-        if isinstance(detail, str) and "too_broad" in detail.lower():
-            return True
-    return "too_broad" in response.text.lower()
+    return isinstance(payload, Mapping) and payload.get("reason") == "too_broad"
 
 
 @runtime_checkable
 class AuditClueGateway(Protocol):
     """External seam for remote Audit Clue endpoints."""
+
+    pbc_batch_size: int
 
     def request_pbc(
         self,
@@ -145,6 +142,9 @@ class AuditClueGateway(Protocol):
 
 class HttpAuditClueAdapter:
     """Production HTTP adapter for the Audit Clue server."""
+
+    # The published response contains a flat document list without per-entry provenance.
+    pbc_batch_size = 1
 
     def __init__(
         self,
@@ -196,17 +196,20 @@ class HttpAuditClueAdapter:
             with self._make_client() as client:
                 response = client.post(
                     url_path,
-                    json={"entry_numbers": entries},
+                    json={"transaction_ids": entries},
                     headers={"Idempotency-Key": idempotency_key},
                 )
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error requesting PBC for dataset {dataset!r}: {self._redact(str(exc))}"
-            ) from exc
+            ) from None
 
-        if response.status_code in {429, 503}:
-            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
-            detail = self._redact(response.text[:300].strip())
+        retry_after_header = response.headers.get("Retry-After")
+        if response.status_code in {429, 503} or (
+            response.status_code == 409 and retry_after_header is not None
+        ):
+            retry_after = _parse_retry_after(retry_after_header)
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayRetryableError(
                 f"Transient HTTP {response.status_code} requesting PBC for dataset {dataset!r}: "
                 f"{detail}",
@@ -214,12 +217,12 @@ class HttpAuditClueAdapter:
                 retry_after=retry_after,
             )
         if _is_too_broad_response(response):
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise PbcTooBroadError(
                 f"PBC batch too broad (HTTP 422) for dataset {dataset!r}: {detail}"
             )
         if response.is_error:
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayError(
                 f"Failed to request PBC for dataset {dataset!r}: "
                 f"HTTP {response.status_code} ({detail})",
@@ -227,14 +230,21 @@ class HttpAuditClueAdapter:
             )
         try:
             data = response.json()
-        except ValueError as exc:
+        except ValueError:
             raise GatewayError(
                 f"Invalid JSON response from PBC endpoint for dataset {dataset!r}."
-            ) from exc
+            ) from None
         if not isinstance(data, Mapping):
             raise GatewayError(
                 f"Unexpected non-object JSON payload from PBC endpoint for dataset {dataset!r}."
             )
+        if data.get("status") == "ready" and isinstance(data.get("documents"), list):
+            for document in data["documents"]:
+                if not isinstance(document, Mapping):
+                    raise GatewayError("Invalid document metadata in PBC response.")
+                doc_id = _validate_document_id(str(document.get("document_id", "")))
+                if document.get("download_path") != f"/api/{dataset}/documents/{doc_id}":
+                    raise GatewayError("Invalid download_path in PBC response.")
         return data
 
     def download_document(self, dataset: str, document_id: str) -> tuple[bytes, Mapping[str, str]]:
@@ -247,11 +257,11 @@ class HttpAuditClueAdapter:
             raise GatewayError(
                 f"HTTP error downloading PBC document {safe_doc_id!r} for dataset {dataset!r}: "
                 f"{self._redact(str(exc))}"
-            ) from exc
+            ) from None
 
         if response.status_code in {429, 503}:
             retry_after = _parse_retry_after(response.headers.get("Retry-After"))
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayRetryableError(
                 f"Transient HTTP {response.status_code} downloading document {safe_doc_id!r}: "
                 f"{detail}",
@@ -259,7 +269,7 @@ class HttpAuditClueAdapter:
                 retry_after=retry_after,
             )
         if response.is_error:
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayError(
                 f"Failed to download PBC document {safe_doc_id!r} for dataset {dataset!r}: "
                 f"HTTP {response.status_code} ({detail})",
@@ -276,16 +286,16 @@ class HttpAuditClueAdapter:
                 response.raise_for_status()
                 return response.content
         except httpx.HTTPStatusError as exc:
-            detail = self._redact(exc.response.text[:300].strip())
+            detail = self._redact(exc.response.text).strip()[:300]
             raise RuntimeError(
                 f"Failed to download {safe_artifact} for dataset {dataset!r}: "
                 f"HTTP {exc.response.status_code} ({detail})"
-            ) from exc
+            ) from None
         except httpx.HTTPError as exc:
             raise RuntimeError(
                 f"HTTP error downloading {safe_artifact} for dataset {dataset!r}: "
                 f"{self._redact(str(exc))}"
-            ) from exc
+            ) from None
 
     def get_usage(self, dataset: str) -> Mapping[str, Any]:
         url_path = f"/api/{dataset}/usage"
@@ -295,11 +305,11 @@ class HttpAuditClueAdapter:
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error fetching usage for dataset {dataset!r}: {self._redact(str(exc))}"
-            ) from exc
+            ) from None
 
         if response.status_code in {429, 503}:
             retry_after = _parse_retry_after(response.headers.get("Retry-After"))
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayRetryableError(
                 f"Transient HTTP {response.status_code} fetching usage for dataset {dataset!r}: "
                 f"{detail}",
@@ -307,7 +317,7 @@ class HttpAuditClueAdapter:
                 retry_after=retry_after,
             )
         if response.is_error:
-            detail = self._redact(response.text[:300].strip())
+            detail = self._redact(response.text).strip()[:300]
             raise GatewayError(
                 f"Failed to fetch usage for dataset {dataset!r}: "
                 f"HTTP {response.status_code} ({detail})",
@@ -315,10 +325,10 @@ class HttpAuditClueAdapter:
             )
         try:
             data = response.json()
-        except ValueError as exc:
+        except ValueError:
             raise GatewayError(
                 f"Invalid JSON response from usage endpoint for dataset {dataset!r}."
-            ) from exc
+            ) from None
         if not isinstance(data, Mapping):
             raise GatewayError(
                 f"Unexpected non-object JSON payload from usage endpoint for dataset {dataset!r}."
@@ -339,6 +349,8 @@ class HttpAuditClueAdapter:
 
 class FakeAuditClueAdapter:
     """In-memory test adapter for offline verification."""
+
+    pbc_batch_size = 3
 
     def __init__(
         self,

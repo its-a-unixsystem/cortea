@@ -14,7 +14,12 @@ from psycopg import sql
 from cortea.config import AppConfig
 
 _VALID_SCHEMA_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
-_RESERVED_SCHEMAS = frozenset({"public", "pg_catalog", "information_schema", "pg_toast"})
+_PBC_RESET_SCHEMA = "cortea_pbc_reset"
+_RESERVED_SCHEMAS = frozenset({
+    "public", "pg_catalog", "information_schema", "pg_toast",
+    "cortea_pbc_protocol", _PBC_RESET_SCHEMA,
+})
+_PBC_TABLES = {"pbc_entry_cache", "pbc_documents", "pbc_pending_batches"}
 
 
 def validate_schema_name(dataset: str) -> str:
@@ -56,6 +61,32 @@ def schema_exists(conn: psycopg.Connection[Any], schema_name: str) -> bool:
     return row is not None
 
 
+def lock_pbc(conn: psycopg.Connection[Any], *, transaction_only: bool = False) -> None:
+    """Coordinate metered calls and schema resets on all Cortea database sessions."""
+    if transaction_only:
+        conn.execute("SELECT pg_advisory_xact_lock(1733285921, 7007)")
+    else:
+        conn.execute("SELECT pg_advisory_lock(1733285921, 7007)")
+
+
+def _reset_schema(conn: psycopg.Connection[Any], schema_name: str, ident: sql.Identifier) -> None:
+    lock_pbc(conn, transaction_only=True)
+    vault_tables = sorted(_PBC_TABLES & existing_tables(conn, schema_name))
+    if not vault_tables:
+        conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
+        return
+    # Move (don't copy) the durable vault and unfinished requests before dropping ingest data.
+    previous = sql.Identifier(_PBC_RESET_SCHEMA)
+    conn.execute(sql.SQL("ALTER SCHEMA {} RENAME TO {}").format(ident, previous))
+    conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
+    for table in vault_tables:
+        conn.execute(sql.SQL("ALTER TABLE {} SET SCHEMA {}").format(
+            sql.Identifier(_PBC_RESET_SCHEMA, table), ident,
+        ))
+    conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(previous))
+
+
 def ensure_schema(
     conn: psycopg.Connection[Any],
     schema_name: str,
@@ -65,8 +96,7 @@ def ensure_schema(
     """Create the isolated dataset schema, optionally dropping and recreating only that schema."""
     ident = sql.Identifier(schema_name)
     if reset:
-        conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(ident))
-        conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
+        _reset_schema(conn, schema_name, ident)
     else:
         conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(ident))
     set_search_path(conn, schema_name)

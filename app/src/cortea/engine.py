@@ -288,6 +288,7 @@ class InvestigationEngine:
                 dry_run=dry_run,
                 gateway=gateway,
                 vault_dir=self.config.vault_dir,
+                config=self.config,
             )
 
     def get_usage(self) -> UsageSummary:
@@ -295,7 +296,9 @@ class InvestigationEngine:
         schema_name = db.validate_schema_name(self.config.dataset)
         gateway = self._get_gateway()
         with db.connect(self.config) as conn:
-            return pbc.get_usage_summary(conn, schema_name=schema_name, gateway=gateway)
+            return pbc.get_usage_summary(
+                conn, schema_name=schema_name, gateway=gateway, config=self.config,
+            )
 
     def inspect(self, target: str) -> InspectionView:
         """Stage 4: Inspect an Actor, Counterparty, Cluster, Journal Entry, Record, or PBC Document."""
