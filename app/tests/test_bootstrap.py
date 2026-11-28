@@ -17,7 +17,6 @@ from cortea.adapters import (
 )
 from cortea.cli import main
 from cortea.config import AppConfig, load_config
-from cortea.engine import InvestigationEngine
 from cortea.models import ConfidenceTier, HypothesisCluster
 
 
@@ -161,8 +160,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 @pytest.mark.parametrize(
     "cli_args",
     [
-        ["detect"],
-        ["findings"],
         ["schema"],
         ["docs", "list"],
         ["docs", "search", "approval"],
@@ -207,7 +204,7 @@ def test_cli_commands_route_cleanly_to_engine_skeleton(
 def test_cli_json_error_envelope_is_machine_readable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    exit_code = main(["--dataset", "final", "--json", "detect"])
+    exit_code = main(["--dataset", "final", "--json", "schema"])
     captured = capsys.readouterr()
     assert exit_code == 2
     payload = json.loads(captured.err)
@@ -225,8 +222,3 @@ def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> Non
     )
     assert cluster.kind == "CUSTOM_REVENUE_CHANNEL_STUFFING"
     assert ConfidenceTier.TIER_1_PROVEN == "TIER_1_PROVEN"
-
-
-def test_engine_skeleton_raises_not_implemented(engine: InvestigationEngine) -> None:
-    with pytest.raises(NotImplementedError):
-        engine.run_detection()

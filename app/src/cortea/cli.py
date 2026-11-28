@@ -147,14 +147,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stage 1: Run structural, double-entry balance, sequence, and cutoff sanity checks.",
     )
 
-    # Stage 2: static rules (+ dynamic rules execution)
-    subparsers.add_parser(
+    # Stage 2: Static Rules
+    detect_parser = subparsers.add_parser(
         "detect",
-        help="Stage 2: Run Static Rules, active Dynamic Rules, 3-bucket scoring, and clustering.",
+        help="Stage 2: Run offline Static Rules and store findings.",
     )
     findings_parser = subparsers.add_parser(
         "findings",
-        help="Stage 2: List persisted Static Rule and Dynamic Rule findings.",
+        help="Stage 2: List persisted findings, optionally filtered by severity.",
     )
     findings_parser.add_argument(
         "--severity",
@@ -287,8 +287,8 @@ def build_parser() -> argparse.ArgumentParser:
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
-    for vault_parser in (pbc_parser, usage_parser):
-        vault_parser.add_argument(
+    for json_parser in (detect_parser, findings_parser, pbc_parser, usage_parser):
+        json_parser.add_argument(
             "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
             help="Emit deterministic machine-readable JSON envelope on stdout.",
         )

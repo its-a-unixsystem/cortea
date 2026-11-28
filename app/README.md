@@ -5,7 +5,7 @@ Pure-Python PostgreSQL investigation CLI operated by the **Chat Agent** (`Abaidu
 ## Four-Stage Live-Adaptable Architecture
 
 1. **Stage 1 — Ingest (`--ingest` / `ingest`, `sanity`):** Bulk-loads `data/<dataset>/ledger.csv` and `data/<dataset>/records/` into an isolated PostgreSQL schema via `COPY ... FROM STDIN`, creating dynamic `rec_*` tables and full-text `company_documents`.
-2. **Stage 2 — Static Rules (`detect`, `findings`):** Runs company-agnostic tie-outs, access/authority checks, and 3-bucket synergy + reversal-discounted scoring parameterized by PostgreSQL `rule_config`.
+2. **Stage 2 — Static Rules (`detect`, `findings`):** Runs offline access, approval, Counterparty, and ledger tie-out checks using PostgreSQL `rule_config`.
 3. **Stage 3 — Agent Discovery (`schema`, `docs`, `query`, `rules`):** Gives the **Discovery Agent** read-only schema/document/SQL inspection and live **Dynamic Rule** registration in PostgreSQL with zero code changes.
 4. **Stage 4 — Blaming, Guarded PBC API & Score Evaluation (`clusters`, `suspects`, `sample`, `pbc`, `dossier`, `accuse`, `eval`):** Enforces 0-duplicate-charge PBC caching, re-attributes blame from **Preparer Traps** onto active **Culprits**, gates **Accusations** by Confidence Tier, and evaluates accuracy vs. **Metered Units**.
 
@@ -34,6 +34,32 @@ uv run --project app cortea --dataset practice --ingest --json
 uv run --project app pytest
 uv run --project app ruff check app/src app/tests
 ```
+
+## Static Rules
+
+```bash
+uv run --project app cortea --dataset practice detect --json
+uv run --project app cortea --dataset practice findings --severity HIGH --json
+```
+
+`detect` replaces the Dataset's findings snapshot without contacting Audit Clue
+or spending Metered Units. `findings` sorts by severity and then by evidence.
+`DECLARED_INTEREST` identifies a disclosure; it is not itself a finding of
+wrongdoing and does not remove an independent control or off-master finding.
+
+Reconciliation results report checked rows, unmatched rows, and absolute
+variance in cents for each Trial Balance period, schedule, or opening subledger.
+A zero variance with unmatched rows is not a clean tie-out. Generic schedules
+with `Journal entry` and `Amount` columns compare each cited row to the amount
+on one side of the balanced Journal Entry, not to its zero net movement.
+
+The Dataset's `rule_config` table stores JSON values by key. Defaults use
+Monday–Friday payment runs (ISO weekdays), exact-cent tie-outs, and generic
+review thresholds rather than company policies. Detection reads the current
+values, including memo patterns, source and scope mappings, and role and account
+overrides. Ordinary re-ingest keeps overrides and clears stale findings.
+Re-ingest after removing an override that was applied during a previous ingest
+to restore the inferred role or account archetype.
 
 ## PBC vault
 
