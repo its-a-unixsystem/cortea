@@ -681,50 +681,13 @@ def _populate_canonical_masters(
             if title:
                 title_to_role.setdefault(title.lower(), role)
 
-    # Identify or auto-seed a non-approving ($0-limit) base role for unmapped operational job titles.
-    default_base_role: str | None = None
-    if "staff" in auth_by_role and not auth_by_role["staff"][3] and (auth_by_role["staff"][2] or 0) == 0:
-        default_base_role = "staff"
-    else:
-        for role, title, lim_cents, is_unlim, scope in auth_by_role.values():
-            if not is_unlim and (lim_cents or 0) == 0 and (
-                scope.lower() == "none"
-                or any(tok in role.lower() or tok in title.lower() for tok in ("staff", "employee", "base"))
-            ):
-                default_base_role = role
-                break
-
-    # Detect staff records early so we know whether we need to ensure a default base role exists
+    # Collect staff and rights before choosing an unoccupied fallback role code.
     staff_records = [
         r
         for r in ordered_csvs
         if r.kind.lower() in {"staff", "staff_directory"}
         or {"person id", "employee no", "name", "title"}.issubset(_headers_set(r))
     ]
-    if staff_records and default_base_role is None:
-        candidate = "staff"
-        if candidate in auth_by_role:
-            candidate = "unmapped_staff"
-            suffix = 1
-            while candidate in auth_by_role:
-                candidate = f"unmapped_staff_{suffix}"
-                suffix += 1
-        default_base_role = candidate
-        auth_by_role[default_base_role] = (
-            default_base_role,
-            "General operational staff",
-            0,
-            False,
-            "none",
-        )
-
-    if auth_by_role:
-        db.stream_copy_rows(
-            cur,
-            "authority_limits",
-            ("role_code", "title", "approval_limit_cents", "is_unlimited", "scope"),
-            auth_by_role.values(),
-        )
 
     # 3. Access rights (deduplicated across access_rights/all.csv & company/access-rights.csv)
     ar_records = [
@@ -744,6 +707,26 @@ def _populate_canonical_masters(
                 continue
             seen_rights.add((role, right))
             ar_tuples.append((role, title, right))
+
+    default_base_role = "staff"
+    if staff_records:
+        occupied_roles = {role.lower() for role in auth_by_role}
+        occupied_roles.update(role.lower() for role, _, _ in ar_tuples)
+        suffix = 2
+        while default_base_role in occupied_roles:
+            default_base_role = f"staff_{suffix}"
+            suffix += 1
+        auth_by_role[default_base_role] = (
+            default_base_role, "Unmapped operational staff", 0, False, "none",
+        )
+
+    if auth_by_role:
+        db.stream_copy_rows(
+            cur,
+            "authority_limits",
+            ("role_code", "title", "approval_limit_cents", "is_unlimited", "scope"),
+            auth_by_role.values(),
+        )
     if ar_tuples:
         db.stream_copy_rows(cur, "access_rights", ("role_code", "title", "right_name"), ar_tuples)
 
@@ -762,7 +745,6 @@ def _populate_canonical_masters(
     role_overrides = _load_role_title_overrides(conn, schema_name)
 
     if all_staff_rows:
-        assert default_base_role is not None
         staff_tuples: list[tuple[Any, ...]] = []
         for row in all_staff_rows:
             pid = _get_field(row, "Person ID", "person_id").strip()
@@ -1067,6 +1049,21 @@ VALID_ARCHETYPES: frozenset[str] = frozenset(
 )
 
 
+def normalize_archetype_overrides(value: object) -> dict[str, str]:
+    """Keep valid account archetype overrides keyed by trimmed account code."""
+    if not isinstance(value, dict):
+        return {}
+    overrides: dict[str, str] = {}
+    for key, archetype in value.items():
+        if not isinstance(key, str) or not isinstance(archetype, str):
+            continue
+        code = key.strip()
+        normalized = archetype.strip().upper()
+        if code and normalized in VALID_ARCHETYPES:
+            overrides[code] = normalized
+    return overrides
+
+
 def _load_archetype_overrides(conn: psycopg.Connection[Any], schema_name: str) -> dict[str, str]:
     """Read optional `account_archetype_overrides` from `rule_config` if that table exists."""
     if "rule_config" not in db.existing_tables(conn, schema_name):
@@ -1074,14 +1071,7 @@ def _load_archetype_overrides(conn: psycopg.Connection[Any], schema_name: str) -
     row = conn.execute(
         "SELECT value_json FROM rule_config WHERE key = 'account_archetype_overrides'"
     ).fetchone()
-    if row and isinstance(row[0], dict):
-        result: dict[str, str] = {}
-        for k, v in row[0].items():
-            arch = str(v).strip().upper()
-            if k and arch in VALID_ARCHETYPES:
-                result[str(k).strip()] = arch
-        return result
-    return {}
+    return normalize_archetype_overrides(row[0]) if row else {}
 
 
 def _classify_single_account(

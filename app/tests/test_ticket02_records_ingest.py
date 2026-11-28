@@ -532,8 +532,7 @@ def test_canonical_master_tables_normalization_dedup_actor_resolution_and_unmapp
         ),
     )
 
-    # Note: intentionally omit a 'staff' role here to also prove fallback auto-seeds a non-approving role
-    # when absent, OR include a $0 non-approving role — let's test explicit 'staff' role here.
+    # An explicit staff role remains separate from the synthetic role for unmapped titles.
     auth_csv = (
         "Record,Authority matrix\r\n\r\n"
         "Role,Title,Approval limit,Scope\r\n"
@@ -645,14 +644,14 @@ def test_canonical_master_tables_normalization_dedup_actor_resolution_and_unmapp
             )
         )
 
-        # Deduplication: canonical authority_limits and access_rights have exact unique counts
-        assert conn.execute("SELECT COUNT(*) FROM authority_limits").fetchone() == (4,)
+        # Duplicate authority records are merged; the fallback role has its own code.
+        assert conn.execute("SELECT COUNT(*) FROM authority_limits").fetchone() == (5,)
         assert conn.execute("SELECT COUNT(*) FROM access_rights").fetchone() == (2,)
         assert conn.execute("SELECT COUNT(*) FROM accounts").fetchone() == (6,)
         assert conn.execute("SELECT COUNT(*) FROM suppliers").fetchone() == (1,)
         assert conn.execute("SELECT COUNT(*) FROM customers").fetchone() == (1,)
 
-        # Staff resolution: manager_person_id resolved across all 4 formats + unmapped titles -> 'staff'
+        # Staff resolution: manager_person_id resolved across all 4 formats.
         staff_map = {
             r[0]: (r[1], r[2], r[3])
             for r in conn.execute(
@@ -662,8 +661,8 @@ def test_canonical_master_tables_normalization_dedup_actor_resolution_and_unmapp
         assert staff_map["p-00001"] == ("ceo", None, None)
         assert staff_map["p-00002"] == ("controller", "p-00001", "p-00001")
         assert staff_map["p-00003"] == ("ap", "p-00002", "Bob Controller (p-00002)")
-        assert staff_map["p-00004"] == ("staff", "p-00002", "100002")
-        assert staff_map["p-00005"] == ("staff", "p-00002", "Bob Controller")
+        assert staff_map["p-00004"] == ("staff_2", "p-00002", "100002")
+        assert staff_map["p-00005"] == ("staff_2", "p-00002", "Bob Controller")
 
         # Delegations actor resolution across Name(p-xxx), bare p-xxx, emp_no, and Name
         del_rows = conn.execute(
@@ -953,8 +952,12 @@ def test_semantic_account_archetype_mapper_on_non_anron_chart_and_source_cooccur
     assert archetypes["9040"] == "TAX_PAYABLE"  # inferred as smaller Sales credit leg
 
 
-def test_unmapped_titles_autoseed_non_approving_role_when_no_zero_limit_role_exists(
-    ephemeral_pg_config: AppConfig,
+@pytest.mark.parametrize(
+    ("occupied_roles", "baseline_role"),
+    [("", "staff"), ("staff,Paying Agent,Unlimited,all\n", "staff_2")],
+)
+def test_unmapped_titles_autoseed_non_approving_role(
+    ephemeral_pg_config: AppConfig, occupied_roles: str, baseline_role: str,
 ) -> None:
     assert ephemeral_pg_config.ledger_path is not None
     assert ephemeral_pg_config.records_dir is not None
@@ -969,13 +972,14 @@ def test_unmapped_titles_autoseed_non_approving_role_when_no_zero_limit_role_exi
             "company/staff-directory.csv,company,,Staff directory\r\n"
         ),
     )
-    # Authority matrix has ONLY approving roles (no $0-limit 'staff' role)
+    # An approving staff role must not become the fallback for unmapped titles.
     _write_text(
         rdir / "authority_matrix/all.csv",
         (
             "Role,Title,Approval limit,Scope\n"
             "ceo,Chief Executive Officer,Unlimited,all\n"
             "mgr,Operations Lead,25000.00,own function\n"
+            + occupied_roles
         ),
     )
     _write_text(
@@ -1005,7 +1009,7 @@ def test_unmapped_titles_autoseed_non_approving_role_when_no_zero_limit_role_exi
             """
         ).fetchone()
         assert row is not None
-        assert row[0] == "staff"
+        assert row[0] == baseline_role
         assert row[1] == 0
         assert row[2] is False
 
@@ -1058,9 +1062,9 @@ def test_practice_dataset_offline_smoke_ingest(
                 sql.Identifier(ephemeral_pg_config.dataset)
             )
         )
-        # Canonical master counts & invariants
+        # Canonical master counts & invariants (23 explicit roles + synthetic fallback role)
         assert conn.execute("SELECT COUNT(*) FROM accounts").fetchone() == (40,)
-        assert conn.execute("SELECT COUNT(*) FROM authority_limits").fetchone() == (23,)
+        assert conn.execute("SELECT COUNT(*) FROM authority_limits").fetchone() == (24,)
         assert conn.execute("SELECT COUNT(*) FROM access_rights").fetchone() == (85,)
         assert conn.execute("SELECT COUNT(*) FROM staff").fetchone() == (350,)
         assert conn.execute("SELECT COUNT(*) FROM staff WHERE role_code IS NULL").fetchone() == (0,)

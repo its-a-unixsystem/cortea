@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import db, discovery, ledger, pbc, records
+from cortea import db, discovery, ledger, pbc, records, static_rules
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -216,6 +216,8 @@ class InvestigationEngine:
 
         with db.connect(self.config) as conn:
             db.ensure_schema(conn, schema_name, reset=reset_schema)
+            static_rules.ensure_storage(conn)
+            static_rules.clear_findings(conn)
             records_summary = records.ingest_records(conn, schema_name, target_records)
             entries_loaded, lines_loaded = ledger.ingest_ledger(conn, schema_name, target_ledger)
             records.classify_account_archetypes(conn, schema_name)
@@ -255,12 +257,16 @@ class InvestigationEngine:
     # -------------------------------------------------------------------------
 
     def run_detection(self) -> DetectionReport:
-        """Stage 2: Execute Static Rules, active Dynamic Rules, 3-bucket scoring, and clustering."""
-        raise NotImplementedError("Stage 2 detection pipeline is not implemented yet.")
+        """Run deterministic Static Rules offline and replace the current findings."""
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return static_rules.detect(conn, schema_name)
 
     def list_findings(self, *, severity: Severity | None = None) -> list[Finding]:
-        """Stage 2: List persisted Static Rule and Dynamic Rule findings."""
-        raise NotImplementedError("InvestigationEngine.list_findings is not implemented yet.")
+        """Return persisted findings in severity order, optionally filtered by severity."""
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return static_rules.list_findings(conn, schema_name, severity)
 
     # -------------------------------------------------------------------------
     # Stage 3: Agent Discovery Surface (for the Discovery Agent)
