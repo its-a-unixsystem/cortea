@@ -108,9 +108,11 @@ p, li {{ text-wrap: pretty; }}
   max-height: 132px; overflow-y: auto; overflow-wrap: anywhere; word-break: break-word;
 }}
 /* Composer stays ONE row even when the text wraps: + | text | (mic) | send.
-   Streamlit normally moves + and send to a second row for long text. */
+   For long text Streamlit switches to an "expanded" (column) or "stacked" (wrapping,
+   text full width) layout; both are undone here. */
 [data-testid="stChatInput"] div:has(> div > [data-testid="stChatInputTextArea"]) {{
-  flex-direction: row !important; align-items: flex-end; gap: 8px;
+  flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end !important;
+  gap: 8px;
 }}
 [data-testid="stChatInput"] div:has(> div [data-testid="stChatInputSubmitButton"]):has(div [data-testid="stChatInputFileUploadButton"]):not(:has([data-testid="stChatInputTextArea"])) {{
   display: contents;
@@ -119,7 +121,7 @@ p, li {{ text-wrap: pretty; }}
   order: -1; align-self: flex-end; margin-bottom: 5.5px;  /* centred on the mic and send */
 }}
 [data-testid="stChatInput"] div:has(> div > [data-testid="stChatInputTextArea"]) > div:has(> [data-testid="stChatInputTextArea"]) {{
-  flex: 1 1 auto; order: 0;
+  flex: 1 1 0 !important; order: 0 !important; width: auto !important; min-width: 0;
 }}
 [data-testid="stChatInput"] div:has(> [data-testid="stChatInputSubmitButton"]) {{
   order: 2;
