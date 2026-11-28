@@ -197,6 +197,15 @@ def build_parser() -> argparse.ArgumentParser:
     query_parser.add_argument("sql", help="Read-only SELECT or WITH SQL statement.")
     query_parser.add_argument("--limit", type=int, default=200, help="Maximum rows returned (default: 200).")
 
+    for discovery_parser in (schema_parser, docs_list, docs_search, docs_show, query_parser):
+        discovery_parser.add_argument(
+            "--json",
+            action="store_true",
+            dest="json_output",
+            default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
+
     rules_parser = subparsers.add_parser(
         "rules",
         help="Stage 3 (Discovery Agent): View or register live rule_config parameters and SQL Dynamic Rules.",

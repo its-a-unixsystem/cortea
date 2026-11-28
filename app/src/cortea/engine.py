@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import db, ledger, pbc, records
+from cortea import db, discovery, ledger, pbc, records
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -209,11 +209,15 @@ class InvestigationEngine:
 
     def list_schema(self, *, table_name: str | None = None) -> list[TableSchemaInfo]:
         """Stage 3: Inspect core and dynamically created `rec_*` PostgreSQL tables."""
-        raise NotImplementedError("Stage 3 schema inspection is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.list_schema(conn, schema_name, table_name=table_name)
 
     def list_company_docs(self, *, kind: str | None = None) -> list[CompanyDocumentSummary]:
         """Stage 3: List extracted HTML and PDF Company Records."""
-        raise NotImplementedError("Stage 3 company document listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.list_company_docs(conn, schema_name, kind=kind)
 
     def search_company_docs(
         self,
@@ -222,15 +226,21 @@ class InvestigationEngine:
         limit: int = 20,
     ) -> list[CompanyDocumentSummary]:
         """Stage 3: Full-text search extracted HTML and PDF Company Records."""
-        raise NotImplementedError("Stage 3 company document search is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.search_company_docs(conn, schema_name, query, limit=limit)
 
     def get_company_doc(self, doc_path: str) -> CompanyDocumentDetail:
         """Stage 3: Retrieve full extracted text, key-values, and tables for one Company Record."""
-        raise NotImplementedError("Stage 3 company document retrieval is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.get_company_doc(conn, schema_name, doc_path)
 
     def run_readonly_query(self, sql: str, *, limit: int = 200) -> QueryResult:
         """Stage 3: Execute a read-only SELECT/WITH SQL query against the dataset schema."""
-        raise NotImplementedError("Stage 3 read-only SQL query execution is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.run_readonly_query(conn, schema_name, sql, limit=limit)
 
     def list_rules(self) -> RulesCatalog:
         """Stage 3: Return active `rule_config` overrides and registered Dynamic Rules."""
