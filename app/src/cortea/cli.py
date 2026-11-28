@@ -404,7 +404,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Explicitly confirm outbound accusation submission.",
     )
 
-    accuse_sub.add_parser("list", help="List submitted or standing Accusations.")
+    accuse_list = accuse_sub.add_parser("list", help="List submitted or standing Accusations.")
 
     accuse_withdraw = accuse_sub.add_parser(
         "withdraw",
@@ -412,10 +412,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     accuse_withdraw.add_argument("accusation_id", help="Standing accusation_id to withdraw.")
 
-    subparsers.add_parser(
+    eval_parser = subparsers.add_parser(
         "eval",
         help="Stage 4 (Chat Agent): Evaluate Accusation score, confidence tiers, and Metered Unit efficiency.",
     )
+
+    for accuse_eval_parser in (accuse_submit, accuse_list, accuse_withdraw, eval_parser):
+        accuse_eval_parser.add_argument(
+            "--json",
+            action="store_true",
+            dest="json_output",
+            default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
 
     return parser
 
