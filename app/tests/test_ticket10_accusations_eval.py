@@ -36,7 +36,7 @@ def test_http_adapter_accusations_submit_list_withdraw_and_security() -> None:
                     "entries_cited": len(body["entry_numbers"]),
                 },
             )
-        if request.method == "GET" and request.url.path == "/api/practice/accusations":
+        if request.method == "GET" and request.url.path == "/api/practice/accuse":
             return httpx.Response(
                 200,
                 json={
@@ -52,7 +52,7 @@ def test_http_adapter_accusations_submit_list_withdraw_and_security() -> None:
                     ]
                 },
             )
-        if request.method == "GET" and request.url.path == "/api/final/accusations":
+        if request.method == "GET" and request.url.path == "/api/final/accuse":
             return httpx.Response(
                 200,
                 json=[
@@ -66,9 +66,9 @@ def test_http_adapter_accusations_submit_list_withdraw_and_security() -> None:
                     }
                 ],
             )
-        if request.method == "DELETE" and request.url.path == "/api/final/accusations/acc-200":
+        if request.method == "DELETE" and request.url.path == "/api/final/accuse/acc-200":
             return httpx.Response(204)
-        if request.method == "DELETE" and request.url.path == "/api/final/accusations/acc-201":
+        if request.method == "DELETE" and request.url.path == "/api/final/accuse/acc-201":
             return httpx.Response(
                 200,
                 json={"accusation_id": "acc-201", "status": "withdrawn", "remaining": 20},
@@ -79,7 +79,7 @@ def test_http_adapter_accusations_submit_list_withdraw_and_security() -> None:
                 headers={"Retry-After": "3"},
                 text=f"rate limited token={secret_token}",
             )
-        if request.method == "GET" and request.url.path == "/api/leak/accusations":
+        if request.method == "GET" and request.url.path == "/api/leak/accuse":
             return httpx.Response(
                 500,
                 text=f"server exploded with {secret_token}",

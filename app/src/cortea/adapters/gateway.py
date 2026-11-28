@@ -405,7 +405,7 @@ class HttpAuditClueAdapter:
         return data
 
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
-        url_path = f"/api/{dataset}/accusations"
+        url_path = f"/api/{dataset}/accuse"
         try:
             with self._make_client() as client:
                 response = client.get(url_path)
@@ -458,7 +458,7 @@ class HttpAuditClueAdapter:
 
     def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
         safe_id = validate_accusation_id(accusation_id)
-        url_path = f"/api/{dataset}/accusations/{safe_id}"
+        url_path = f"/api/{dataset}/accuse/{safe_id}"
         try:
             with self._make_client() as client:
                 response = client.delete(url_path)
