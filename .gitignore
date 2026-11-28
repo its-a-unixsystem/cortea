@@ -18,3 +18,5 @@ data/final/
 .pytest_cache/
 .ruff-cache/
 .scratch
+# chat app upload copies
+data/uploads/
