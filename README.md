@@ -17,6 +17,8 @@ app/            Pure-Python PostgreSQL CLI engine (`cortea`), invoked by agents 
 agents/         Gemini agent layer:
                   - Chat Agent (Abaidullah889): orchestrates CLI, PBC sampling, dossiers, accusations
                   - Discovery Agent (AmitSharmamad): inspects new company docs/schemas, adds Dynamic Rules
+  chat/         Audit Clue chat app (Streamlit + Gemini + Gradium voice) for the Chat Agent;
+                drives app/ only through the `cortea` CLI (see agents/chat/README.md)
 core/           Root environment helper (`python -m core.config`)
 data/
   practice/     Practice dataset: ledger.csv + records/ (committed)
@@ -76,4 +78,7 @@ uv run --project app pytest          # run app/ tests
 
 python -m pip install -r requirements.txt   # optional: root agents/ dependencies
 python -m core.config                       # check root .env keys (redacted)
+
+python -m pip install -r agents/chat/requirements.txt
+python agents/chat/run.py                   # chat app on http://localhost:8501
 ```

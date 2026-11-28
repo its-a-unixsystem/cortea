@@ -19,3 +19,5 @@ data/final/
 .ruff-cache/
 .scratch
 .worktrees/
+# chat app upload copies
+data/uploads/
