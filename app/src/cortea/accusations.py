@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from psycopg import Connection
@@ -57,6 +57,12 @@ def ensure_accusations_table(conn: Connection[Any]) -> None:
     """Create dataset-local dossiers (if absent) and accusations tables."""
     dossiers.ensure_dossiers_table(conn)
     conn.execute(_ACCUSATIONS_DDL)
+
+
+def _call_gateway[T](conn: Connection[Any], config: AppConfig, fn: Callable[[], T]) -> T:
+    """Route an Audit Clue call through the shared request quota and 429/503 retries."""
+    db.lock_pbc(conn)
+    return pbc.quota_protocol(conn, config).call(fn)
 
 
 def _dedupe_clean(values: Sequence[str]) -> list[str]:
@@ -304,7 +310,7 @@ def _validate_dossier_for_accusation(
     return {
         "name": name,
         "employee_id": employee_id,
-        "entry_numbers": entries,
+        "transaction_ids": entries,
         "document_ids": docs,
         "reasoning": reasoning,
     }
@@ -317,6 +323,7 @@ def submit_accusation(
     *,
     confirm: bool,
     gateway: AuditClueGateway,
+    config: AppConfig,
 ) -> AccusationResult:
     """Validate all local pre-submission gates, POST accusation, persist response & update state."""
     if not confirm:
@@ -332,7 +339,9 @@ def submit_accusation(
     ensure_accusations_table(conn)
     conn.commit()
 
-    response = dict(gateway.submit_accusation(schema_name, payload))
+    response = dict(
+        _call_gateway(conn, config, lambda: gateway.submit_accusation(schema_name, payload))
+    )
     raw_id = response.get("accusation_id") or response.get("id")
     accusation_id = str(raw_id).strip() if raw_id else f"acc-local-{uuid.uuid4().hex[:12]}"
     status = _infer_status(response, default="standing")
@@ -340,7 +349,7 @@ def submit_accusation(
     metadata: dict[str, Any] = dict(response)
     metadata["dossier_slug"] = dossier.slug
     metadata["confidence_tier"] = dossier.confidence_tier.value
-    metadata.setdefault("entries_cited", len(payload["entry_numbers"]))
+    metadata.setdefault("entries_cited", len(payload["transaction_ids"]))
 
     conn.execute(
         """
@@ -441,9 +450,10 @@ def list_accusations(
     schema_name: str,
     *,
     gateway: AuditClueGateway,
+    config: AppConfig,
 ) -> list[AccusationResult]:
     """List submitted or standing Accusations enriched with local Case Dossier metadata."""
-    remote_items = gateway.list_accusations(schema_name)
+    remote_items = _call_gateway(conn, config, lambda: gateway.list_accusations(schema_name))
     local_accs, dossier_tiers = _load_local_accusations(conn, schema_name)
 
     results: list[AccusationResult] = []
@@ -494,10 +504,13 @@ def withdraw_accusation(
     accusation_id: str,
     *,
     gateway: AuditClueGateway,
+    config: AppConfig,
 ) -> AccusationResult:
     """Withdraw a standing final-mode Accusation and transition linked Case Dossier to withdrawn."""
     safe_id = validate_accusation_id(accusation_id)
-    response = dict(gateway.withdraw_accusation(schema_name, safe_id))
+    response = dict(
+        _call_gateway(conn, config, lambda: gateway.withdraw_accusation(schema_name, safe_id))
+    )
     status = str(response.get("status") or "withdrawn")
 
     actor_name = str(response.get("name") or response.get("actor_name") or "")
@@ -602,7 +615,10 @@ def evaluate_score(
     config: AppConfig,
 ) -> ScoreEvaluation:
     """Compute overall Accusation performance, confidence-tier coverage, and Metered Unit usage."""
-    remote_items = [dict(item) for item in gateway.list_accusations(schema_name)]
+    remote_items = [
+        dict(item)
+        for item in _call_gateway(conn, config, lambda: gateway.list_accusations(schema_name))
+    ]
     local_accs, dossier_tiers = _load_local_accusations(conn, schema_name)
     rule_cfg = _read_eval_rule_config(conn, schema_name)
     usage = pbc.get_usage_summary(conn, schema_name=schema_name, gateway=gateway, config=config)
@@ -628,7 +644,9 @@ def evaluate_score(
             tier = str(item["confidence_tier"])
 
         payload_entries = (
-            local["payload_json"].get("entry_numbers", []) if local else item.get("entry_numbers", [])
+            local["payload_json"].get("transaction_ids", [])
+            if local
+            else item.get("transaction_ids", [])
         )
         payload_docs = (
             local["payload_json"].get("document_ids", []) if local else item.get("document_ids", [])
@@ -654,7 +672,10 @@ def evaluate_score(
             "correct": item["correct"] if "correct" in item else (
                 local["response_json"].get("correct") if local else None
             ),
-            "entries_matched": item.get("entries_matched"),
+            "entries_matched": item.get(
+                "entries_matched",
+                local["response_json"].get("entries_matched") if local else None,
+            ),
             "entries_cited": int(entries_cited),
             "document_ids_count": len(payload_docs) if isinstance(payload_docs, list) else 0,
         }
@@ -672,7 +693,7 @@ def evaluate_score(
             tier = dossier_tiers[slug]
         elif resp.get("confidence_tier"):
             tier = str(resp["confidence_tier"])
-        payload_entries = local["payload_json"].get("entry_numbers", [])
+        payload_entries = local["payload_json"].get("transaction_ids", [])
         payload_docs = local["payload_json"].get("document_ids", [])
         # Local rows absent from a final-mode remote standing list are treated as withdrawn.
         local_status = local["status"]
