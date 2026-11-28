@@ -374,6 +374,22 @@ def build_parser() -> argparse.ArgumentParser:
     dossier_export.add_argument("slug", help="Dossier slug.")
     dossier_export.add_argument("--output", type=Path, default=None, help="Output Markdown path.")
 
+    for dossier_cmd_parser in (
+        dossier_create,
+        dossier_update,
+        dossier_exonerate,
+        dossier_draft,
+        dossier_show,
+        dossier_export,
+    ):
+        dossier_cmd_parser.add_argument(
+            "--json",
+            action="store_true",
+            dest="json_output",
+            default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
+
     accuse_parser = subparsers.add_parser(
         "accuse",
         help="Stage 4 (Chat Agent): Submit, list, or withdraw formal Accusations.",

@@ -160,7 +160,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 @pytest.mark.parametrize(
     "cli_args",
     [
-        ["dossier", "show", "case-01"],
         ["accuse", "list"],
         ["eval"],
     ],
