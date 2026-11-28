@@ -5,3 +5,7 @@ requests>=2.32
 streamlit>=1.40
 google-genai>=1.0
 pytest>=8.0
+pypdf>=4.0
+openpyxl>=3.1
+pyarrow>=15.0
+lxml>=5.0
