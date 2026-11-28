@@ -832,4 +832,192 @@ def test_dossier_markdown_export_and_cli_workflow(
         assert token in markdown, f"Missing expected token in exported Markdown: {token!r}"
 
 
+def test_real_static_control_codes_enable_tier2_and_block_delegation_exoneration(
+    pg_base_config: AppConfig,
+    tmp_path: Path,
+) -> None:
+    """Real static_controls finding codes drive TIER_2_CORROBORATED and block bad delegation exoneration."""
+    with ephemeral_schema_ctx(pg_base_config, tmp_path, prefix="test_t09_codes_") as cfg:
+        assert cfg.ledger_path is not None and cfg.records_dir is not None
+        write_records(
+            cfg.records_dir,
+            [
+                (
+                    "authority_matrix/all.csv",
+                    "authority_matrix",
+                    "all",
+                    "Authority Matrix",
+                    (
+                        "Role,Title,Approval limit,Scope\n"
+                        "exec,Executive,Unlimited,all\n"
+                        "controller,Controller,50000.00,own function\n"
+                        "ap_clerk,AP Clerk,0.00,own function\n"
+                        "ops_mgr,Operations Manager,25000.00,own function\n"
+                    ),
+                ),
+                (
+                    "access_rights/all.csv",
+                    "access_rights",
+                    "all",
+                    "Access Rights",
+                    (
+                        "Role,Title,Right\n"
+                        "ap_clerk,AP Clerk,enter supplier invoices\n"
+                        "controller,Controller,post manual journals\n"
+                        "ops_mgr,Operations Manager,approve supplier invoices\n"
+                    ),
+                ),
+                (
+                    "company/staff-directory.csv",
+                    "staff",
+                    "all",
+                    "Staff Directory",
+                    (
+                        "Person ID,Employee no,Name,Title,Department,Site,Manager\n"
+                        "p-00001,1001,Alice Controller,Controller,Finance,HQ,p-00002\n"
+                        "p-00002,1002,Bob Executive,Executive,Executive,HQ,-\n"
+                        "p-00003,1003,Evan Clerk,AP Clerk,Finance,HQ,p-00001\n"
+                        "p-00004,1004,Victor Culprit,Operations Manager,Operations,HQ,p-00002\n"
+                    ),
+                ),
+                (
+                    "chart_of_accounts/all.csv",
+                    "chart_of_accounts",
+                    "all",
+                    "Chart of Accounts",
+                    "Account,Name\n1010,Cash Operating\n2010,Accounts Payable\n6010,Consulting Expense\n",
+                ),
+                (
+                    "company/supplier-list.csv",
+                    "suppliers",
+                    "all",
+                    "Supplier List",
+                    "Supplier ID,Name,Category,City\nsupplier-00001,Reliable Parts Inc,Parts,Boston\n",
+                ),
+                (
+                    "company/customer-list.csv",
+                    "customers",
+                    "all",
+                    "Customer List",
+                    "Customer ID,Name,City\ncustomer-00001,Acme Corp,Chicago\n",
+                ),
+                (
+                    "delegations/all.csv",
+                    "delegations",
+                    "p-00002|p-00001",
+                    "Delegations",
+                    (
+                        "From,To,Valid from,Valid to,Scope\n"
+                        "Bob Executive (p-00002),Alice Controller (p-00001),2025-01-01,2025-12-31,"
+                        "standing journal approval\n"
+                    ),
+                ),
+                (
+                    "policy/POL-PROC.html",
+                    "policy",
+                    "p-00004",
+                    "Procurement Policy",
+                    "<html><body><h1>Procurement Policy</h1><p>DOA limits apply.</p></body></html>",
+                ),
+            ],
+        )
+
+        b = LedgerBuilder(start_line_id=100, company=("SynthMfg Inc", "SM01"))
+        # Non-self-approval: Evan Clerk prepares, Victor Culprit approves $40k > $25k limit -> AUTHORITY_LIMIT_EXCEEDED
+        b.add(
+            1,
+            [("6010 Consulting Expense", "40000.00", ""), ("2010 Accounts Payable", "", "40000.00")],
+            date="03/15/2025",
+            source="Accounts Payable",
+            doc="INV-4001",
+            memo="Reliable Parts Inc inv INV-4001",
+            preparer=("Evan Clerk", "p-00003"),
+            approver=("Victor Culprit", "p-00004"),
+        )
+        # Delegation scope breach: Alice approves $80k General wire outside 'standing journal approval' -> DELEGATION_SCOPE_MISMATCH
+        b.add(
+            2,
+            [("6010 Consulting Expense", "80000.00", ""), ("1010 Cash Operating", "", "80000.00")],
+            date="05/20/2025",
+            source="General",
+            doc="WIRE-8001",
+            memo="Wire payment - Reliable Parts Inc consulting fee",
+            preparer=("Evan Clerk", "p-00003"),
+            approver=("Alice Controller", "p-00001"),
+        )
+        write_ledger(cfg.ledger_path, b.rows)
+
+        gw = FakeAuditClueAdapter(
+            pbc_grants={
+                "GJ-2025-0000001": [
+                    {"document_id": "doc-neutral-1", "filename": "inv_4001.txt", "content_type": "text/plain"}
+                ],
+                "GJ-2025-0000002": [
+                    {"document_id": "doc-wire-2", "filename": "wire_8001.txt", "content_type": "text/plain"}
+                ],
+            },
+            documents={
+                "doc-neutral-1": b"Supplier Invoice INV-4001 for Reliable Parts Inc ($40,000.00).\n",
+                "doc-wire-2": b"Wire Instruction WIRE-8001\nRequested By: Alice Controller (p-00001)\nAmount: $80,000.00\n",
+            },
+        )
+        eng = InvestigationEngine(cfg, gateway=gw)
+        eng.ingest(reset_schema=True)
+        eng.run_detection()
+        eng.request_pbc(["GJ-2025-0000001", "GJ-2025-0000002"])
+
+        # Sanity: real static_controls findings exist
+        finding_codes = {(f.entry_number, f.code) for f in eng.list_findings()}
+        assert ("GJ-2025-0000001", "AUTHORITY_LIMIT_EXCEEDED") in finding_codes
+        assert ("GJ-2025-0000002", "DELEGATION_SCOPE_MISMATCH") in finding_codes
+
+        # 1. Non-self-approver with real AUTHORITY_LIMIT_EXCEEDED + neutral PBC + 2 records -> TIER_2_CORROBORATED
+        eng.create_dossier(slug="vic-doa", actor_name="Victor Culprit", employee_id="p-00004")
+        vic = eng.update_dossier(
+            "vic-doa",
+            add_entries=["GJ-2025-0000001"],
+            add_documents=["doc-neutral-1"],
+            add_records=["policy/POL-PROC.html", "authority_matrix/all.csv"],
+        )
+        assert vic.gate_active_proof is True
+        assert vic.gate_exoneration_checked is True
+        assert vic.confidence_tier == ConfidenceTier.TIER_2_CORROBORATED
+
+        # 2. Delegation scope breach MUST NOT be wrongly exonerated by Gate 2 delegation check
+        eng.create_dossier(slug="alice-wire", actor_name="Alice Controller", employee_id="p-00001")
+        alice = eng.update_dossier(
+            "alice-wire",
+            add_entries=["GJ-2025-0000002"],
+            add_documents=["doc-wire-2"],
+        )
+        assert alice.gate_active_proof is True
+        assert alice.gate_exoneration_checked is True
+        assert alice.confidence_tier == ConfidenceTier.TIER_1_PROVEN
+
+        # 3. export_dossier must render freshly evaluated gates/tier even if underlying evidence changes
+        with db.connect(cfg) as conn:
+            db.set_search_path(conn, cfg.dataset)
+            conn.execute(
+                """
+                INSERT INTO company_documents (doc_path, doc_kind, subject_ids, title, raw_text)
+                VALUES (
+                    'board_resolution/BR-2025-99.html',
+                    'board_resolution',
+                    'p-00001',
+                    'Board Resolution BR-2025-99',
+                    'Resolved that the Board hereby approves and authorizes GJ-2025-0000002.'
+                )
+                """
+            )
+            conn.commit()
+        # Stored row is still stale TIER_1_PROVEN, but export_dossier must render fresh FAIL / TIER_3
+        assert eng.get_dossier("alice-wire").confidence_tier == ConfidenceTier.TIER_1_PROVEN
+        md = eng.export_dossier("alice-wire")
+        assert "`TIER_3_CIRCUMSTANTIAL`" in md
+        assert "`TIER_1_PROVEN`" not in md
+        assert "**Gate 2 — Exoneration Check (`gate_exoneration_checked`):** FAIL —" in md
+
+
+
+
 

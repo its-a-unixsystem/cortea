@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
-from cortea import attribution, db
+from cortea import attribution, db, static_controls
 from cortea.models import (
     ActorSuspect,
     ClusterKind,
@@ -365,17 +365,6 @@ def rollup_and_cluster(
     suspect_rows: list[tuple[Any, ...]] = []
     candidate_pids = sorted(set(actor_entries.keys()) | set(doc_level_exceptions.keys()))
 
-    # Precompute peer flagged rates by role for peer-normalized diagnostics.
-    role_flag_rates: dict[str, list[float]] = defaultdict(list)
-    for pid in candidate_pids:
-        if pid not in staff_by_pid:
-            continue
-        tot_vol = len(actor_entry_sets.get(pid, ()))
-        if tot_vol > 0:
-            role_flag_rates[staff_by_pid[pid].role_code].append(
-                len(actor_entries.get(pid, ())) / tot_vol
-            )
-
     for pid in candidate_pids:
         member = staff_by_pid.get(pid)
         if member is None:
@@ -614,14 +603,21 @@ def rollup_and_cluster(
             label = entry.extracted_party or entry.matched_supplier_id or entry.extracted_party_norm or "Unknown"
             rapid_groups[label].append((en, res, entry))
 
+    raw_source_actions = (
+        config.get("source_actions") or static_controls.DEFAULT_CONFIG["source_actions"]
+    )
+    source_actions = {_words(k): str(v).strip().lower() for k, v in raw_source_actions.items()}
+
+    def _source_action(source: str) -> str:
+        key = _words(source)
+        return source_actions.get(key, key)
+
     rapid_emitted = 0
     for sup_label, items in sorted(
         rapid_groups.items(),
         key=lambda kv: (-len(kv[1]), -sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
     ):
-        ap_count = sum(
-            1 for _, _, je in items if _words(je.source) in {"accounts payable", "ap", "supplier invoices", "vendor invoices"}
-        )
+        ap_count = sum(1 for _, _, je in items if _source_action(je.source) == "supplier_invoice")
         max_s = max(x[1].final_score for x in items)
         # Require repeated rapid-paid bills (>= 2 invoices) or multi-bucket synergy to suppress single-bill noise.
         if ap_count < 2 and max_s < 45.0:
@@ -738,7 +734,7 @@ def rollup_and_cluster(
             or "B2_SPLIT_EXPENSE_CLAIMS" in res.rule_codes
             or "B2_UNDER_EXPENSE_THRESHOLD" in res.rule_codes
             or (
-                _words(entry_map[en].source) in {"expense claims", "expense claim"}
+                _source_action(entry_map[en].source) == "expense_claim"
                 and res.final_score >= 30.0
             )
         )

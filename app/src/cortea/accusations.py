@@ -80,6 +80,106 @@ def _infer_status(response: Mapping[str, Any], *, default: str = "standing") -> 
     return default
 
 
+def _find_unexonerated_adjacent_bystanders(
+    conn: Connection[Any],
+    tables: set[str],
+    dossier: Dossier,
+    entries: Sequence[str],
+    docs: Sequence[str],
+) -> list[tuple[str, str, tuple[str, ...]]]:
+    """Return un-exonerated Preparer Trap / Declared Look-Alike actors linked to cited entries."""
+    if "actor_suspects" not in tables:
+        return []
+
+    bystanders: dict[str, tuple[str, str, tuple[str, ...]]] = {}
+    for aid, name, is_trap, is_declared in conn.execute(
+        """
+        SELECT actor_id, name, preparer_trap_likely, declared_interest
+        FROM actor_suspects
+        WHERE preparer_trap_likely = TRUE OR declared_interest = TRUE
+        """
+    ).fetchall():
+        aid_str = str(aid or "").strip()
+        if not aid_str:
+            continue
+        labels: list[str] = []
+        if bool(is_trap):
+            labels.append("Preparer Trap")
+        if bool(is_declared):
+            labels.append("Declared Look-Alike")
+        bystanders[aid_str.lower()] = (aid_str, str(name or aid_str), tuple(labels))
+
+    if not bystanders:
+        return []
+
+    alias_to_pid: dict[str, str] = {}
+    if "staff" in tables:
+        for pid, emp_no in conn.execute("SELECT person_id, employee_no FROM staff").fetchall():
+            pid_low = str(pid or "").strip().lower()
+            if not pid_low:
+                continue
+            alias_to_pid[pid_low] = pid_low
+            emp_low = str(emp_no or "").strip().lower()
+            if emp_low:
+                alias_to_pid[emp_low] = pid_low
+
+    def _canon(raw: str | None) -> str | None:
+        cleaned = str(raw or "").strip().lower()
+        if not cleaned or cleaned == "-":
+            return None
+        return alias_to_pid.get(cleaned, cleaned)
+
+    accused_keys: set[str] = set()
+    emp_key = _canon(dossier.employee_id)
+    if emp_key:
+        accused_keys.add(emp_key)
+    accused_keys.add(dossier.employee_id.strip().lower())
+
+    exonerated_keys: set[str] = set()
+    for ex_id, _ in dossier.exonerated_actors:
+        raw_low = str(ex_id or "").strip().lower()
+        if raw_low:
+            exonerated_keys.add(raw_low)
+            mapped = _canon(raw_low)
+            if mapped:
+                exonerated_keys.add(mapped)
+
+    linked_keys: set[str] = set()
+    if entries and "journal_entries" in tables:
+        for prep_id, appr_id, ext_emp, ext_sr in conn.execute(
+            """
+            SELECT preparer_id, approver_id, extracted_emp_no, extracted_sr_no
+            FROM journal_entries
+            WHERE entry_number = ANY(%s)
+            """,
+            (list(entries),),
+        ).fetchall():
+            for raw_actor in (prep_id, appr_id, ext_emp, ext_sr):
+                key = _canon(raw_actor)
+                if key:
+                    linked_keys.add(key)
+
+    if (entries or docs) and "pbc_document_actors" in tables:
+        for (aid,) in conn.execute(
+            """
+            SELECT DISTINCT actor_id
+            FROM pbc_document_actors
+            WHERE actor_id IS NOT NULL
+              AND (entry_number = ANY(%s) OR document_id = ANY(%s))
+            """,
+            (list(entries), list(docs)),
+        ).fetchall():
+            key = _canon(aid)
+            if key:
+                linked_keys.add(key)
+
+    missing: list[tuple[str, str, tuple[str, ...]]] = []
+    for key in sorted(linked_keys):
+        if key in bystanders and key not in accused_keys and key not in exonerated_keys:
+            missing.append(bystanders[key])
+    return missing
+
+
 def _validate_dossier_for_accusation(
     conn: Connection[Any],
     schema_name: str,
@@ -187,6 +287,20 @@ def _validate_dossier_for_accusation(
             "failed Gate 2 (gate_exoneration_checked is False)."
         )
 
+    unexonerated = _find_unexonerated_adjacent_bystanders(conn, tables, dossier, entries, docs)
+    if unexonerated:
+        summary = ", ".join(
+            f"{aid} ({aname}: {'/'.join(labels)})" for aid, aname, labels in unexonerated
+        )
+        first_aid = unexonerated[0][0]
+        raise ValueError(
+            f"Blocked from submitting Accusation for {dossier.slug!r}: failed Gate 3 "
+            f"(adjacent innocent bystander(s) linked to cited Journal Entries have not been "
+            f"exonerated: {summary}). Run "
+            f"'cortea dossier exonerate {dossier.slug} --actor-id {first_aid} --reason \"...\"' "
+            "before submitting."
+        )
+
     return {
         "name": name,
         "employee_id": employee_id,
@@ -211,7 +325,7 @@ def submit_accusation(
             "Re-run with --confirm (confirm=True)."
         )
 
-    dossier = dossiers.get_dossier(conn, schema_name, slug)
+    dossier = dossiers.refresh_dossier_gates(conn, schema_name, slug)
     tables = db.existing_tables(conn, schema_name)
     payload = _validate_dossier_for_accusation(conn, schema_name, tables, dossier)
 
@@ -392,52 +506,52 @@ def withdraw_accusation(
 
     if db.schema_exists(conn, schema_name):
         db.set_search_path(conn, schema_name)
+        ensure_accusations_table(conn)
         tables = db.existing_tables(conn, schema_name)
-        if "accusations" in tables:
-            row = conn.execute(
+        row = conn.execute(
+            """
+            SELECT dossier_slug, actor_name, employee_id, response_json
+            FROM accusations
+            WHERE accusation_id = %s
+            """,
+            (safe_id,),
+        ).fetchone()
+        if row is not None:
+            dossier_slug = str(row[0]) if row[0] is not None else None
+            if not actor_name:
+                actor_name = str(row[1] or "")
+            if not employee_id:
+                employee_id = str(row[2] or "")
+            merged_resp = dict(row[3] or {})
+            merged_resp.update(response)
+            merged_resp["status"] = status
+            conn.execute(
                 """
-                SELECT dossier_slug, actor_name, employee_id, response_json
-                FROM accusations
+                UPDATE accusations
+                SET status = %s,
+                    response_json = %s,
+                    withdrawn_at = now()
                 WHERE accusation_id = %s
                 """,
-                (safe_id,),
-            ).fetchone()
-            if row is not None:
-                dossier_slug = str(row[0]) if row[0] is not None else None
-                if not actor_name:
-                    actor_name = str(row[1] or "")
-                if not employee_id:
-                    employee_id = str(row[2] or "")
-                merged_resp = dict(row[3] or {})
-                merged_resp.update(response)
-                merged_resp["status"] = status
-                conn.execute(
-                    """
-                    UPDATE accusations
-                    SET status = %s,
-                        response_json = %s,
-                        withdrawn_at = now()
-                    WHERE accusation_id = %s
-                    """,
-                    (status, Jsonb(merged_resp), safe_id),
+                (status, Jsonb(merged_resp), safe_id),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO accusations (
+                    accusation_id, dossier_slug, dataset, actor_name, employee_id,
+                    status, payload_json, response_json, withdrawn_at
                 )
-            else:
-                conn.execute(
-                    """
-                    INSERT INTO accusations (
-                        accusation_id, dossier_slug, dataset, actor_name, employee_id,
-                        status, payload_json, response_json, withdrawn_at
-                    )
-                    VALUES (%s, NULL, %s, %s, %s, %s, '{}'::jsonb, %s, now())
-                    """,
-                    (safe_id, schema_name, actor_name, employee_id, status, Jsonb(response)),
-                )
-            if dossier_slug is not None and "dossiers" in tables:
-                conn.execute(
-                    "UPDATE dossiers SET state = %s, updated_at = now() WHERE slug = %s",
-                    (DossierState.WITHDRAWN.value, dossier_slug),
-                )
-            conn.commit()
+                VALUES (%s, NULL, %s, %s, %s, %s, '{}'::jsonb, %s, now())
+                """,
+                (safe_id, schema_name, actor_name, employee_id, status, Jsonb(response)),
+            )
+        if dossier_slug is not None and "dossiers" in tables:
+            conn.execute(
+                "UPDATE dossiers SET state = %s, updated_at = now() WHERE slug = %s",
+                (DossierState.WITHDRAWN.value, dossier_slug),
+            )
+        conn.commit()
 
     metadata: dict[str, Any] = dict(response)
     if dossier_slug is not None:
@@ -553,11 +667,11 @@ def evaluate_score(
             continue
         resp = local["response_json"]
         slug = local["dossier_slug"]
-        tier = (
-            dossier_tiers.get(slug)
-            if slug
-            else (str(resp["confidence_tier"]) if resp.get("confidence_tier") else None)
-        )
+        tier = None
+        if slug and slug in dossier_tiers:
+            tier = dossier_tiers[slug]
+        elif resp.get("confidence_tier"):
+            tier = str(resp["confidence_tier"])
         payload_entries = local["payload_json"].get("entry_numbers", [])
         payload_docs = local["payload_json"].get("document_ids", [])
         # Local rows absent from a final-mode remote standing list are treated as withdrawn.

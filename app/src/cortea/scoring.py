@@ -162,7 +162,12 @@ _SHRINKAGE_MEMO_RE = re.compile(
 _CREDIT_NOTE_RE = re.compile(r"\b(credit\s+note|sales\s+return|return\s+credit)\b", re.IGNORECASE)
 _RECLASS_RE = re.compile(r"^\s*reclass\b", re.IGNORECASE)
 _WIRE_EXCLUDED_RE = re.compile(
-    r"(?:payroll\s+withholdings|sales\s+tax|property\s+tax|\bpremium\s+POL-)",
+    r"(?:payroll\s+withholdings|sales\s+tax|property\s+tax)",
+    re.IGNORECASE,
+)
+_INSURANCE_MEMO_RE = re.compile(r"\b(?:insurance|premium|policy)\b", re.IGNORECASE)
+_INSURANCE_WIRE_RE = re.compile(
+    r"(?:\binsurance\b.*\bpremium\b|\bpremium\b.*\bpolicy\b)",
     re.IGNORECASE,
 )
 _WORDS_RE = re.compile(r"[^a-z0-9]+")
@@ -400,7 +405,51 @@ def _load_account_sets(
         sets[effective].add(code)
         if _SHRINKAGE_ACCT_RE.search(f"{code} {name}"):
             sets["SHRINKAGE"].add(code)
+        if "insurance" in f"{code} {name}".lower():
+            sets["INSURANCE"].add(code)
     return sets
+
+
+def _load_insurance_policy_ids(conn: Connection[Any]) -> set[str]:
+    """Load policy identifiers from insurance company_documents regardless of filename prefix."""
+    row = conn.execute(
+        "SELECT to_regclass(format('%I.company_documents', current_schema())) IS NOT NULL"
+    ).fetchone()
+    if row is None or not row[0]:
+        return set()
+    policy_ids: set[str] = set()
+    for (subj_ids,) in conn.execute(
+        """
+        SELECT subject_ids
+        FROM company_documents
+        WHERE lower(coalesce(doc_kind, '')) LIKE '%%insurance%%'
+          AND subject_ids IS NOT NULL
+        """
+    ):
+        for token in str(subj_ids).split("|"):
+            cleaned = token.strip().lower()
+            if len(cleaned) >= 4:
+                policy_ids.add(cleaned)
+    return policy_ids
+
+
+def _is_insurance_premium_entry(
+    entry: EntryRecord,
+    insurance_accounts: set[str],
+    insurance_policy_ids: set[str],
+) -> bool:
+    """Return True when an entry matches an ingested insurance policy or insurance premium."""
+    memo_low = entry.memo.lower()
+    doc_low = entry.document_number.lower()
+    if any(pid in memo_low or pid in doc_low for pid in insurance_policy_ids):
+        return True
+    if (
+        insurance_accounts
+        and bool(set(entry.debit_accounts) & insurance_accounts)
+        and _INSURANCE_MEMO_RE.search(entry.memo)
+    ):
+        return True
+    return bool(_INSURANCE_WIRE_RE.search(entry.memo))
 
 
 def _load_staff_and_limits(
@@ -521,6 +570,8 @@ def score_entries(
     rev_accounts = account_sets.get("REVENUE", set())
     inv_accounts = account_sets.get("INVENTORY", set())
     shrinkage_accounts = account_sets.get("SHRINKAGE", set())
+    insurance_accounts = account_sets.get("INSURANCE", set())
+    insurance_policy_ids = _load_insurance_policy_ids(conn)
     emp_to_pid, pid_limits, pid_roles = _load_staff_and_limits(conn, config)
     has_staff = bool(pid_roles)
 
@@ -644,7 +695,12 @@ def score_entries(
             continue
         credits_cash = bool(set(entry.credit_accounts) & cash_accounts) if cash_accounts else False
         is_wire = bool(wire_memo_re.search(entry.memo) or wire_doc_re.search(entry.document_number))
-        if credits_cash and is_wire and not _WIRE_EXCLUDED_RE.search(entry.memo):
+        if (
+            credits_cash
+            and is_wire
+            and not _WIRE_EXCLUDED_RE.search(entry.memo)
+            and not _is_insurance_premium_entry(entry, insurance_accounts, insurance_policy_ids)
+        ):
             add_signal(
                 entry.entry_number,
                 RuleBucket.B2_CONCEALMENT,
@@ -1225,7 +1281,7 @@ def score_entries(
             and round_mult > 0
             and entry.total_debit_cents >= round_min
             and entry.total_debit_cents % round_mult == 0
-            and "POL-" not in entry.memo.upper()
+            and not _is_insurance_premium_entry(entry, insurance_accounts, insurance_policy_ids)
         ):
             add_signal(
                 entry.entry_number,

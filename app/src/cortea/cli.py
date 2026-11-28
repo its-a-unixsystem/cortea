@@ -36,6 +36,7 @@ Four-Stage Workflow (zero code changes across datasets):
     cortea --dataset practice query "SELECT source, COUNT(*) FROM journal_entries GROUP BY 1" --json
     cortea --dataset practice rules set-config expense_receipt_cap_cents 7500 --json
     cortea --dataset practice rules add-sql --code CUSTOM_CAP --bucket B1_CONTROL --points 35 --severity HIGH --sql "SELECT ..." --json
+    cortea --dataset practice rules run --json
 
   Stage 4 - Blaming, Guarded PBC API & Score Evaluation (Chat Agent):
     cortea --dataset practice clusters --json
@@ -69,6 +70,22 @@ def _to_jsonable(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_to_jsonable(item) for item in value]
     return value
+
+
+def _attach_json_flag_recursively(parser: argparse.ArgumentParser) -> None:
+    """Attach trailing --json to every subparser so `cortea <any-subcommand...> --json` works."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for subparser in action.choices.values():
+                if "--json" not in subparser._option_string_actions:
+                    subparser.add_argument(
+                        "--json",
+                        action="store_true",
+                        dest="json_output",
+                        default=argparse.SUPPRESS,
+                        help="Emit deterministic machine-readable JSON envelope on stdout.",
+                    )
+                _attach_json_flag_recursively(subparser)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -148,7 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # Stage 2: Static Rules
-    detect_parser = subparsers.add_parser(
+    subparsers.add_parser(
         "detect",
         help="Stage 2: Run offline Static Rules and store findings.",
     )
@@ -197,22 +214,13 @@ def build_parser() -> argparse.ArgumentParser:
     query_parser.add_argument("sql", help="Read-only SELECT or WITH SQL statement.")
     query_parser.add_argument("--limit", type=int, default=200, help="Maximum rows returned (default: 200).")
 
-    for discovery_parser in (schema_parser, docs_list, docs_search, docs_show, query_parser):
-        discovery_parser.add_argument(
-            "--json",
-            action="store_true",
-            dest="json_output",
-            default=argparse.SUPPRESS,
-            help="Emit deterministic machine-readable JSON envelope on stdout.",
-        )
-
     rules_parser = subparsers.add_parser(
         "rules",
-        help="Stage 3 (Discovery Agent): View or register live rule_config parameters and SQL Dynamic Rules.",
+        help="Stage 3 (Discovery Agent): View, register, or run live rule_config parameters and SQL Dynamic Rules.",
     )
     rules_sub = rules_parser.add_subparsers(dest="rules_command", required=True)
 
-    rules_list = rules_sub.add_parser("list", help="List active rule_config overrides and Dynamic Rules.")
+    rules_sub.add_parser("list", help="List active rule_config overrides and Dynamic Rules.")
 
     rules_set_cfg = rules_sub.add_parser(
         "set-config",
@@ -249,17 +257,13 @@ def build_parser() -> argparse.ArgumentParser:
     rules_disable = rules_sub.add_parser("disable", help="Disable a Dynamic Rule by code.")
     rules_disable.add_argument("code", help="Dynamic Rule code to disable.")
 
-    for rules_cmd_parser in (rules_list, rules_set_cfg, rules_add_sql, rules_disable):
-        rules_cmd_parser.add_argument(
-            "--json",
-            action="store_true",
-            dest="json_output",
-            default=argparse.SUPPRESS,
-            help="Emit deterministic machine-readable JSON envelope on stdout.",
-        )
+    rules_sub.add_parser(
+        "run",
+        help="Re-run Static Rules and enabled Dynamic Rules, refreshing findings, scores, suspects, and clusters.",
+    )
 
     # Stage 4: blaming, guarded PBC API & score evaluation (Chat Agent)
-    clusters_parser = subparsers.add_parser(
+    subparsers.add_parser(
         "clusters",
         help="Stage 4 (Chat Agent): List ranked Hypothesis Clusters.",
     )
@@ -301,7 +305,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Preview net new Metered Unit cost without making network requests.",
     )
 
-    usage_parser = subparsers.add_parser(
+    subparsers.add_parser(
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
@@ -310,21 +314,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stage 4 (Chat Agent): Inspect an Actor, Counterparty, Cluster, Entry, Record, or PBC Document.",
     )
     inspect_parser.add_argument("target", help="Identifier or path to inspect.")
-
-    for json_parser in (
-        detect_parser,
-        findings_parser,
-        clusters_parser,
-        sample_parser,
-        suspects_parser,
-        pbc_parser,
-        usage_parser,
-        inspect_parser,
-    ):
-        json_parser.add_argument(
-            "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
-            help="Emit deterministic machine-readable JSON envelope on stdout.",
-        )
 
     dossier_parser = subparsers.add_parser(
         "dossier",
@@ -374,22 +363,6 @@ def build_parser() -> argparse.ArgumentParser:
     dossier_export.add_argument("slug", help="Dossier slug.")
     dossier_export.add_argument("--output", type=Path, default=None, help="Output Markdown path.")
 
-    for dossier_cmd_parser in (
-        dossier_create,
-        dossier_update,
-        dossier_exonerate,
-        dossier_draft,
-        dossier_show,
-        dossier_export,
-    ):
-        dossier_cmd_parser.add_argument(
-            "--json",
-            action="store_true",
-            dest="json_output",
-            default=argparse.SUPPRESS,
-            help="Emit deterministic machine-readable JSON envelope on stdout.",
-        )
-
     accuse_parser = subparsers.add_parser(
         "accuse",
         help="Stage 4 (Chat Agent): Submit, list, or withdraw formal Accusations.",
@@ -404,7 +377,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Explicitly confirm outbound accusation submission.",
     )
 
-    accuse_list = accuse_sub.add_parser("list", help="List submitted or standing Accusations.")
+    accuse_sub.add_parser("list", help="List submitted or standing Accusations.")
 
     accuse_withdraw = accuse_sub.add_parser(
         "withdraw",
@@ -412,20 +385,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     accuse_withdraw.add_argument("accusation_id", help="Standing accusation_id to withdraw.")
 
-    eval_parser = subparsers.add_parser(
+    subparsers.add_parser(
         "eval",
         help="Stage 4 (Chat Agent): Evaluate Accusation score, confidence tiers, and Metered Unit efficiency.",
     )
 
-    for accuse_eval_parser in (accuse_submit, accuse_list, accuse_withdraw, eval_parser):
-        accuse_eval_parser.add_argument(
-            "--json",
-            action="store_true",
-            dest="json_output",
-            default=argparse.SUPPRESS,
-            help="Emit deterministic machine-readable JSON envelope on stdout.",
-        )
-
+    _attach_json_flag_recursively(parser)
     return parser
 
 
@@ -495,6 +460,8 @@ def _dispatch(args: argparse.Namespace, engine: InvestigationEngine) -> tuple[st
                     )
                 case "disable":
                     return "rules.disable", engine.disable_rule(args.code)
+                case "run":
+                    return "rules.run", engine.run_detection()
         case "clusters":
             return "clusters", engine.list_clusters()
         case "sample":

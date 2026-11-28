@@ -786,4 +786,67 @@ def test_practice_dataset_offline_scoring_clustering_and_sample_smoke(
         assert proposal.net_new_unit_cost == len(proposal.proposed_entry_numbers)
 
 
+def test_scoring_excludes_insurance_policies_regardless_of_prefix(
+    ephemeral_pg_config: AppConfig,
+) -> None:
+    """Insurance policy wires are excluded via doc_kind/general matching, not hardcoded 'POL-' prefix."""
+    cfg = ephemeral_pg_config
+    assert cfg.ledger_path is not None and cfg.records_dir is not None
+
+    recs = _base_records()
+    entries = [
+        _ledger_entry(
+            1,
+            "General",
+            "Wire payment - Nordic Assurance Corp COV-884422 2025-03",
+            date="03/10/2025",
+            doc="WIRE-INS-01",
+            preparer=("Ana Controller", "p-00001"),
+            approver=("Bea Executive", "p-00002"),
+            accounts=("6000 General expense", "1000 Cash"),
+            amount="5000.00",
+        ),
+        _ledger_entry(
+            2,
+            "General",
+            "Wire payment - Alpha Services LLC advisory fee",
+            date="03/11/2025",
+            doc="WIRE-ORD-02",
+            preparer=("Ana Controller", "p-00001"),
+            approver=("Bea Executive", "p-00002"),
+            accounts=("6000 General expense", "1000 Cash"),
+            amount="5000.00",
+        ),
+    ]
+    write_ledger(cfg.ledger_path, [line for entry in entries for line in entry])
+    index_lines = ["path,kind,subject ids,title\n"]
+    for (filename, kind), content in recs.items():
+        index_lines.append(f"{filename},{kind},all,{kind}\n")
+        write_text(cfg.records_dir / filename, content)
+    index_lines.append(
+        "insurance_policy/COV-884422.html,insurance_policy,COV-884422,Commercial Coverage Schedule\n"
+    )
+    write_text(
+        cfg.records_dir / "insurance_policy/COV-884422.html",
+        "<html><body><h1>Coverage COV-884422</h1><p>Insurer: Nordic Assurance Corp</p></body></html>",
+    )
+    write_text(cfg.records_dir / "index.csv", "".join(index_lines))
+
+    engine = InvestigationEngine(cfg, gateway=FakeAuditClueAdapter())
+    engine.ingest()
+    engine.run_detection()
+
+    with db.connect(cfg) as conn:
+        db.set_search_path(conn, cfg.dataset)
+        sigs = {
+            (str(en), str(rc))
+            for en, rc in conn.execute("SELECT entry_number, rule_code FROM entry_risk_signals")
+        }
+    assert ("GJ-2025-0000001", "B2_DIRECT_GL_WIRE_BYPASS") not in sigs
+    assert ("GJ-2025-0000001", "B3_ROUND_THOUSAND_MANUAL") not in sigs
+    assert ("GJ-2025-0000002", "B2_DIRECT_GL_WIRE_BYPASS") in sigs
+    assert ("GJ-2025-0000002", "B3_ROUND_THOUSAND_MANUAL") in sigs
+
+
+
 
