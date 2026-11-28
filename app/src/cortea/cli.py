@@ -5,11 +5,14 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import zipfile
 from collections.abc import Sequence
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
+import httpx
+import psycopg
 from rich.console import Console
 
 from cortea.config import load_config
@@ -144,14 +147,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stage 1: Run structural, double-entry balance, sequence, and cutoff sanity checks.",
     )
 
-    # Stage 2: static rules (+ dynamic rules execution)
-    subparsers.add_parser(
+    # Stage 2: Static Rules
+    detect_parser = subparsers.add_parser(
         "detect",
-        help="Stage 2: Run Static Rules, active Dynamic Rules, 3-bucket scoring, and clustering.",
+        help="Stage 2: Run offline Static Rules and store findings.",
     )
     findings_parser = subparsers.add_parser(
         "findings",
-        help="Stage 2: List persisted Static Rule and Dynamic Rule findings.",
+        help="Stage 2: List persisted findings, optionally filtered by severity.",
     )
     findings_parser.add_argument(
         "--severity",
@@ -193,6 +196,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     query_parser.add_argument("sql", help="Read-only SELECT or WITH SQL statement.")
     query_parser.add_argument("--limit", type=int, default=200, help="Maximum rows returned (default: 200).")
+
+    for discovery_parser in (schema_parser, docs_list, docs_search, docs_show, query_parser):
+        discovery_parser.add_argument(
+            "--json",
+            action="store_true",
+            dest="json_output",
+            default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
 
     rules_parser = subparsers.add_parser(
         "rules",
@@ -280,10 +292,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Preview net new Metered Unit cost without making network requests.",
     )
 
-    subparsers.add_parser(
+    usage_parser = subparsers.add_parser(
         "usage",
         help="Stage 4 (Chat Agent): Show Metered Unit usage and local PBC vault cache counts.",
     )
+    for json_parser in (detect_parser, findings_parser, pbc_parser, usage_parser):
+        json_parser.add_argument(
+            "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
 
     inspect_parser = subparsers.add_parser(
         "inspect",
@@ -531,21 +548,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             err_console.print(f"[yellow]Not implemented:[/yellow] {msg}")
         return 2
-    except ValueError as exc:
+    except (
+        ValueError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        zipfile.BadZipFile,
+        httpx.HTTPError,
+        psycopg.Error,
+    ) as exc:
         msg = config.redact_secrets(str(exc))
+        err_type = type(exc).__name__
         if args.json_output:
             print(
                 json.dumps(
                     {
                         "ok": False,
                         "dataset": config.dataset,
-                        "error": {"type": "ValueError", "message": msg},
+                        "error": {"type": err_type, "message": msg},
                     }
                 ),
                 file=err_console.file,
             )
         else:
-            err_console.print(f"[red]Error:[/red] {msg}")
+            err_console.print(f"[red]Error ({err_type}):[/red] {msg}")
         return 1
 
     if args.json_output:

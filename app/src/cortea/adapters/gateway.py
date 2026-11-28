@@ -1,14 +1,110 @@
-"""Audit Clue remote API gateway seam and adapter skeletons."""
+"""Audit Clue remote API gateway and offline test adapter."""
 
 from __future__ import annotations
 
+import copy
+import hashlib
+import math
+import re
+import threading
+from collections import deque
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol, runtime_checkable
+
+import httpx
+
+_ALLOWED_DATASET_ARTIFACTS = frozenset({"ledger.csv", "records.zip"})
+
+
+class GatewayError(RuntimeError):
+    """Base error raised by AuditClueGateway implementations."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        error_code: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_code = error_code
+
+
+class PbcTooBroadError(GatewayError):
+    """Raised on HTTP 422 `too_broad` PBC responses (free; triggers automatic batch bisection)."""
+
+    def __init__(self, message: str = "PBC request batch is too broad (422 too_broad).") -> None:
+        super().__init__(message, status_code=422, error_code="too_broad")
+
+
+class GatewayRetryableError(GatewayError):
+    """Raised on transient HTTP 429/503 responses carrying an optional Retry-After delay."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code, error_code="retryable")
+        self.retry_after = retry_after
+
+
+def _validate_dataset_artifact(artifact: str) -> str:
+    if artifact not in _ALLOWED_DATASET_ARTIFACTS:
+        raise ValueError(
+            f"Unsupported dataset artifact {artifact!r}: expected one of "
+            f"{sorted(_ALLOWED_DATASET_ARTIFACTS)}."
+        )
+    return artifact
+
+
+def _validate_document_id(document_id: str) -> str:
+    cleaned = document_id.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", cleaned) or ".." in cleaned:
+        raise ValueError(f"Invalid document_id {document_id!r}.")
+    return cleaned
+
+
+def _parse_retry_after(header_value: str | None) -> float | None:
+    if not header_value:
+        return None
+    raw = header_value.strip()
+    if not raw:
+        return None
+    try:
+        seconds = float(raw)
+        return max(0.0, seconds) if math.isfinite(seconds) else None
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return max(0.0, (dt - datetime.now(UTC)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_too_broad_response(response: httpx.Response) -> bool:
+    if response.status_code != 422:
+        return False
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    return isinstance(payload, Mapping) and payload.get("reason") == "too_broad"
 
 
 @runtime_checkable
 class AuditClueGateway(Protocol):
     """External seam for remote Audit Clue endpoints."""
+
+    pbc_batch_size: int
 
     def request_pbc(
         self,
@@ -45,12 +141,64 @@ class AuditClueGateway(Protocol):
         ...
 
 
-class HttpAuditClueAdapter:
-    """Production HTTP adapter skeleton for the Audit Clue server."""
+def _url_origin(url: httpx.URL) -> tuple[str, str, int | None]:
+    scheme = url.scheme.lower()
+    host = (url.host or "").lower()
+    port = url.port
+    if port is None:
+        if scheme == "http":
+            port = 80
+        elif scheme == "https":
+            port = 443
+    return scheme, host, port
 
-    def __init__(self, *, base_url: str, bearer_token: str | None = None) -> None:
-        self.base_url = base_url
+
+class HttpAuditClueAdapter:
+    """Production HTTP adapter for the Audit Clue server."""
+
+    # The published response contains a flat document list without per-entry provenance.
+    pbc_batch_size = 1
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        bearer_token: str | None = None,
+        transport: httpx.BaseTransport | None = None,
+        timeout: float = 120.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self._allowed_origin = _url_origin(httpx.URL(self.base_url))
         self._bearer_token = bearer_token
+        self._transport = transport
+        self._timeout = timeout
+
+    def _headers(self) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if self._bearer_token:
+            headers["Authorization"] = f"Bearer {self._bearer_token}"
+        return headers
+
+    def _redact(self, message: str) -> str:
+        if self._bearer_token:
+            return message.replace(self._bearer_token, "***REDACTED***")
+        return message
+
+    def _validate_request_origin(self, request: httpx.Request) -> None:
+        if _url_origin(request.url) != self._allowed_origin:
+            raise GatewayError(
+                f"Refusing redirect to unapproved origin/scheme: {self._redact(str(request.url))}"
+            )
+
+    def _make_client(self) -> httpx.Client:
+        return httpx.Client(
+            base_url=self.base_url,
+            headers=self._headers(),
+            transport=self._transport,
+            timeout=self._timeout,
+            follow_redirects=True,
+            event_hooks={"request": [self._validate_request_origin]},
+        )
 
     def request_pbc(
         self,
@@ -59,18 +207,154 @@ class HttpAuditClueAdapter:
         *,
         idempotency_key: str,
     ) -> Mapping[str, Any]:
-        raise NotImplementedError("HttpAuditClueAdapter.request_pbc is not implemented yet.")
+        entries = list(entry_numbers)
+        if not entries or len(entries) > 3:
+            raise ValueError(
+                f"PBC request batch must contain between 1 and 3 entries (got {len(entries)})."
+            )
+        url_path = f"/api/{dataset}/pbc"
+        try:
+            with self._make_client() as client:
+                response = client.post(
+                    url_path,
+                    json={"transaction_ids": entries},
+                    headers={"Idempotency-Key": idempotency_key},
+                )
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error requesting PBC for dataset {dataset!r}: {self._redact(str(exc))}"
+            ) from None
+
+        retry_after_header = response.headers.get("Retry-After")
+        if response.status_code in {429, 503} or (
+            response.status_code == 409 and retry_after_header is not None
+        ):
+            retry_after = _parse_retry_after(retry_after_header)
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} requesting PBC for dataset {dataset!r}: "
+                f"{detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if _is_too_broad_response(response):
+            detail = self._redact(response.text).strip()[:300]
+            raise PbcTooBroadError(
+                f"PBC batch too broad (HTTP 422) for dataset {dataset!r}: {detail}"
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to request PBC for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise GatewayError(
+                f"Invalid JSON response from PBC endpoint for dataset {dataset!r}."
+            ) from None
+        if not isinstance(data, Mapping):
+            raise GatewayError(
+                f"Unexpected non-object JSON payload from PBC endpoint for dataset {dataset!r}."
+            )
+        if data.get("status") == "ready" and isinstance(data.get("documents"), list):
+            for document in data["documents"]:
+                if not isinstance(document, Mapping):
+                    raise GatewayError("Invalid document metadata in PBC response.")
+                doc_id = _validate_document_id(str(document.get("document_id", "")))
+                if document.get("download_path") != f"/api/{dataset}/documents/{doc_id}":
+                    raise GatewayError("Invalid download_path in PBC response.")
+        return data
 
     def download_document(self, dataset: str, document_id: str) -> tuple[bytes, Mapping[str, str]]:
-        raise NotImplementedError("HttpAuditClueAdapter.download_document is not implemented yet.")
+        safe_doc_id = _validate_document_id(document_id)
+        url_path = f"/api/{dataset}/documents/{safe_doc_id}"
+        try:
+            with self._make_client() as client:
+                response = client.get(url_path)
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error downloading PBC document {safe_doc_id!r} for dataset {dataset!r}: "
+                f"{self._redact(str(exc))}"
+            ) from None
+
+        if response.status_code in {429, 503}:
+            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} downloading document {safe_doc_id!r}: "
+                f"{detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to download PBC document {safe_doc_id!r} for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        return response.content, dict(response.headers)
 
     def download_dataset_archive(self, dataset: str, artifact: str) -> bytes:
-        raise NotImplementedError(
-            "HttpAuditClueAdapter.download_dataset_archive is not implemented yet."
-        )
+        safe_artifact = _validate_dataset_artifact(artifact)
+        url_path = f"/api/{dataset}/{safe_artifact}"
+        try:
+            with self._make_client() as client:
+                response = client.get(url_path)
+                response.raise_for_status()
+                return response.content
+        except httpx.HTTPStatusError as exc:
+            detail = self._redact(exc.response.text).strip()[:300]
+            raise RuntimeError(
+                f"Failed to download {safe_artifact} for dataset {dataset!r}: "
+                f"HTTP {exc.response.status_code} ({detail})"
+            ) from None
+        except httpx.HTTPError as exc:
+            raise RuntimeError(
+                f"HTTP error downloading {safe_artifact} for dataset {dataset!r}: "
+                f"{self._redact(str(exc))}"
+            ) from None
 
     def get_usage(self, dataset: str) -> Mapping[str, Any]:
-        raise NotImplementedError("HttpAuditClueAdapter.get_usage is not implemented yet.")
+        url_path = f"/api/{dataset}/usage"
+        try:
+            with self._make_client() as client:
+                response = client.get(url_path)
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error fetching usage for dataset {dataset!r}: {self._redact(str(exc))}"
+            ) from None
+
+        if response.status_code in {429, 503}:
+            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} fetching usage for dataset {dataset!r}: "
+                f"{detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to fetch usage for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise GatewayError(
+                f"Invalid JSON response from usage endpoint for dataset {dataset!r}."
+            ) from None
+        if not isinstance(data, Mapping):
+            raise GatewayError(
+                f"Unexpected non-object JSON payload from usage endpoint for dataset {dataset!r}."
+            )
+        return data
 
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         raise NotImplementedError("HttpAuditClueAdapter.submit_accusation is not implemented yet.")
@@ -85,7 +369,53 @@ class HttpAuditClueAdapter:
 
 
 class FakeAuditClueAdapter:
-    """In-memory test adapter skeleton for offline verification."""
+    """In-memory test adapter for offline verification."""
+
+    pbc_batch_size = 3
+
+    def __init__(
+        self,
+        *,
+        dataset_archives: Mapping[tuple[str, str], bytes] | None = None,
+        pbc_grants: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+        pbc_statuses: Mapping[str, str] | None = None,
+        documents: Mapping[str, tuple[bytes, Mapping[str, str]] | bytes] | None = None,
+        too_broad_batches: Sequence[Sequence[str]] | None = None,
+        too_broad_max_batch_size: int | None = None,
+        transient_failures: Sequence[tuple[int, float | None]] | None = None,
+        units_limit: int | None = None,
+        initial_units_used: int = 0,
+    ) -> None:
+        self._lock = threading.Lock()
+        self._dataset_archives: dict[tuple[str, str], bytes] = dict(dataset_archives or {})
+        self._pbc_grants: dict[str, list[dict[str, Any]]] = {
+            k: [dict(d) for d in v] for k, v in (pbc_grants or {}).items()
+        }
+        self._pbc_statuses: dict[str, str] = dict(pbc_statuses or {})
+        self._documents: dict[str, tuple[bytes, dict[str, str]]] = {}
+        for doc_id, val in (documents or {}).items():
+            if isinstance(val, tuple):
+                raw_bytes, raw_headers = val
+                self._documents[doc_id] = (raw_bytes, dict(raw_headers))
+            else:
+                digest = hashlib.sha256(val).hexdigest()
+                self._documents[doc_id] = (val, {"X-Content-SHA256": digest})
+
+        self._too_broad_batches: set[frozenset[str]] = {
+            frozenset(b) for b in (too_broad_batches or ())
+        }
+        self._too_broad_max_batch_size = too_broad_max_batch_size
+        self._transient_failures: deque[tuple[int, float | None]] = deque(
+            transient_failures or ()
+        )
+        self._units_limit = units_limit
+        self._initial_units_used = initial_units_used
+        self._units_used_by_dataset: dict[str, int] = {}
+        self._idempotency_responses: dict[tuple[str, str], dict[str, Any]] = {}
+
+        self.downloaded_archives: list[tuple[str, str]] = []
+        self.pbc_requests: list[dict[str, Any]] = []
+        self.downloaded_documents: list[tuple[str, str]] = []
 
     def request_pbc(
         self,
@@ -94,18 +424,122 @@ class FakeAuditClueAdapter:
         *,
         idempotency_key: str,
     ) -> Mapping[str, Any]:
-        raise NotImplementedError("FakeAuditClueAdapter.request_pbc is not implemented yet.")
+        entries = list(entry_numbers)
+        if not entries or len(entries) > 3:
+            raise ValueError(
+                f"PBC request batch must contain between 1 and 3 entries (got {len(entries)})."
+            )
+        with self._lock:
+            if self._transient_failures:
+                status_code, retry_after = self._transient_failures.popleft()
+                self.pbc_requests.append(
+                    {
+                        "dataset": dataset,
+                        "entry_numbers": list(entries),
+                        "idempotency_key": idempotency_key,
+                        "outcome": f"http_{status_code}",
+                    }
+                )
+                raise GatewayRetryableError(
+                    f"Simulated transient HTTP {status_code} for dataset {dataset!r}",
+                    status_code=status_code,
+                    retry_after=retry_after,
+                )
+
+            if (
+                frozenset(entries) in self._too_broad_batches
+                or (
+                    self._too_broad_max_batch_size is not None
+                    and len(entries) > self._too_broad_max_batch_size
+                )
+            ):
+                self.pbc_requests.append(
+                    {
+                        "dataset": dataset,
+                        "entry_numbers": list(entries),
+                        "idempotency_key": idempotency_key,
+                        "outcome": "too_broad",
+                    }
+                )
+                raise PbcTooBroadError(
+                    f"Simulated 422 too_broad for batch {entries!r} in dataset {dataset!r}"
+                )
+
+            cache_key = (dataset, idempotency_key)
+            if cache_key in self._idempotency_responses:
+                self.pbc_requests.append(
+                    {
+                        "dataset": dataset,
+                        "entry_numbers": list(entries),
+                        "idempotency_key": idempotency_key,
+                        "outcome": "idempotent_replay",
+                    }
+                )
+                return copy.deepcopy(self._idempotency_responses[cache_key])
+
+            results: list[dict[str, Any]] = []
+            for entry_no in entries:
+                granted = self._pbc_grants.get(entry_no, [])
+                if granted:
+                    status = self._pbc_statuses.get(entry_no, "granted")
+                else:
+                    status = self._pbc_statuses.get(entry_no, "no_evidence")
+                results.append(
+                    {
+                        "entry_number": entry_no,
+                        "status": status,
+                        "documents": [dict(d) for d in granted],
+                    }
+                )
+
+            current_used = self._units_used_by_dataset.get(dataset, self._initial_units_used)
+            self._units_used_by_dataset[dataset] = current_used + len(entries)
+
+            payload: dict[str, Any] = {
+                "dataset": dataset,
+                "entries": results,
+                "units_charged": len(entries),
+            }
+            self._idempotency_responses[cache_key] = payload
+            self.pbc_requests.append(
+                {
+                    "dataset": dataset,
+                    "entry_numbers": list(entries),
+                    "idempotency_key": idempotency_key,
+                    "outcome": "ok",
+                }
+            )
+            return copy.deepcopy(payload)
 
     def download_document(self, dataset: str, document_id: str) -> tuple[bytes, Mapping[str, str]]:
-        raise NotImplementedError("FakeAuditClueAdapter.download_document is not implemented yet.")
+        with self._lock:
+            if document_id not in self._documents:
+                raise GatewayError(
+                    f"No fake document registered for document_id={document_id!r}",
+                    status_code=404,
+                )
+            content, headers = self._documents[document_id]
+            self.downloaded_documents.append((dataset, document_id))
+            return content, dict(headers)
 
     def download_dataset_archive(self, dataset: str, artifact: str) -> bytes:
-        raise NotImplementedError(
-            "FakeAuditClueAdapter.download_dataset_archive is not implemented yet."
-        )
+        safe_artifact = _validate_dataset_artifact(artifact)
+        key = (dataset, safe_artifact)
+        if key not in self._dataset_archives:
+            raise FileNotFoundError(
+                f"No fake archive registered for dataset={dataset!r}, artifact={safe_artifact!r}"
+            )
+        self.downloaded_archives.append(key)
+        return self._dataset_archives[key]
 
     def get_usage(self, dataset: str) -> Mapping[str, Any]:
-        raise NotImplementedError("FakeAuditClueAdapter.get_usage is not implemented yet.")
+        with self._lock:
+            used = self._units_used_by_dataset.get(dataset, self._initial_units_used)
+            return {
+                "dataset": dataset,
+                "units_used": used,
+                "units_limit": self._units_limit,
+            }
 
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         raise NotImplementedError("FakeAuditClueAdapter.submit_accusation is not implemented yet.")

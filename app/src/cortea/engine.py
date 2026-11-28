@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import io
+import os
+import shutil
+import tempfile
+import uuid
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from cortea import db, discovery, ledger, pbc, records, static_rules
 from cortea.adapters.briefing import LlmBriefingAdapter
-from cortea.adapters.gateway import AuditClueGateway
+from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
 from cortea.models import (
     AccusationResult,
@@ -58,11 +65,132 @@ class InvestigationEngine:
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
-        raise NotImplementedError("InvestigationEngine.get_status is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            if not db.schema_exists(conn, schema_name):
+                return DatasetStatus(dataset=schema_name, schema_exists=False)
+
+            tables = db.existing_tables(conn, schema_name)
+
+            def _count(tbl: str) -> int:
+                return db.table_row_count(conn, schema_name, tbl) if tbl in tables else 0
+
+            dynamic_tables_count = sum(1 for t in tables if t.startswith("rec_"))
+            return DatasetStatus(
+                dataset=schema_name,
+                schema_exists=True,
+                journal_entries_count=_count("journal_entries"),
+                journal_lines_count=_count("journal_lines"),
+                dynamic_tables_count=dynamic_tables_count,
+                company_documents_count=_count("company_documents"),
+                dynamic_rules_count=_count("dynamic_rules"),
+                findings_count=_count("findings"),
+                clusters_count=_count("hypothesis_clusters"),
+                cached_pbc_entries_count=_count("pbc_entry_cache"),
+                dossiers_count=_count("dossiers"),
+            )
 
     # -------------------------------------------------------------------------
     # Stage 1: Schema-Adaptive Ingest & Structural Sanity
     # -------------------------------------------------------------------------
+
+    def _get_gateway(self) -> AuditClueGateway:
+        if self.gateway is not None:
+            return self.gateway
+        return HttpAuditClueAdapter(
+            base_url=self.config.base_url,
+            bearer_token=self.config.bearer_token,
+        )
+
+    def _download_remote_dataset(
+        self,
+        *,
+        dataset: str,
+        target_ledger: Path,
+        target_records: Path,
+    ) -> None:
+        gateway = self._get_gateway()
+        ledger_bytes = gateway.download_dataset_archive(dataset, "ledger.csv")
+        records_zip_bytes = gateway.download_dataset_archive(dataset, "records.zip")
+
+        target_ledger.parent.mkdir(parents=True, exist_ok=True)
+        target_records.parent.mkdir(parents=True, exist_ok=True)
+
+        stage_ledger: Path | None = None
+        stage_records: Path | None = None
+        backup_ledger: Path | None = None
+        backup_records: Path | None = None
+        ledger_published = False
+        records_published = False
+
+        try:
+            fd, tmp_ledger = tempfile.mkstemp(
+                prefix=".ledger_stage_", dir=str(target_ledger.parent)
+            )
+            stage_ledger = Path(tmp_ledger)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(ledger_bytes)
+
+            stage_records = Path(
+                tempfile.mkdtemp(prefix=".records_stage_", dir=str(target_records.parent))
+            )
+            resolved_stage_root = stage_records.resolve()
+
+            with zipfile.ZipFile(io.BytesIO(records_zip_bytes)) as zf:
+                infos = [info for info in zf.infolist() if not info.is_dir()]
+                strip_records_prefix = bool(infos) and all(
+                    info.filename.startswith("records/") for info in infos
+                )
+                for info in infos:
+                    rel_name = (
+                        info.filename.removeprefix("records/")
+                        if strip_records_prefix
+                        else info.filename
+                    )
+                    if not rel_name:
+                        continue
+                    dest = (stage_records / rel_name).resolve()
+                    if not dest.is_relative_to(resolved_stage_root):
+                        raise ValueError(f"Unsafe path in records.zip archive: {info.filename!r}")
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(zf.read(info))
+
+            # Publish both artifacts together, restoring the previous pair if publication fails.
+            token = uuid.uuid4().hex[:12]
+            if target_ledger.exists():
+                backup_ledger = target_ledger.parent / f".ledger_bak_{token}"
+                os.replace(target_ledger, backup_ledger)
+            if target_records.exists():
+                backup_records = target_records.parent / f".records_bak_{token}"
+                os.rename(target_records, backup_records)
+
+            os.replace(stage_ledger, target_ledger)
+            ledger_published = True
+            stage_ledger = None
+
+            os.rename(stage_records, target_records)
+            records_published = True
+            stage_records = None
+        except Exception:
+            if records_published and target_records.exists():
+                shutil.rmtree(target_records, ignore_errors=True)
+            if backup_records is not None and backup_records.exists():
+                os.rename(backup_records, target_records)
+            if ledger_published and target_ledger.exists():
+                target_ledger.unlink(missing_ok=True)
+            if backup_ledger is not None and backup_ledger.exists():
+                os.replace(backup_ledger, target_ledger)
+            raise
+        else:
+            if backup_ledger is not None and backup_ledger.exists():
+                backup_ledger.unlink(missing_ok=True)
+            if backup_records is not None and backup_records.exists():
+                shutil.rmtree(backup_records, ignore_errors=True)
+        finally:
+            if stage_ledger is not None and stage_ledger.exists():
+                stage_ledger.unlink(missing_ok=True)
+            if stage_records is not None and stage_records.exists():
+                shutil.rmtree(stage_records, ignore_errors=True)
 
     def ingest(
         self,
@@ -73,23 +201,72 @@ class InvestigationEngine:
         reset_schema: bool = False,
     ) -> IngestReport:
         """Stage 1: Bulk-ingest General Ledger and Company Records into an isolated PostgreSQL schema."""
-        raise NotImplementedError("Stage 1 ingestion is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        target_ledger = ledger_path or self.config.ledger_path
+        target_records = records_dir or self.config.records_dir
+        assert target_ledger is not None
+        assert target_records is not None
+
+        if from_remote:
+            self._download_remote_dataset(
+                dataset=schema_name,
+                target_ledger=target_ledger,
+                target_records=target_records,
+            )
+
+        with db.connect(self.config) as conn:
+            db.ensure_schema(conn, schema_name, reset=reset_schema)
+            static_rules.ensure_storage(conn)
+            static_rules.clear_findings(conn)
+            records_summary = records.ingest_records(conn, schema_name, target_records)
+            entries_loaded, lines_loaded = ledger.ingest_ledger(conn, schema_name, target_ledger)
+            records.classify_account_archetypes(conn, schema_name)
+            sanity_report = ledger.run_ledger_sanity(conn, schema_name)
+            conn.commit()
+
+        return IngestReport(
+            dataset=schema_name,
+            journal_entries_loaded=entries_loaded,
+            journal_lines_loaded=lines_loaded,
+            records_loaded=records_summary.records_loaded,
+            dynamic_tables_created=records_summary.dynamic_tables_created,
+            company_documents_loaded=records_summary.company_documents_loaded,
+            sanity_passed=sanity_report.passed,
+        )
 
     def run_sanity(self) -> SanityReport:
         """Stage 1/2: Run structural, double-entry, sequence, and cutoff sanity checks."""
-        raise NotImplementedError("Sanity checks are not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            if not db.schema_exists(conn, schema_name):
+                raise ValueError(
+                    f"Dataset {schema_name!r} has not been ingested yet. "
+                    f"Run 'cortea --dataset {schema_name} --ingest' first."
+                )
+            tables = db.existing_tables(conn, schema_name)
+            if "journal_lines" not in tables or "journal_entries" not in tables:
+                raise ValueError(
+                    f"Dataset {schema_name!r} has not been ingested yet (missing ledger tables). "
+                    f"Run 'cortea --dataset {schema_name} --ingest' first."
+                )
+            db.set_search_path(conn, schema_name)
+            return ledger.run_ledger_sanity(conn, schema_name)
 
     # -------------------------------------------------------------------------
     # Stage 2: Universal Static Rules (+ Active Dynamic Rules Execution)
     # -------------------------------------------------------------------------
 
     def run_detection(self) -> DetectionReport:
-        """Stage 2: Execute Static Rules, active Dynamic Rules, 3-bucket scoring, and clustering."""
-        raise NotImplementedError("Stage 2 detection pipeline is not implemented yet.")
+        """Run deterministic Static Rules offline and replace the current findings."""
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return static_rules.detect(conn, schema_name)
 
     def list_findings(self, *, severity: Severity | None = None) -> list[Finding]:
-        """Stage 2: List persisted Static Rule and Dynamic Rule findings."""
-        raise NotImplementedError("InvestigationEngine.list_findings is not implemented yet.")
+        """Return persisted findings in severity order, optionally filtered by severity."""
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return static_rules.list_findings(conn, schema_name, severity)
 
     # -------------------------------------------------------------------------
     # Stage 3: Agent Discovery Surface (for the Discovery Agent)
@@ -97,11 +274,15 @@ class InvestigationEngine:
 
     def list_schema(self, *, table_name: str | None = None) -> list[TableSchemaInfo]:
         """Stage 3: Inspect core and dynamically created `rec_*` PostgreSQL tables."""
-        raise NotImplementedError("Stage 3 schema inspection is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.list_schema(conn, schema_name, table_name=table_name)
 
     def list_company_docs(self, *, kind: str | None = None) -> list[CompanyDocumentSummary]:
         """Stage 3: List extracted HTML and PDF Company Records."""
-        raise NotImplementedError("Stage 3 company document listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.list_company_docs(conn, schema_name, kind=kind)
 
     def search_company_docs(
         self,
@@ -110,15 +291,21 @@ class InvestigationEngine:
         limit: int = 20,
     ) -> list[CompanyDocumentSummary]:
         """Stage 3: Full-text search extracted HTML and PDF Company Records."""
-        raise NotImplementedError("Stage 3 company document search is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.search_company_docs(conn, schema_name, query, limit=limit)
 
     def get_company_doc(self, doc_path: str) -> CompanyDocumentDetail:
         """Stage 3: Retrieve full extracted text, key-values, and tables for one Company Record."""
-        raise NotImplementedError("Stage 3 company document retrieval is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.get_company_doc(conn, schema_name, doc_path)
 
     def run_readonly_query(self, sql: str, *, limit: int = 200) -> QueryResult:
         """Stage 3: Execute a read-only SELECT/WITH SQL query against the dataset schema."""
-        raise NotImplementedError("Stage 3 read-only SQL query execution is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return discovery.run_readonly_query(conn, schema_name, sql, limit=limit)
 
     def list_rules(self) -> RulesCatalog:
         """Stage 3: Return active `rule_config` overrides and registered Dynamic Rules."""
@@ -168,11 +355,27 @@ class InvestigationEngine:
         dry_run: bool = False,
     ) -> PbcRequestResult:
         """Stage 4: Preview or fetch metered PBC Documents through the deduplicated vault."""
-        raise NotImplementedError("Stage 4 PBC vault is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = None if dry_run else self._get_gateway()
+        with db.connect(self.config) as conn:
+            return pbc.execute_pbc_request(
+                conn,
+                schema_name=schema_name,
+                entry_numbers=entry_numbers,
+                dry_run=dry_run,
+                gateway=gateway,
+                vault_dir=self.config.vault_dir,
+                config=self.config,
+            )
 
     def get_usage(self) -> UsageSummary:
         """Stage 4: Return Metered Unit consumption and local vault cache counts."""
-        raise NotImplementedError("Stage 4 usage reporting is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return pbc.get_usage_summary(
+                conn, schema_name=schema_name, gateway=gateway, config=self.config,
+            )
 
     def inspect(self, target: str) -> InspectionView:
         """Stage 4: Inspect an Actor, Counterparty, Cluster, Journal Entry, Record, or PBC Document."""

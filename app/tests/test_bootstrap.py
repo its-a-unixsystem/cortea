@@ -17,7 +17,6 @@ from cortea.adapters import (
 )
 from cortea.cli import main
 from cortea.config import AppConfig, load_config
-from cortea.engine import InvestigationEngine
 from cortea.models import ConfidenceTier, HypothesisCluster
 
 
@@ -161,18 +160,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 @pytest.mark.parametrize(
     "cli_args",
     [
-        ["--ingest"],
-        ["--dataset", "final", "--ingest", "--reset"],
-        ["status"],
-        ["ingest"],
-        ["sanity"],
-        ["detect"],
-        ["findings"],
-        ["schema"],
-        ["docs", "list"],
-        ["docs", "search", "approval"],
-        ["docs", "show", "policy/POL-EXP.html"],
-        ["query", "SELECT 1"],
         ["rules", "list"],
         ["rules", "set-config", "expense_cap_cents", "7500"],
         [
@@ -193,8 +180,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
         ["clusters"],
         ["sample"],
         ["suspects"],
-        ["pbc", "GJ-2025-0000001", "--dry-run"],
-        ["usage"],
         ["inspect", "GJ-2025-0000001"],
         ["dossier", "show", "case-01"],
         ["accuse", "list"],
@@ -214,7 +199,7 @@ def test_cli_commands_route_cleanly_to_engine_skeleton(
 def test_cli_json_error_envelope_is_machine_readable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    exit_code = main(["--dataset", "final", "--json", "--ingest"])
+    exit_code = main(["--dataset", "final", "--json", "clusters"])
     captured = capsys.readouterr()
     assert exit_code == 2
     payload = json.loads(captured.err)
@@ -232,8 +217,3 @@ def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> Non
     )
     assert cluster.kind == "CUSTOM_REVENUE_CHANNEL_STUFFING"
     assert ConfidenceTier.TIER_1_PROVEN == "TIER_1_PROVEN"
-
-
-def test_engine_skeleton_raises_not_implemented(engine: InvestigationEngine) -> None:
-    with pytest.raises(NotImplementedError):
-        engine.get_status()
