@@ -24,6 +24,8 @@ from cortea.models import ConfidenceTier, Dossier, DossierState
 _VALID_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 _JOURNAL_LINE_ID_RE = re.compile(r"^JEL-\d+$", re.IGNORECASE)
 _WORDS_RE = re.compile(r"[^a-z0-9]+")
+_WHITESPACE_RE = re.compile(r"\s+")
+_EVIDENCE_EXCERPT_CHARS = 1500
 _BOARD_AUTH_RE = re.compile(
     r"\b(approved|approves|authorized|authorizes|authorised|authorises|ratified|ratifies|sanctioned)\b",
     re.IGNORECASE,
@@ -1263,6 +1265,63 @@ def exonerate_actor(
     return updated
 
 
+def _excerpt(text: str | None) -> str:
+    return _WHITESPACE_RE.sub(" ", text or "").strip()[:_EVIDENCE_EXCERPT_CHARS]
+
+
+def _collect_briefing_evidence(
+    conn: Connection[Any], tables: set[str], dossier: Dossier,
+) -> list[str]:
+    """Gather the local ledger, PBC and Company Record facts a briefing may rely on."""
+    evidence: list[str] = []
+    if dossier.entry_numbers and "journal_entries" in tables:
+        for (
+            entry_no, posted, source, doc_no, memo, debit_cents,
+            prep_name, prep_id, appr_name, appr_id, debit_accts, credit_accts,
+        ) in conn.execute(
+            """
+            SELECT entry_number, posting_date, source, document_number, memo, total_debit_cents,
+                   preparer_name, preparer_id, approver_name, approver_id,
+                   debit_accounts, credit_accounts
+            FROM journal_entries
+            WHERE entry_number = ANY(%s)
+            ORDER BY entry_number
+            """,
+            (list(dossier.entry_numbers),),
+        ):
+            evidence.append(
+                f"Journal Entry {entry_no}: posted {posted}, source {source}, document "
+                f"{doc_no}, memo {memo!r}, amount {_format_dollars(int(debit_cents))}, prepared by "
+                f"{prep_name} ({prep_id}), approved by {appr_name} ({appr_id}), debit accounts "
+                f"{', '.join(debit_accts)}, credit accounts {', '.join(credit_accts)}."
+            )
+    if dossier.document_ids and "pbc_documents" in tables:
+        for doc_id, entry_no, filename, raw_text in conn.execute(
+            """
+            SELECT document_id, entry_number, filename, raw_text
+            FROM pbc_documents
+            WHERE document_id = ANY(%s)
+            ORDER BY document_id
+            """,
+            (list(dossier.document_ids),),
+        ):
+            evidence.append(
+                f"PBC Document {doc_id} ({filename}, served for {entry_no}): {_excerpt(raw_text)}"
+            )
+    if dossier.record_paths and "company_documents" in tables:
+        for doc_path, title, raw_text in conn.execute(
+            """
+            SELECT doc_path, title, raw_text
+            FROM company_documents
+            WHERE doc_path = ANY(%s)
+            ORDER BY doc_path
+            """,
+            (list(dossier.record_paths),),
+        ):
+            evidence.append(f"Company Record {doc_path} ({title}): {_excerpt(raw_text)}")
+    return evidence
+
+
 def draft_dossier_reasoning(
     conn: Connection[Any],
     schema_name: str,
@@ -1277,7 +1336,8 @@ def draft_dossier_reasoning(
         raise ValueError(f"Case Dossier {cleaned_slug!r} not found.")
     dossier = _fetch_dossier_row(conn, cleaned_slug)
 
-    draft = str(briefing.draft_reasoning(dossier)).strip()
+    evidence = _collect_briefing_evidence(conn, tables, dossier)
+    draft = str(briefing.draft_reasoning(dossier, evidence)).strip()
     if len(draft) < MIN_REASONING_CHARS or len(draft) > MAX_REASONING_CHARS:
         raise ValueError(
             f"Drafted reasoning length ({len(draft)}) must be between "

@@ -25,7 +25,11 @@ from cortea import (
     records,
     static_rules,
 )
-from cortea.adapters.briefing import LlmBriefingAdapter, StubLlmBriefingAdapter
+from cortea.adapters.briefing import (
+    LiveLlmBriefingAdapter,
+    LlmBriefingAdapter,
+    StubLlmBriefingAdapter,
+)
 from cortea.adapters.gateway import (
     AuditClueGateway,
     HttpAuditClueAdapter,
@@ -77,9 +81,13 @@ class InvestigationEngine:
     ) -> None:
         self.config = config
         self.gateway = gateway
-        self.briefing: LlmBriefingAdapter = (
-            briefing if briefing is not None else StubLlmBriefingAdapter()
-        )
+        if briefing is None:
+            briefing = (
+                LiveLlmBriefingAdapter(api_key=config.gemini_api_key, model=config.gemini_model)
+                if config.gemini_api_key
+                else StubLlmBriefingAdapter()
+            )
+        self.briefing: LlmBriefingAdapter = briefing
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
