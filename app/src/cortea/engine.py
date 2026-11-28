@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import io
+import os
+import shutil
+import tempfile
+import uuid
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -107,31 +111,86 @@ class InvestigationEngine:
     ) -> None:
         gateway = self._get_gateway()
         ledger_bytes = gateway.download_dataset_archive(dataset, "ledger.csv")
-        target_ledger.parent.mkdir(parents=True, exist_ok=True)
-        target_ledger.write_bytes(ledger_bytes)
-
         records_zip_bytes = gateway.download_dataset_archive(dataset, "records.zip")
-        target_records.mkdir(parents=True, exist_ok=True)
-        resolved_root = target_records.resolve()
 
-        with zipfile.ZipFile(io.BytesIO(records_zip_bytes)) as zf:
-            infos = [info for info in zf.infolist() if not info.is_dir()]
-            strip_records_prefix = bool(infos) and all(
-                info.filename.startswith("records/") for info in infos
+        target_ledger.parent.mkdir(parents=True, exist_ok=True)
+        target_records.parent.mkdir(parents=True, exist_ok=True)
+
+        stage_ledger: Path | None = None
+        stage_records: Path | None = None
+        backup_ledger: Path | None = None
+        backup_records: Path | None = None
+        ledger_published = False
+        records_published = False
+
+        try:
+            fd, tmp_ledger = tempfile.mkstemp(
+                prefix=".ledger_stage_", dir=str(target_ledger.parent)
             )
-            for info in infos:
-                rel_name = (
-                    info.filename.removeprefix("records/")
-                    if strip_records_prefix
-                    else info.filename
+            stage_ledger = Path(tmp_ledger)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(ledger_bytes)
+
+            stage_records = Path(
+                tempfile.mkdtemp(prefix=".records_stage_", dir=str(target_records.parent))
+            )
+            resolved_stage_root = stage_records.resolve()
+
+            with zipfile.ZipFile(io.BytesIO(records_zip_bytes)) as zf:
+                infos = [info for info in zf.infolist() if not info.is_dir()]
+                strip_records_prefix = bool(infos) and all(
+                    info.filename.startswith("records/") for info in infos
                 )
-                if not rel_name:
-                    continue
-                dest = (target_records / rel_name).resolve()
-                if not dest.is_relative_to(resolved_root):
-                    raise ValueError(f"Unsafe path in records.zip archive: {info.filename!r}")
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(zf.read(info))
+                for info in infos:
+                    rel_name = (
+                        info.filename.removeprefix("records/")
+                        if strip_records_prefix
+                        else info.filename
+                    )
+                    if not rel_name:
+                        continue
+                    dest = (stage_records / rel_name).resolve()
+                    if not dest.is_relative_to(resolved_stage_root):
+                        raise ValueError(f"Unsafe path in records.zip archive: {info.filename!r}")
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(zf.read(info))
+
+            # Publish both artifacts together, restoring the previous pair if publication fails.
+            token = uuid.uuid4().hex[:12]
+            if target_ledger.exists():
+                backup_ledger = target_ledger.parent / f".ledger_bak_{token}"
+                os.replace(target_ledger, backup_ledger)
+            if target_records.exists():
+                backup_records = target_records.parent / f".records_bak_{token}"
+                os.rename(target_records, backup_records)
+
+            os.replace(stage_ledger, target_ledger)
+            ledger_published = True
+            stage_ledger = None
+
+            os.rename(stage_records, target_records)
+            records_published = True
+            stage_records = None
+        except Exception:
+            if records_published and target_records.exists():
+                shutil.rmtree(target_records, ignore_errors=True)
+            if backup_records is not None and backup_records.exists():
+                os.rename(backup_records, target_records)
+            if ledger_published and target_ledger.exists():
+                target_ledger.unlink(missing_ok=True)
+            if backup_ledger is not None and backup_ledger.exists():
+                os.replace(backup_ledger, target_ledger)
+            raise
+        else:
+            if backup_ledger is not None and backup_ledger.exists():
+                backup_ledger.unlink(missing_ok=True)
+            if backup_records is not None and backup_records.exists():
+                shutil.rmtree(backup_records, ignore_errors=True)
+        finally:
+            if stage_ledger is not None and stage_ledger.exists():
+                stage_ledger.unlink(missing_ok=True)
+            if stage_records is not None and stage_records.exists():
+                shutil.rmtree(stage_records, ignore_errors=True)
 
     def ingest(
         self,

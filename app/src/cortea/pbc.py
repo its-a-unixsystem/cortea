@@ -32,6 +32,8 @@ from cortea.pbc_protocol import PbcProtocol
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _KV_LINE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 _/#()-]{1,48}):\s+(.+)$")
+_PNG_MAX_CHUNK_TEXT_BYTES = 256 * 1024
+_PNG_MAX_TOTAL_TEXT_BYTES = 1024 * 1024
 
 _PBC_DDL = """
 CREATE TABLE IF NOT EXISTS pbc_entry_cache (
@@ -456,27 +458,28 @@ def _extract_csv(content: bytes) -> ExtractedDocumentContent:
     except UnicodeDecodeError:
         decoded = content.decode("latin-1", errors="replace")
     cleaned = _clean_pg_text(decoded)
-    lines = cleaned.split("\n") if cleaned else []
+    all_records = list(csv.reader(io.StringIO(cleaned, newline=""))) if cleaned else []
+    while all_records and not any(cell.strip() for cell in all_records[-1]):
+        all_records.pop()
 
     kv: dict[str, Any] = {}
     blank_idx: int | None = None
-    for idx, line in enumerate(lines):
-        if line.strip() == "":
+    for idx, record in enumerate(all_records):
+        if not any(cell.strip() for cell in record):
             blank_idx = idx
             break
 
-    data_lines = lines
-    if blank_idx is not None and 0 < blank_idx < len(lines) - 1:
-        preamble_rows = list(csv.reader(lines[:blank_idx]))
+    data_records = all_records
+    if blank_idx is not None and 0 < blank_idx < len(all_records) - 1:
+        preamble_rows = [r for r in all_records[:blank_idx] if any(c.strip() for c in r)]
         # Treat as metadata preamble when every non-empty row has <= 2 columns
-        if preamble_rows and all(1 <= len(r) <= 2 for r in preamble_rows if any(c.strip() for c in r)):
+        if preamble_rows and all(1 <= len(r) <= 2 for r in preamble_rows):
             for prow in preamble_rows:
                 if len(prow) >= 2 and prow[0].strip():
                     kv[prow[0].strip()] = prow[1].strip()
-            data_lines = [ln for ln in lines[blank_idx + 1 :] if ln.strip()]
+            data_records = all_records[blank_idx + 1 :]
 
-    reader = csv.reader(data_lines)
-    parsed_all = [row for row in reader if any(cell.strip() for cell in row)]
+    parsed_all = [row for row in data_records if any(cell.strip() for cell in row)]
     tables: list[dict[str, Any]] = []
     text_parts: list[str] = [f"{k}: {v}" for k, v in kv.items()]
 
@@ -497,10 +500,29 @@ def _extract_csv(content: bytes) -> ExtractedDocumentContent:
     return ExtractedDocumentContent(kv=kv, tables=tables, raw_text="\n".join(text_parts))
 
 
+def _bounded_zlib_decompress(data: bytes, *, max_bytes: int) -> bytes | None:
+    """Decompress a zlib stream without exceeding max_bytes; return None on overflow or error."""
+    if max_bytes <= 0:
+        return None
+    decompressor = zlib.decompressobj()
+    try:
+        out = decompressor.decompress(data, max_bytes + 1)
+        if len(out) > max_bytes or decompressor.unconsumed_tail:
+            return None
+        tail = decompressor.flush(max_bytes + 1 - len(out))
+        combined = out + tail
+        if len(combined) > max_bytes or not decompressor.eof:
+            return None
+        return combined
+    except zlib.error:
+        return None
+
+
 def _parse_png_metadata(content: bytes) -> dict[str, Any]:
     meta: dict[str, Any] = {"format": "PNG"}
     pos = 8  # skip 8-byte PNG signature
     total = len(content)
+    remaining_text_budget = _PNG_MAX_TOTAL_TEXT_BYTES
     while pos + 8 <= total:
         length, chunk_type = struct.unpack(">I4s", content[pos : pos + 8])
         pos += 8
@@ -516,21 +538,23 @@ def _parse_png_metadata(content: bytes) -> dict[str, Any]:
             meta["color_type"] = color_type
         elif chunk_type == b"tEXt" and b"\x00" in chunk_data:
             raw_k, raw_v = chunk_data.split(b"\x00", 1)
-            k = _clean_pg_text(raw_k.decode("latin-1", errors="replace"))
-            v = _clean_pg_text(raw_v.decode("latin-1", errors="replace"))
-            if k and v:
-                meta[k] = v
+            if len(raw_v) <= min(_PNG_MAX_CHUNK_TEXT_BYTES, remaining_text_budget):
+                remaining_text_budget -= len(raw_v)
+                k = _clean_pg_text(raw_k.decode("latin-1", errors="replace"))
+                v = _clean_pg_text(raw_v.decode("latin-1", errors="replace"))
+                if k and v:
+                    meta[k] = v
         elif chunk_type == b"zTXt" and b"\x00" in chunk_data:
             raw_k, rest = chunk_data.split(b"\x00", 1)
             if len(rest) >= 2 and rest[0] == 0:
-                try:
-                    raw_v = zlib.decompress(rest[1:])
+                chunk_limit = min(_PNG_MAX_CHUNK_TEXT_BYTES, remaining_text_budget)
+                raw_v = _bounded_zlib_decompress(rest[1:], max_bytes=chunk_limit)
+                if raw_v is not None:
+                    remaining_text_budget -= len(raw_v)
                     k = _clean_pg_text(raw_k.decode("latin-1", errors="replace"))
                     v = _clean_pg_text(raw_v.decode("latin-1", errors="replace"))
                     if k and v:
                         meta[k] = v
-                except zlib.error:
-                    pass
         elif chunk_type == b"iTXt" and b"\x00" in chunk_data:
             parts = chunk_data.split(b"\x00", 1)
             k = _clean_pg_text(parts[0].decode("utf-8", errors="replace"))
@@ -540,15 +564,17 @@ def _parse_png_metadata(content: bytes) -> dict[str, Any]:
                 after_flags = rest[2:]
                 sub = after_flags.split(b"\x00", 2)
                 if len(sub) == 3:
-                    text_bytes = sub[2]
+                    text_bytes: bytes | None = sub[2]
+                    chunk_limit = min(_PNG_MAX_CHUNK_TEXT_BYTES, remaining_text_budget)
                     if comp_flag == 1:
-                        try:
-                            text_bytes = zlib.decompress(text_bytes)
-                        except zlib.error:
-                            text_bytes = b""
-                    v = _clean_pg_text(text_bytes.decode("utf-8", errors="replace"))
-                    if k and v:
-                        meta[k] = v
+                        text_bytes = _bounded_zlib_decompress(sub[2], max_bytes=chunk_limit)
+                    elif len(sub[2]) > chunk_limit:
+                        text_bytes = None
+                    if text_bytes is not None:
+                        remaining_text_budget -= len(text_bytes)
+                        v = _clean_pg_text(text_bytes.decode("utf-8", errors="replace"))
+                        if k and v:
+                            meta[k] = v
         elif chunk_type == b"IEND":
             break
     return meta
@@ -729,14 +755,15 @@ def _load_cached_documents_for_entries(
     return refs
 
 
-def _cached_document_paths(
+def _cached_document_records(
     conn: psycopg.Connection[Any], doc_ids: list[str],
-) -> dict[str, Path]:
+) -> dict[str, tuple[Path, str]]:
     if not doc_ids:
         return {}
     return {
-        doc_id: Path(path) for doc_id, path in conn.execute(
-            "SELECT document_id, local_path FROM pbc_documents WHERE document_id = ANY(%s)",
+        doc_id: (Path(path), sha256)
+        for doc_id, path, sha256 in conn.execute(
+            "SELECT document_id, local_path, sha256 FROM pbc_documents WHERE document_id = ANY(%s)",
             (doc_ids,),
         )
     }
@@ -791,10 +818,16 @@ def _materialize_documents(
         for raw_doc in outcome.get("documents", []):
             doc = _parse_doc_meta(raw_doc)
             docs.setdefault(doc.document_id, (entry, doc))
-    existing = _cached_document_paths(conn, list(docs))
+    existing = _cached_document_records(conn, list(docs))
+    failed_pdf_docs: list[str] = []
     for doc_id, (entry, doc) in docs.items():
-        if doc_id in existing and existing[doc_id].is_file():
-            continue
+        if doc_id in existing:
+            cached_path, stored_sha = existing[doc_id]
+            if (
+                cached_path.is_file()
+                and hashlib.sha256(cached_path.read_bytes()).hexdigest() == stored_sha
+            ):
+                continue
         path = _build_vault_file_path(vault_dir, dataset, doc_id, doc.filename)
         receipt = path.with_name(f".{path.name}.sha256")
         content, sha256, content_type = _load_verified_document(
@@ -805,7 +838,8 @@ def _materialize_documents(
                 content, filename=doc.filename, content_type=content_type,
             )
         except pypdf.errors.PyPdfError:
-            raise GatewayError(f"Could not read PBC document {doc_id!r} as PDF.") from None
+            failed_pdf_docs.append(doc_id)
+            continue
         conn.execute(
             """
             INSERT INTO pbc_documents (
@@ -829,6 +863,11 @@ def _materialize_documents(
         )
         conn.commit()
         receipt.unlink(missing_ok=True)
+    if failed_pdf_docs:
+        if len(failed_pdf_docs) == 1:
+            raise GatewayError(f"Could not read PBC document {failed_pdf_docs[0]!r} as PDF.")
+        bad_list = ", ".join(repr(d) for d in failed_pdf_docs)
+        raise GatewayError(f"Could not read PBC documents {bad_list} as PDF.")
 
 
 def _usage_counters(remote: Mapping[str, Any]) -> tuple[int, int | None]:
@@ -913,30 +952,58 @@ def execute_pbc_request(
 
     assert gateway is not None
     protocol = _protocol(conn, config)
+    net_new_units = 0
     if uncached_entries:
         ensure_pbc_tables(conn)
         conn.commit()
         # Settle overlapping uncertain POSTs with their exact original bodies before regrouping.
-        resumed: set[str] = set()
-        for key, batch in conn.execute(
+        pending_batches = conn.execute(
             """
             SELECT idempotency_key, entry_numbers FROM pbc_pending_batches
             WHERE entry_numbers && %s ORDER BY idempotency_key
             """,
             (uncached_entries,),
-        ).fetchall():
-            _fulfill_batch(
-                conn, dataset=schema_name, gateway=gateway, protocol=protocol, key=key, batch=batch,
+        ).fetchall()
+        resumed: set[str] = set()
+        used_after_resumed: int | None = None
+        limit_after_resumed: int | None = None
+        if pending_batches:
+            used_before, _ = _usage_counters(
+                protocol.call(lambda: gateway.get_usage(schema_name))
             )
-            resumed.update(batch)
+            for key, batch in pending_batches:
+                _fulfill_batch(
+                    conn, dataset=schema_name, gateway=gateway, protocol=protocol,
+                    key=key, batch=batch,
+                )
+                resumed.update(batch)
+            used_after_resumed, limit_after_resumed = _usage_counters(
+                protocol.call(lambda: gateway.get_usage(schema_name))
+            )
+            net_new_units += max(0, used_after_resumed - used_before)
 
         new_entries = [entry for entry in uncached_entries if entry not in resumed]
         if new_entries:
-            used, limit = _usage_counters(protocol.call(lambda: gateway.get_usage(schema_name)))
-            if limit is not None and used + len(new_entries) > limit:
+            if used_after_resumed is not None:
+                used, limit = used_after_resumed, limit_after_resumed
+            else:
+                used, limit = _usage_counters(
+                    protocol.call(lambda: gateway.get_usage(schema_name))
+                )
+            pending_row = conn.execute(
+                "SELECT COALESCE(SUM(cardinality(entry_numbers)), 0) FROM pbc_pending_batches"
+            ).fetchone()
+            pending_reserved_units = int(pending_row[0]) if pending_row is not None else 0
+            if limit is not None and used + pending_reserved_units + len(new_entries) > limit:
+                available = max(0, limit - used - pending_reserved_units)
+                suffix = (
+                    f" ({pending_reserved_units} reserved by unresolved pending batches)"
+                    if pending_reserved_units > 0
+                    else ""
+                )
                 raise GatewayError(
                     f"PBC requires {len(new_entries)} Metered Units, "
-                    f"but only {max(0, limit - used)} remain."
+                    f"but only {available} remain{suffix}."
                 )
             batch_size = max(1, min(3, gateway.pbc_batch_size))
             for i in range(0, len(new_entries), batch_size):
@@ -947,6 +1014,7 @@ def execute_pbc_request(
                     conn, dataset=schema_name, gateway=gateway, protocol=protocol,
                     key=key, batch=batch,
                 )
+            net_new_units += len(new_entries)
         tables.update(("pbc_entry_cache", "pbc_documents"))
 
     _materialize_documents(
@@ -962,7 +1030,7 @@ def execute_pbc_request(
         dry_run=False,
         requested_entries=tuple(uncached_entries),
         cached_entries=tuple(cached_entries),
-        net_new_units=len(uncached_entries),
+        net_new_units=net_new_units,
         documents=tuple(all_docs),
     )
 

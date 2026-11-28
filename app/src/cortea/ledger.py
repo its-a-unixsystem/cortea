@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from psycopg import sql
 
 from cortea import db
 from cortea.models import SanityCheckItem, SanityReport
@@ -62,7 +63,7 @@ _ACCOUNT_CODE_PREFIX_RE = re.compile(r"^([A-Z0-9][A-Z0-9 _-]*?\d+)\s+")
 _MEMO_PREFIX_RE = re.compile(
     r"^(Void duplicate entry - |Correction of keying error - |Refund - )"
 )
-_MEMO_PARTY_PREFIX_RE = re.compile(r"^(AP pymt - |Cust rcpt - |Credit note - )")
+_MEMO_PARTY_PREFIX_RE = re.compile(r"^(AP pymt - |Cust rcpt - |Credit note - |Deposit - )")
 _EMP_NO_RE = re.compile(r"\bemployee\s+(\d+)\b", re.IGNORECASE)
 _SR_NO_RE = re.compile(r"\bSR\s+(\d+)\b")
 _NORM_PUNCT_RE = re.compile(r"[.,'\"()\-/]")
@@ -221,14 +222,18 @@ def extract_memo_entities(source: str, memo: str) -> tuple[str | None, str | Non
 
     party: str | None = None
     m_clean = _MEMO_PREFIX_RE.sub("", memo)
-    if " inv " in m_clean:
+    if " duplicate pymt inv " in m_clean:
+        party = _MEMO_PARTY_PREFIX_RE.sub(
+            "", m_clean.split(" duplicate pymt inv ", 1)[0].strip()
+        ).strip()
+    elif m_clean.startswith("Deposit - "):
+        party = m_clean.removeprefix("Deposit - ").split(" inv ", 1)[0].strip()
+    elif " inv " in m_clean:
         party = _MEMO_PARTY_PREFIX_RE.sub("", m_clean.split(" inv ", 1)[0].strip()).strip()
     elif m_clean.startswith("AP pymt - "):
         party = m_clean.removeprefix("AP pymt - ").split(" inv ", 1)[0].strip()
     elif m_clean.startswith("Cust rcpt - "):
         party = m_clean.removeprefix("Cust rcpt - ").split(" inv ", 1)[0].strip()
-    elif m_clean.startswith("Deposit - "):
-        party = m_clean.removeprefix("Deposit - ").split(" inv ", 1)[0].strip()
     elif " credit note " in m_clean:
         party = m_clean.split(" credit note ", 1)[0].strip()
     elif m_clean.startswith("Wire payment - "):
@@ -239,8 +244,6 @@ def extract_memo_entities(source: str, memo: str) -> tuple[str | None, str | Non
                 break
         if party is None:
             party = rest.strip()
-    elif " duplicate pymt inv " in m_clean:
-        party = m_clean.split(" duplicate pymt inv ", 1)[0].strip()
 
     return (party or None), emp_no, sr_no
 
@@ -290,9 +293,15 @@ def ingest_ledger(
 
     with conn.cursor() as cur:
         cur.execute(_LEDGER_DDL)
+        # Lock ledger_ingest_meta before journal_lines to match run_ledger_sanity's lock order.
+        cur.execute(
+            "LOCK TABLE ledger_ingest_meta, journal_lines, journal_entries IN ACCESS EXCLUSIVE MODE"
+        )
         for idx_name, _ in _POST_LOAD_INDEXES:
-            cur.execute(f"DROP INDEX IF EXISTS {idx_name}")
-        cur.execute("TRUNCATE TABLE journal_lines, journal_entries, ledger_ingest_meta")
+            cur.execute(
+                sql.SQL("DROP INDEX IF EXISTS {}").format(sql.Identifier(schema_name, idx_name))
+            )
+        cur.execute("TRUNCATE TABLE ledger_ingest_meta, journal_lines, journal_entries")
 
         entry_meta: dict[
             str, tuple[str | None, str | None, str | None, str | None, str | None, str | None]
@@ -312,23 +321,37 @@ def ingest_ledger(
                 raise ValueError(f"Ledger CSV is empty: {ledger_path}")
             stats["header_column_count"] = len(header)
             stats["header_columns"] = list(header)
-            if len(header) < 11:
+
+            expected_lower = {c.lower() for c in EXPECTED_LEDGER_COLUMNS}
+            col_index: dict[str, int] = {}
+            duplicate_cols: list[str] = []
+            for idx, col_name in enumerate(header):
+                norm_col = col_name.strip().lower()
+                if norm_col in col_index:
+                    if norm_col in expected_lower:
+                        duplicate_cols.append(col_name.strip())
+                else:
+                    col_index[norm_col] = idx
+            if duplicate_cols:
                 raise ValueError(
-                    f"Ledger CSV header has only {len(header)} columns (expected 18): {header}"
+                    f"Duplicate required ledger CSV columns in {ledger_path}: {duplicate_cols}"
                 )
+            missing_cols = [c for c in EXPECTED_LEDGER_COLUMNS if c.lower() not in col_index]
+            if missing_cols:
+                raise ValueError(
+                    f"Ledger CSV header missing required columns ({len(header)} columns found): "
+                    f"{missing_cols}"
+                )
+            col_positions = tuple(col_index[c.lower()] for c in EXPECTED_LEDGER_COLUMNS)
 
             def _iter_rows() -> Iterator[tuple[Any, ...]]:
+                expected_width = len(header)
                 for row_idx, raw_row in enumerate(reader, start=2):
                     stats["total_csv_rows"] += 1
-                    if len(raw_row) != len(EXPECTED_LEDGER_COLUMNS):
+                    if len(raw_row) != expected_width or len(raw_row) != len(EXPECTED_LEDGER_COLUMNS):
                         stats["malformed_row_count"] += 1
-                        if len(raw_row) < len(EXPECTED_LEDGER_COLUMNS):
-                            padded = raw_row + [""] * (len(EXPECTED_LEDGER_COLUMNS) - len(raw_row))
-                        else:
-                            padded = raw_row[: len(EXPECTED_LEDGER_COLUMNS)]
-                    else:
-                        padded = raw_row
 
+                    row_len = len(raw_row)
                     (
                         en,
                         line_s,
@@ -348,7 +371,7 @@ def ingest_ledger(
                         comp_code,
                         prep_id,
                         app_id,
-                    ) = padded
+                    ) = (raw_row[pos] if pos < row_len else "" for pos in col_positions)
 
                     parsed_dt = parse_posting_date(pdate_s)
                     if parsed_dt is None:
@@ -536,6 +559,15 @@ def ingest_ledger(
     return entries_loaded, lines_loaded
 
 
+def _seq_num_sql(column: str) -> str:
+    """Return a consistent SQL expression parsing trailing numeric suffixes without BIGINT overflow."""
+    return (
+        f"CASE WHEN SUBSTRING({column} FROM '([0-9]+)$') IS NOT NULL "
+        f"AND LENGTH(SUBSTRING({column} FROM '([0-9]+)$')) <= 1000 "
+        f"THEN SUBSTRING({column} FROM '([0-9]+)$')::NUMERIC END"
+    )
+
+
 def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityReport:
     """Execute structural, double-entry, sequence, tax-rate, opening, and cutoff sanity checks."""
     checks: list[SanityCheckItem] = []
@@ -602,14 +634,18 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
         # 3. Exact per-entry and global double-entry balance (BIGINT cents)
         unbal_row = cur.execute(
             """
-            SELECT COUNT(*),
-                   COALESCE(ARRAY_AGG(entry_number ORDER BY entry_number) FILTER (WHERE total_debit_cents <> total_credit_cents), ARRAY[]::TEXT[])
-            FROM journal_entries
-            WHERE total_debit_cents <> total_credit_cents
+            WITH matched AS (
+                SELECT entry_number
+                FROM journal_entries
+                WHERE total_debit_cents <> total_credit_cents
+            )
+            SELECT
+                (SELECT COUNT(*) FROM matched),
+                ARRAY(SELECT entry_number FROM matched ORDER BY entry_number LIMIT 10)
             """
         ).fetchone()
         unbalanced_entries = int(unbal_row[0]) if unbal_row is not None else 0
-        sample_unbalanced = list(unbal_row[1])[:10] if unbal_row and unbal_row[1] else []
+        sample_unbalanced = list(unbal_row[1]) if unbal_row and unbal_row[1] else []
 
         glob_row = cur.execute(
             "SELECT COALESCE(SUM(debit_cents), 0), COALESCE(SUM(credit_cents), 0) FROM journal_lines"
@@ -640,12 +676,13 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
         )
 
         # 4. Gapless Entry number numeric suffix sequence
+        entry_seq_expr = _seq_num_sql("entry_number")
         es_row = cur.execute(
-            """
+            f"""
             WITH parsed AS (
                 SELECT
                     entry_number,
-                    NULLIF(SUBSTRING(entry_number FROM '([0-9]+)$'), '')::BIGINT AS seq_num
+                    {entry_seq_expr} AS seq_num
                 FROM journal_entries
             )
             SELECT
@@ -687,12 +724,13 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
         )
 
         # 5. Gapless Line ID numeric suffix sequence (supports non-1 start, e.g. 321 in practice)
+        line_seq_expr = _seq_num_sql("line_id")
         ls_row = cur.execute(
-            """
+            f"""
             WITH parsed AS (
                 SELECT
                     line_id,
-                    NULLIF(SUBSTRING(line_id FROM '([0-9]+)$'), '')::BIGINT AS seq_num
+                    {line_seq_expr} AS seq_num
                 FROM journal_lines
             )
             SELECT
@@ -735,29 +773,29 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
 
         # 6. Date ordering monotonicity across entry number sequence
         ord_row = cur.execute(
-            """
+            f"""
             WITH ordered AS (
                 SELECT
                     entry_number,
                     posting_date,
                     LAG(posting_date) OVER (
-                        ORDER BY NULLIF(SUBSTRING(entry_number FROM '([0-9]+)$'), '')::BIGINT, entry_number
+                        ORDER BY {entry_seq_expr}, entry_number
                     ) AS prev_date
                 FROM journal_entries
                 WHERE posting_date IS NOT NULL
+            ),
+            inverted AS (
+                SELECT entry_number
+                FROM ordered
+                WHERE prev_date IS NOT NULL AND posting_date < prev_date
             )
             SELECT
-                COUNT(*) FILTER (WHERE prev_date IS NOT NULL AND posting_date < prev_date),
-                COALESCE(
-                    ARRAY_AGG(entry_number ORDER BY entry_number)
-                    FILTER (WHERE prev_date IS NOT NULL AND posting_date < prev_date),
-                    ARRAY[]::TEXT[]
-                )
-            FROM ordered
+                (SELECT COUNT(*) FROM inverted),
+                ARRAY(SELECT entry_number FROM inverted ORDER BY entry_number LIMIT 10)
             """
         ).fetchone()
         inversions = int(ord_row[0]) if ord_row is not None else 0
-        inv_sample = list(ord_row[1])[:10] if ord_row and ord_row[1] else []
+        inv_sample = list(ord_row[1]) if ord_row and ord_row[1] else []
         checks.append(
             SanityCheckItem(
                 code="DATE_ORDERING",
@@ -777,17 +815,20 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
         # 7. Weekend manual entries
         wk_row = cur.execute(
             """
+            WITH matched AS (
+                SELECT entry_number
+                FROM journal_entries
+                WHERE posting_date IS NOT NULL
+                  AND COALESCE(preparer_name, '') <> 'SYSTEM'
+                  AND EXTRACT(ISODOW FROM posting_date) IN (6, 7)
+            )
             SELECT
-                COUNT(*),
-                COALESCE(ARRAY_AGG(entry_number ORDER BY entry_number), ARRAY[]::TEXT[])
-            FROM journal_entries
-            WHERE posting_date IS NOT NULL
-              AND COALESCE(preparer_name, '') <> 'SYSTEM'
-              AND EXTRACT(ISODOW FROM posting_date) IN (6, 7)
+                (SELECT COUNT(*) FROM matched),
+                ARRAY(SELECT entry_number FROM matched ORDER BY entry_number LIMIT 10)
             """
         ).fetchone()
         wk_count = int(wk_row[0]) if wk_row is not None else 0
-        wk_sample = list(wk_row[1])[:10] if wk_row and wk_row[1] else []
+        wk_sample = list(wk_row[1]) if wk_row and wk_row[1] else []
         checks.append(
             SanityCheckItem(
                 code="WEEKEND_MANUAL_ENTRIES",
@@ -840,21 +881,21 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
                     MIN(implied_rate) AS min_rate,
                     MAX(implied_rate) AS max_rate
                 FROM rates
+            ),
+            outliers AS (
+                SELECT r.entry_number
+                FROM rates r
+                CROSS JOIN med m
+                WHERE ABS(r.implied_rate - m.median_rate) > 0.005
             )
             SELECT
                 m.sampled,
                 m.median_rate,
                 m.min_rate,
                 m.max_rate,
-                COUNT(r.entry_number) FILTER (WHERE ABS(r.implied_rate - m.median_rate) > 0.005) AS outlier_count,
-                COALESCE(
-                    ARRAY_AGG(r.entry_number ORDER BY r.entry_number)
-                    FILTER (WHERE ABS(r.implied_rate - m.median_rate) > 0.005),
-                    ARRAY[]::TEXT[]
-                ) AS sample_outliers
+                (SELECT COUNT(*) FROM outliers) AS outlier_count,
+                ARRAY(SELECT entry_number FROM outliers ORDER BY entry_number LIMIT 10) AS sample_outliers
             FROM med m
-            LEFT JOIN rates r ON TRUE
-            GROUP BY m.sampled, m.median_rate, m.min_rate, m.max_rate
             """
         ).fetchone()
         if tax_row is not None and int(tax_row[0]) > 0:
@@ -863,7 +904,7 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
             min_rate = round(float(tax_row[2]), 6)
             max_rate = round(float(tax_row[3]), 6)
             tax_outliers = int(tax_row[4])
-            tax_sample = list(tax_row[5])[:10] if tax_row[5] else []
+            tax_sample = list(tax_row[5]) if tax_row[5] else []
             tax_ok = tax_outliers == 0
             tax_summary = (
                 f"Sales tax rate stable at median {median_rate:.4%} across {tax_sampled} entries."
@@ -964,22 +1005,27 @@ def run_ledger_sanity(conn: psycopg.Connection[Any], dataset: str) -> SanityRepo
 
         close_row = cur.execute(
             """
-            SELECT COUNT(*), COALESCE(ARRAY_AGG(entry_number ORDER BY entry_number), ARRAY[]::TEXT[])
-            FROM journal_entries
-            WHERE source = 'General'
-              AND (
-                  LOWER(COALESCE(memo, '')) LIKE '%year-end close%'
-                  OR LOWER(COALESCE(memo, '')) LIKE '%year end close%'
-                  OR LOWER(COALESCE(memo, '')) LIKE '%close income%'
-                  OR LOWER(COALESCE(memo, '')) LIKE '%closing entry%'
-                  OR LOWER(COALESCE(memo, '')) LIKE '%close p&l%'
-                  OR LOWER(COALESCE(memo, '')) LIKE '%retained earnings close%'
-              )
-              AND LOWER(COALESCE(memo, '')) NOT LIKE '%opening balance%'
+            WITH matched AS (
+                SELECT entry_number
+                FROM journal_entries
+                WHERE source = 'General'
+                  AND (
+                      LOWER(COALESCE(memo, '')) LIKE '%year-end close%'
+                      OR LOWER(COALESCE(memo, '')) LIKE '%year end close%'
+                      OR LOWER(COALESCE(memo, '')) LIKE '%close income%'
+                      OR LOWER(COALESCE(memo, '')) LIKE '%closing entry%'
+                      OR LOWER(COALESCE(memo, '')) LIKE '%close p&l%'
+                      OR LOWER(COALESCE(memo, '')) LIKE '%retained earnings close%'
+                  )
+                  AND LOWER(COALESCE(memo, '')) NOT LIKE '%opening balance%'
+            )
+            SELECT
+                (SELECT COUNT(*) FROM matched),
+                ARRAY(SELECT entry_number FROM matched ORDER BY entry_number LIMIT 10)
             """
         ).fetchone()
         closing_entries_count = int(close_row[0]) if close_row is not None else 0
-        closing_sample = list(close_row[1])[:10] if close_row and close_row[1] else []
+        closing_sample = list(close_row[1]) if close_row and close_row[1] else []
         pnl_closed = closing_entries_count > 0
         if not multi_year:
             cutoff_mode = "single_year"
