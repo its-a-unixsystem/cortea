@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
@@ -20,6 +21,9 @@ from cortea.models import (
     Severity,
 )
 from cortea.scoring import DEFAULT_CONFIG, EntryRecord, EntryRiskResult
+
+if TYPE_CHECKING:
+    from cortea.dynamic_rules import DynamicRuleHit
 
 _WORDS_RE = re.compile(r"[^a-z0-9]+")
 _SLUG_RE = re.compile(r"[^A-Za-z0-9]+")
@@ -212,6 +216,8 @@ def rollup_and_cluster(
     findings: list[Finding],
     risk_results: dict[str, EntryRiskResult],
     entry_map: dict[str, EntryRecord],
+    *,
+    dynamic_hits: Sequence[DynamicRuleHit] = (),
 ) -> tuple[list[ActorSuspect], list[HypothesisCluster]]:
     """Attribute scored entries to Actors, apply Preparer-Trap damping, build & persist clusters."""
     staff_by_pid, pid_lookup, emp_to_pid, name_to_pid, rights_by_role = _load_staff_context(
@@ -258,6 +264,11 @@ def rollup_and_cluster(
             if pkey:
                 actor_party_sets[pid].add(pkey)
 
+    dynamic_actors_by_entry: dict[str, list[str]] = defaultdict(list)
+    for hit in dynamic_hits:
+        if hit.entry_number and hit.actor_id:
+            dynamic_actors_by_entry[hit.entry_number].append(hit.actor_id)
+
     # Multi-role attribution for unresolved scored entries above min_actor_entry_score.
     min_actor_score = float(_cfg(config, "min_actor_entry_score"))
     actor_entries: dict[str, list[tuple[str, str, EntryRiskResult, str | None]]] = defaultdict(list)
@@ -301,9 +312,17 @@ def rollup_and_cluster(
             involved.append((lead_pid, "site_lead"))
         for sig in res.signals:
             if sig.actor_id:
-                sig_pid = _resolve_actor(sig.actor_id, None, pid_lookup, emp_to_pid, name_to_pid)
+                sig_pid = _resolve_actor(
+                    sig.actor_id, sig.actor_id, pid_lookup, emp_to_pid, name_to_pid
+                )
                 if sig_pid:
                     involved.append((sig_pid, "signal_actor"))
+        for raw_dyn_actor in dynamic_actors_by_entry.get(en, ()):
+            dyn_pid = _resolve_actor(
+                raw_dyn_actor, raw_dyn_actor, pid_lookup, emp_to_pid, name_to_pid
+            )
+            if dyn_pid:
+                involved.append((dyn_pid, "dynamic_rule_actor"))
 
         seen_pids: set[str] = set()
         for pid, rtype in involved:
@@ -873,6 +892,69 @@ def rollup_and_cluster(
                 ),
                 en_list[:3],
                 "Highest-scoring direct GL wires bypassing AP controls to inspect wire authorization and recipient.",
+            )
+        )
+
+    # 11. Live Dynamic Rule clusters (DYNAMIC_RULE or custom cluster_kind per rule).
+    dyn_hits_by_rule: dict[str, list[DynamicRuleHit]] = defaultdict(list)
+    for hit in dynamic_hits:
+        if (
+            hit.entry_number
+            and hit.entry_number in risk_results
+            and hit.entry_number in entry_map
+            and not risk_results[hit.entry_number].is_resolved
+        ):
+            dyn_hits_by_rule[hit.rule.code].append(hit)
+
+    for rule_code in sorted(dyn_hits_by_rule):
+        rule_hits = dyn_hits_by_rule[rule_code]
+        rule_spec = rule_hits[0].rule
+        unique_ens = _dedupe_preserve([h.entry_number for h in rule_hits if h.entry_number])
+        items = [(en, risk_results[en], entry_map[en]) for en in unique_ens]
+        if not items:
+            continue
+        items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
+        max_s = max(x[1].final_score for x in items)
+        en_list = [x[0] for x in items]
+        custom_kinds = [h.cluster_kind for h in rule_hits if h.cluster_kind]
+        cluster_kind = custom_kinds[0] if custom_kinds else ClusterKind.DYNAMIC_RULE.value
+
+        explicit_actors: list[str] = []
+        for h in rule_hits:
+            if h.actor_id:
+                resolved = _resolve_actor(
+                    h.actor_id, h.actor_id, pid_lookup, emp_to_pid, name_to_pid
+                )
+                if resolved:
+                    explicit_actors.append(resolved)
+        cand_actors = tuple(
+            _dedupe_preserve(explicit_actors + list(collect_actor_ids(items)))[:6]
+        )
+
+        title = (
+            f"Dynamic rule {rule_spec.code}: {rule_spec.description} "
+            f"({len(items)} entries, ${tot_d:,.2f})"
+            if rule_spec.description
+            else f"Dynamic rule {rule_spec.code} ({len(items)} entries, ${tot_d:,.2f})"
+        )
+        rationale = (
+            rule_spec.description
+            or f"Entries flagged by live Dynamic Rule {rule_spec.code}."
+        )
+        clustered_entries.update(en_list)
+        clusters_meta.append(
+            (
+                HypothesisCluster(
+                    cluster_id=unique_cid(f"DYN_RULE::{_slug(rule_spec.code, max_len=32)}"),
+                    kind=cluster_kind,
+                    title=title,
+                    score=round(max_s + len(items) * 4.0 + min(tot_d / 10000.0, 40.0), 2),
+                    entry_numbers=tuple(en_list),
+                    candidate_actor_ids=cand_actors,
+                ),
+                en_list[:3],
+                rationale,
             )
         )
 
