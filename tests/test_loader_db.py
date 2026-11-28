@@ -100,6 +100,19 @@ def test_reserved_name_and_bad_link():
     assert not load(LEDGER, d).ok
 
 
+def test_link_to_missing_column_is_explained():
+    d = ledger_design()
+    d["table"] = "ledger_links"
+    d["links"] = [{"column": "approver_id", "to_table": "people", "to_column": "person_number"}]
+    res = load(LEDGER, d)
+    assert not res.ok
+    assert "has no column 'person_number'" in res.errors[0] and "Did you mean 'person_id'?" in res.errors[0]
+    d["links"] = [{"column": "approver_id", "to_table": "not_loaded_yet", "to_column": "x"}]
+    res = load(LEDGER, d)
+    assert res.ok and any("not loaded yet" in w for w in res.warnings)
+    assert loader.verify_links(d) == ["link approver_id -> not_loaded_yet.x: target table not loaded yet"]
+
+
 def test_schema_cache_roundtrip():
     catalog.ensure_catalog()
     catalog.cache_design("abc123", people_design(), {"header_line": 3}, "test")

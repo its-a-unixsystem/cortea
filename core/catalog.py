@@ -108,13 +108,20 @@ def now() -> datetime:
     return datetime.now()
 
 
+_ensured: set = set()
+
+
 def ensure_catalog() -> None:
-    """Create the catalog tables if they do not exist yet."""
+    """Create the catalog tables if they do not exist yet (once per database per process)."""
+    if config.CLICKHOUSE_DB in _ensured and db._client is not None:
+        return
     for ddl in _DDL.values():
         db.command(ddl.format(db=config.CLICKHOUSE_DB))
+    _ensured.add(config.CLICKHOUSE_DB)
 
 
 def log(upload_id: str, step: str, detail: str, status: str = "ok") -> None:
+    ensure_catalog()
     db.get_client().insert(
         "ingest_log", [[upload_id, now(), step, status, detail[:10_000]]],
         column_names=["upload_id", "ts", "step", "status", "detail"],
@@ -164,6 +171,7 @@ def cache_design(fingerprint: str, design: dict, read_options: dict, approved_by
 
 def cached_design(fingerprint: str) -> dict | None:
     """The approved design for files with these columns, or None."""
+    ensure_catalog()
     df = db.query_df(
         "SELECT design_json, read_options FROM schema_cache FINAL WHERE fingerprint = {fp:String}",
         {"fp": fingerprint},

@@ -12,3 +12,5 @@ __pycache__/
 data/documents/
 # large datasets (GitHub rejects files > 100 MB)
 data/final/
+# agent upload copies
+data/uploads/

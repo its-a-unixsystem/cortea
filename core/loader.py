@@ -6,6 +6,7 @@ Every step stops on a problem and returns it as text, so the agent can react.
 """
 from __future__ import annotations
 
+import difflib
 import time
 from dataclasses import dataclass, field
 
@@ -134,27 +135,61 @@ def load_design_files(data_dir: str, designs_dir: str, upload_id: str, replace: 
     return results
 
 
+def table_columns(name: str) -> list[str]:
+    """Column names of an existing table in the project database."""
+    df = db.query_df("SELECT name FROM system.columns WHERE database = {d:String} AND table = {t:String} "
+                     "ORDER BY position", {"d": config.CLICKHOUSE_DB, "t": name})
+    return df["name"].tolist()
+
+
 def check_links(design: dict, res: LoadResult) -> None:
-    """Links must start at a column of this table; the target must exist once loaded."""
-    names = {c.get("name") for c in sc.mapped_columns(design)}
+    """Links must start at a column of this table and point at a column that really exists.
+
+    A target table that is not loaded yet is allowed (it may come later), but when it
+    exists, the target column must be one of its columns. Errors name the real columns
+    so the agent can fix the link itself.
+    """
+    names = [c.get("name") for c in sc.mapped_columns(design)]
     for link in design.get("links", []) or []:
-        if link.get("column") not in names:
-            res.errors.append(f"link column {link.get('column')!r} is not in table {design.get('table')!r}")
-        for key in ("to_table", "to_column"):
-            if not sc.is_identifier(link.get(key, "")):
-                res.errors.append(f"link {key} {link.get(key)!r} must be lower snake_case")
+        col, to_t, to_c = link.get("column"), link.get("to_table", ""), link.get("to_column", "")
+        if col not in names:
+            res.errors.append(f"link column {col!r} is not in table {design.get('table')!r}")
+        if not (sc.is_identifier(to_t) and sc.is_identifier(to_c)):
+            res.errors.append(f"link target {to_t!r}.{to_c!r} must be lower snake_case names")
+            continue
+        if to_t == design.get("table"):
+            target_cols = names
+        elif table_exists(to_t):
+            target_cols = table_columns(to_t)
+        else:
+            res.warnings.append(f"link {col} -> {to_t}.{to_c}: table {to_t!r} is not loaded yet")
+            continue
+        if to_c not in target_cols:
+            guess = difflib.get_close_matches(to_c, target_cols, n=1)
+            hint = f" Did you mean {guess[0]!r}?" if guess else ""
+            res.errors.append(f"link {col} -> {to_t}.{to_c}: table {to_t!r} has no column {to_c!r}. "
+                              f"Its columns are: {target_cols}.{hint}")
 
 
 def verify_links(design: dict) -> list[str]:
     """After loading: share of values found in the linked table (warnings, not errors)."""
     notes = []
     for link in design.get("links", []) or []:
-        to_t, to_c, col = link["to_table"], link["to_column"], link["column"]
+        to_t, to_c, col = link.get("to_table", ""), link.get("to_column", ""), link.get("column", "")
+        if not all(sc.is_identifier(x) for x in (to_t, to_c, col, design.get("table", ""))):
+            notes.append(f"link {col} -> {to_t}.{to_c}: invalid names, not checked")
+            continue
         if not table_exists(to_t):
             notes.append(f"link {col} -> {to_t}.{to_c}: target table not loaded yet")
             continue
-        sql = (f"SELECT countIf(`{col}` IN (SELECT `{to_c}` FROM `{to_t}`)) / count() AS share "
-               f"FROM `{design['table']}` WHERE toString(`{col}`) != ''")
-        share = float(db.query_df(sql).iloc[0]["share"])
-        notes.append(f"link {col} -> {to_t}.{to_c}: {share:.0%} of values found")
+        if to_c not in table_columns(to_t):
+            notes.append(f"link {col} -> {to_t}.{to_c}: target column does not exist")
+            continue
+        sql = (f"SELECT countIf(toString(`{col}`) IN (SELECT toString(`{to_c}`) FROM `{to_t}`)) "
+               f"/ greatest(count(), 1) AS share FROM `{design['table']}` WHERE toString(`{col}`) != ''")
+        try:
+            share = float(db.query_df(sql).iloc[0]["share"])
+            notes.append(f"link {col} -> {to_t}.{to_c}: {share:.0%} of values found")
+        except Exception as exc:  # noqa: BLE001 - a link check must never break a load
+            notes.append(f"link {col} -> {to_t}.{to_c}: could not be checked ({type(exc).__name__})")
     return notes
