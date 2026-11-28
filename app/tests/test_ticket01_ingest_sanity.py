@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import secrets
 from pathlib import Path
 
@@ -59,13 +61,27 @@ def test_cli_and_config_redact_secrets_including_malformed_urls(
 def test_http_adapter_archive_download_auth_and_redirect_origin_guard() -> None:
     sent_urls: list[str] = []
     seen_requests: list[httpx.Request] = []
+    ledger_gz = gzip.compress(b"Entry number,Line\nGJ-1,1\n")
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent_urls.append(str(request.url))
         seen_requests.append(request)
         match request.url.path:
-            case "/api/practice/ledger.csv":
-                return httpx.Response(200, content=b"Entry number,Line\nGJ-1,1\n")
+            case "/api/practice/downloads/ledger":
+                return httpx.Response(
+                    200,
+                    content=ledger_gz,
+                    headers={
+                        "Content-Type": "application/gzip",
+                        "X-Content-SHA256": hashlib.sha256(ledger_gz).hexdigest(),
+                    },
+                )
+            case "/api/practice/downloads/records":
+                return httpx.Response(
+                    200, content=b"PK\x03\x04", headers={"X-Content-SHA256": "0" * 64},
+                )
+            case "/api/leak/downloads/records":
+                return httpx.Response(500, text="boom top-secret-bearer-token")
             case "/api/practice/pbc" if request.url.host == "example.test":
                 return httpx.Response(307, headers={"Location": "https://evil.example/steal"})
             case "/api/downgrade/pbc":
@@ -91,8 +107,10 @@ def test_http_adapter_archive_download_auth_and_redirect_origin_guard() -> None:
     assert seen_requests[0].headers["Authorization"] == "Bearer top-secret-bearer-token"
     with pytest.raises(ValueError, match="artifact"):
         adapter.download_dataset_archive("practice", "../etc/passwd")
-    with pytest.raises(RuntimeError) as exc_info:
+    with pytest.raises(RuntimeError, match="Checksum mismatch"):
         adapter.download_dataset_archive("practice", "records.zip")
+    with pytest.raises(RuntimeError) as exc_info:
+        adapter.download_dataset_archive("leak", "records.zip")
     assert "top-secret-bearer-token" not in str(exc_info.value)
 
     sent_urls.clear()

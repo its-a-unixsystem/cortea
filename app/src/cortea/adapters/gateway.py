@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import hashlib
 import math
 import re
@@ -15,7 +16,11 @@ from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
-_ALLOWED_DATASET_ARTIFACTS = frozenset({"ledger.csv", "records.zip"})
+_ACCUSATION_REQUIRED_FIELDS = frozenset({"name", "transaction_ids", "document_ids", "reasoning"})
+_ACCUSATION_FIELDS = _ACCUSATION_REQUIRED_FIELDS | {"employee_id"}
+
+# Local artifact name -> server `file_id` under /api/{dataset}/downloads/.
+_DATASET_DOWNLOAD_IDS = {"ledger.csv": "ledger", "records.zip": "records"}
 
 
 class GatewayError(RuntimeError):
@@ -55,10 +60,10 @@ class GatewayRetryableError(GatewayError):
 
 
 def _validate_dataset_artifact(artifact: str) -> str:
-    if artifact not in _ALLOWED_DATASET_ARTIFACTS:
+    if artifact not in _DATASET_DOWNLOAD_IDS:
         raise ValueError(
             f"Unsupported dataset artifact {artifact!r}: expected one of "
-            f"{sorted(_ALLOWED_DATASET_ARTIFACTS)}."
+            f"{sorted(_DATASET_DOWNLOAD_IDS)}."
         )
     return artifact
 
@@ -308,12 +313,11 @@ class HttpAuditClueAdapter:
 
     def download_dataset_archive(self, dataset: str, artifact: str) -> bytes:
         safe_artifact = _validate_dataset_artifact(artifact)
-        url_path = f"/api/{dataset}/{safe_artifact}"
+        url_path = f"/api/{dataset}/downloads/{_DATASET_DOWNLOAD_IDS[safe_artifact]}"
         try:
             with self._make_client() as client:
                 response = client.get(url_path)
                 response.raise_for_status()
-                return response.content
         except httpx.HTTPStatusError as exc:
             detail = self._redact(exc.response.text).strip()[:300]
             raise RuntimeError(
@@ -325,6 +329,23 @@ class HttpAuditClueAdapter:
                 f"HTTP error downloading {safe_artifact} for dataset {dataset!r}: "
                 f"{self._redact(str(exc))}"
             ) from None
+
+        content = response.content
+        expected_sha = response.headers.get("X-Content-SHA256")
+        if expected_sha and hashlib.sha256(content).hexdigest() != expected_sha.strip().lower():
+            raise RuntimeError(
+                f"Checksum mismatch downloading {safe_artifact} for dataset {dataset!r}."
+            )
+        # The ledger is served as `ledger.csv.gz` (Content-Type application/gzip).
+        if content[:2] == b"\x1f\x8b":
+            try:
+                content = gzip.decompress(content)
+            except (OSError, EOFError) as exc:
+                raise RuntimeError(
+                    f"Corrupt gzip payload downloading {safe_artifact} for dataset {dataset!r}: "
+                    f"{exc}"
+                ) from None
+        return content
 
     def get_usage(self, dataset: str) -> Mapping[str, Any]:
         url_path = f"/api/{dataset}/usage"
@@ -405,7 +426,7 @@ class HttpAuditClueAdapter:
         return data
 
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
-        url_path = f"/api/{dataset}/accusations"
+        url_path = f"/api/{dataset}/accuse"
         try:
             with self._make_client() as client:
                 response = client.get(url_path)
@@ -458,7 +479,7 @@ class HttpAuditClueAdapter:
 
     def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
         safe_id = validate_accusation_id(accusation_id)
-        url_path = f"/api/{dataset}/accusations/{safe_id}"
+        url_path = f"/api/{dataset}/accuse/{safe_id}"
         try:
             with self._make_client() as client:
                 response = client.delete(url_path)
@@ -692,6 +713,15 @@ class FakeAuditClueAdapter:
                 "units_limit": self._units_limit,
             }
 
+    def _raise_transient_failure(self, action: str, dataset: str) -> None:
+        if self._transient_failures:
+            status_code, retry_after = self._transient_failures.popleft()
+            raise GatewayRetryableError(
+                f"Simulated transient HTTP {status_code} {action} for dataset {dataset!r}",
+                status_code=status_code,
+                retry_after=retry_after,
+            )
+
     def _resolve_accusation_mode(self, dataset: str) -> str:
         if self._accusation_mode is not None:
             return self._accusation_mode
@@ -701,15 +731,25 @@ class FakeAuditClueAdapter:
 
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         with self._lock:
+            self._raise_transient_failure("submitting accusation", dataset)
             mode = self._resolve_accusation_mode(dataset)
             payload_copy = copy.deepcopy(dict(payload))
             self.accusation_submissions.append((dataset, payload_copy))
+            unknown = sorted(set(payload_copy) - _ACCUSATION_FIELDS)
+            missing = sorted(_ACCUSATION_REQUIRED_FIELDS - set(payload_copy))
+            if unknown or missing:
+                raise GatewayError(
+                    f"Invalid accusation body for dataset {dataset!r}: "
+                    f"unknown={unknown} missing={missing}",
+                    status_code=400,
+                    error_code="bad_body",
+                )
 
-            name = str(payload_copy.get("name", ""))
+            name = str(payload_copy["name"])
             employee_id = str(payload_copy.get("employee_id", ""))
-            entry_numbers = [str(e) for e in payload_copy.get("entry_numbers", ())]
-            document_ids = [str(d) for d in payload_copy.get("document_ids", ())]
-            reasoning = str(payload_copy.get("reasoning", ""))
+            transaction_ids = [str(e) for e in payload_copy["transaction_ids"]]
+            document_ids = [str(d) for d in payload_copy["document_ids"]]
+            reasoning = str(payload_copy["reasoning"])
             records = self._accusations_by_dataset.setdefault(dataset, [])
 
             if mode == "final":
@@ -731,7 +771,7 @@ class FakeAuditClueAdapter:
                     "mode": "final",
                     "name": name,
                     "employee_id": employee_id,
-                    "entry_numbers": entry_numbers,
+                    "transaction_ids": transaction_ids,
                     "document_ids": document_ids,
                     "reasoning": reasoning,
                     "status": "standing",
@@ -743,7 +783,7 @@ class FakeAuditClueAdapter:
 
             self._accusation_seq += 1
             acc_id = f"acc-{self._accusation_seq:04d}"
-            entries_cited = len(entry_numbers)
+            entries_cited = len(transaction_ids)
             if self._practice_culprits is None:
                 correct = True
                 entries_matched = entries_cited
@@ -753,7 +793,7 @@ class FakeAuditClueAdapter:
                 ) or self._practice_culprits.get(name.strip().lower())
                 if culprit_entries is not None:
                     correct = True
-                    entries_matched = sum(1 for e in entry_numbers if e in culprit_entries)
+                    entries_matched = sum(1 for e in transaction_ids if e in culprit_entries)
                 else:
                     correct = False
                     entries_matched = 0
@@ -765,7 +805,7 @@ class FakeAuditClueAdapter:
                 "mode": "practice",
                 "name": name,
                 "employee_id": employee_id,
-                "entry_numbers": entry_numbers,
+                "transaction_ids": transaction_ids,
                 "document_ids": document_ids,
                 "reasoning": reasoning,
                 "status": "correct" if correct else "incorrect",
@@ -778,6 +818,7 @@ class FakeAuditClueAdapter:
 
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
         with self._lock:
+            self._raise_transient_failure("listing accusations", dataset)
             mode = self._resolve_accusation_mode(dataset)
             records = self._accusations_by_dataset.get(dataset, [])
             if mode == "final":
@@ -787,6 +828,7 @@ class FakeAuditClueAdapter:
     def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
         safe_id = validate_accusation_id(accusation_id)
         with self._lock:
+            self._raise_transient_failure("withdrawing accusation", dataset)
             mode = self._resolve_accusation_mode(dataset)
             if mode == "practice":
                 raise GatewayError(
@@ -810,7 +852,5 @@ class FakeAuditClueAdapter:
                     error_code="already_withdrawn",
                 )
             target["status"] = "withdrawn"
-            standing_count = sum(1 for r in records if r.get("status") == "standing")
-            target["remaining"] = max(0, self._final_slot_limit - standing_count)
             self.accusation_withdrawals.append((dataset, safe_id))
-            return copy.deepcopy(target)
+            return {"withdrawn": True}

@@ -886,7 +886,7 @@ def _usage_counters(remote: Mapping[str, Any]) -> tuple[int, int | None]:
     return used, limit
 
 
-def _protocol(conn: psycopg.Connection[Any], config: AppConfig) -> PbcProtocol:
+def quota_protocol(conn: psycopg.Connection[Any], config: AppConfig) -> PbcProtocol:
     # Limit all CLI commands sharing this account, without storing its bearer credential.
     scope = json.dumps([config.base_url.rstrip("/"), config.bearer_token])
     return PbcProtocol(conn, hashlib.sha256(scope.encode()).hexdigest())
@@ -954,7 +954,7 @@ def execute_pbc_request(
         )
 
     assert gateway is not None
-    protocol = _protocol(conn, config)
+    protocol = quota_protocol(conn, config)
     net_new_units = 0
     if uncached_entries:
         ensure_pbc_tables(conn)
@@ -1054,7 +1054,7 @@ def get_usage_summary(
     """Combine live gateway Metered Unit counters with local PostgreSQL PBC vault cache counts."""
     db.lock_pbc(conn)
     units_used, units_limit = _usage_counters(
-        _protocol(conn, config).call(lambda: gateway.get_usage(schema_name)),
+        quota_protocol(conn, config).call(lambda: gateway.get_usage(schema_name)),
     )
 
     cached_entries_count = 0

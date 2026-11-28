@@ -521,6 +521,7 @@ class InvestigationEngine:
                 slug,
                 confirm=confirm,
                 gateway=gateway,
+                config=self.config,
             )
 
     def list_accusations(self) -> list[AccusationResult]:
@@ -528,7 +529,9 @@ class InvestigationEngine:
         schema_name = db.validate_schema_name(self.config.dataset)
         gateway = self._get_gateway()
         with db.connect(self.config) as conn:
-            return accusations.list_accusations(conn, schema_name, gateway=gateway)
+            return accusations.list_accusations(
+                conn, schema_name, gateway=gateway, config=self.config,
+            )
 
     def withdraw_accusation(self, accusation_id: str) -> AccusationResult:
         """Stage 4: Withdraw a standing Accusation in final mode."""
@@ -541,6 +544,7 @@ class InvestigationEngine:
                 schema_name,
                 safe_id,
                 gateway=gateway,
+                config=self.config,
             )
 
     def evaluate_score(self) -> ScoreEvaluation:
