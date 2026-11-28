@@ -344,7 +344,7 @@ def render_pending(action: PendingAction, key: str) -> None:
 
 
 def execute(action: PendingAction) -> None:
-    result = EngineCli().run([action.command, *action.args])
+    result = EngineCli().run(EngineCli.confirmed(action.command, action.args))
     add_message("assistant", f"Confirmed `{action.command} {' '.join(action.args)}`.\n\n"
                              f"```json\n{str(result)[:3000]}\n```", Turn())
     get_agent().note(f"The auditor confirmed {action.command} {action.args}. Result: {str(result)[:3000]}")

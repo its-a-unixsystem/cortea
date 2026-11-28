@@ -27,9 +27,10 @@ reads the JSON envelope (`ok`, `data`, `error`).
 | answer with SQL | `query "<SELECT ...>" --limit N` (validated + READ ONLY transaction in the engine) |
 | policies and documents | `docs list`, `docs search`, `docs show` |
 | red flags | `detect`, `findings`, `sanity` (0 Metered Units) |
-| suspects and cases | `clusters`, `suspects`, `sample`, `dossier show`, `eval` |
+| suspects and cases | `clusters`, `suspects`, `sample`, `inspect`, `dossier show`, `accuse list`, `eval`, `rules run` |
+| case dossiers | `dossier create / update / exonerate / draft-reasoning / export` after the auditor confirms |
 | PBC documents | `pbc <GJ-...> --dry-run` first, then `pbc <GJ-...>` after the auditor confirms |
-| accusations | `accuse submit` / `withdraw` only after the auditor confirms |
+| accusations | `accuse submit <slug> --confirm` / `withdraw` only after the auditor confirms (the app adds `--confirm`) |
 | uploads | `ingest --ledger <csv> --records <folder or zip>` |
 
 Dynamic Rules (`rules set-config`, `add-sql`, `disable`) belong to the Discovery Agent
