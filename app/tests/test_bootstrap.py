@@ -158,32 +158,27 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    "cli_args",
+    ("cli_args", "expected_dataset"),
     [
-        ["accuse", "list"],
-        ["eval"],
+        (["--dataset", "bad;drop", "--json", "eval"], "bad;drop"),
+        (["--dataset", "practice", "accuse", "submit", "case-01", "--json"], "practice"),
+        (["--dataset", "final", "accuse", "withdraw", "../evil", "--json"], "final"),
     ],
 )
-def test_cli_commands_route_cleanly_to_engine_skeleton(
+def test_cli_json_error_envelope_is_machine_readable(
     cli_args: list[str],
+    expected_dataset: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     exit_code = main(cli_args)
     captured = capsys.readouterr()
-    assert exit_code == 2
-    assert "Not implemented:" in captured.err
-
-
-def test_cli_json_error_envelope_is_machine_readable(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    exit_code = main(["--dataset", "final", "--json", "eval"])
-    captured = capsys.readouterr()
-    assert exit_code == 2
+    assert exit_code == 1
+    assert captured.out == ""
     payload = json.loads(captured.err)
     assert payload["ok"] is False
-    assert payload["dataset"] == "final"
-    assert payload["error"]["type"] == "NotImplementedError"
+    assert payload["dataset"] == expected_dataset
+    assert payload["error"]["type"] == "ValueError"
+    assert payload["error"]["message"]
 
 
 def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> None:

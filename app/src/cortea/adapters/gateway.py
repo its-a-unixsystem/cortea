@@ -70,6 +70,14 @@ def _validate_document_id(document_id: str) -> str:
     return cleaned
 
 
+def validate_accusation_id(accusation_id: str) -> str:
+    """Validate an accusation_id locally, blocking path traversal and illegal characters."""
+    cleaned = accusation_id.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", cleaned) or ".." in cleaned:
+        raise ValueError(f"Invalid accusation_id {accusation_id!r}.")
+    return cleaned
+
+
 def _parse_retry_after(header_value: str | None) -> float | None:
     if not header_value:
         return None
@@ -357,15 +365,139 @@ class HttpAuditClueAdapter:
         return data
 
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
-        raise NotImplementedError("HttpAuditClueAdapter.submit_accusation is not implemented yet.")
+        url_path = f"/api/{dataset}/accuse"
+        try:
+            with self._make_client() as client:
+                response = client.post(url_path, json=dict(payload))
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error submitting accusation for dataset {dataset!r}: "
+                f"{self._redact(str(exc))}"
+            ) from None
+
+        if response.status_code in {429, 503}:
+            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} submitting accusation for dataset "
+                f"{dataset!r}: {detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to submit accusation for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise GatewayError(
+                f"Invalid JSON response from accusation endpoint for dataset {dataset!r}."
+            ) from None
+        if not isinstance(data, Mapping):
+            raise GatewayError(
+                f"Unexpected non-object JSON payload from accusation endpoint for dataset "
+                f"{dataset!r}."
+            )
+        return data
 
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
-        raise NotImplementedError("HttpAuditClueAdapter.list_accusations is not implemented yet.")
+        url_path = f"/api/{dataset}/accusations"
+        try:
+            with self._make_client() as client:
+                response = client.get(url_path)
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error listing accusations for dataset {dataset!r}: "
+                f"{self._redact(str(exc))}"
+            ) from None
+
+        if response.status_code in {429, 503}:
+            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} listing accusations for dataset "
+                f"{dataset!r}: {detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to list accusations for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise GatewayError(
+                f"Invalid JSON response from accusations list endpoint for dataset {dataset!r}."
+            ) from None
+
+        items: Any
+        if isinstance(data, list):
+            items = data
+        elif isinstance(data, Mapping) and isinstance(data.get("accusations"), list):
+            items = data["accusations"]
+        elif isinstance(data, Mapping) and isinstance(data.get("items"), list):
+            items = data["items"]
+        else:
+            raise GatewayError(
+                f"Unexpected JSON payload from accusations list endpoint for dataset {dataset!r}."
+            )
+
+        if not all(isinstance(item, Mapping) for item in items):
+            raise GatewayError(
+                f"Invalid accusation entry in list response for dataset {dataset!r}."
+            )
+        return list(items)
 
     def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
-        raise NotImplementedError(
-            "HttpAuditClueAdapter.withdraw_accusation is not implemented yet."
-        )
+        safe_id = validate_accusation_id(accusation_id)
+        url_path = f"/api/{dataset}/accusations/{safe_id}"
+        try:
+            with self._make_client() as client:
+                response = client.delete(url_path)
+        except httpx.HTTPError as exc:
+            raise GatewayError(
+                f"HTTP error withdrawing accusation {safe_id!r} for dataset {dataset!r}: "
+                f"{self._redact(str(exc))}"
+            ) from None
+
+        if response.status_code in {429, 503}:
+            retry_after = _parse_retry_after(response.headers.get("Retry-After"))
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayRetryableError(
+                f"Transient HTTP {response.status_code} withdrawing accusation {safe_id!r} "
+                f"for dataset {dataset!r}: {detail}",
+                status_code=response.status_code,
+                retry_after=retry_after,
+            )
+        if response.is_error:
+            detail = self._redact(response.text).strip()[:300]
+            raise GatewayError(
+                f"Failed to withdraw accusation {safe_id!r} for dataset {dataset!r}: "
+                f"HTTP {response.status_code} ({detail})",
+                status_code=response.status_code,
+            )
+        if response.status_code == 204 or not response.content.strip():
+            return {"accusation_id": safe_id, "status": "withdrawn"}
+        try:
+            data = response.json()
+        except ValueError:
+            raise GatewayError(
+                f"Invalid JSON response withdrawing accusation {safe_id!r} for dataset {dataset!r}."
+            ) from None
+        if not isinstance(data, Mapping):
+            raise GatewayError(
+                f"Unexpected non-object JSON payload withdrawing accusation {safe_id!r} "
+                f"for dataset {dataset!r}."
+            )
+        return data
 
 
 class FakeAuditClueAdapter:
@@ -385,6 +517,9 @@ class FakeAuditClueAdapter:
         transient_failures: Sequence[tuple[int, float | None]] | None = None,
         units_limit: int | None = None,
         initial_units_used: int = 0,
+        accusation_mode: str | None = None,
+        practice_culprits: Mapping[str, Sequence[str]] | None = None,
+        final_slot_limit: int = 20,
     ) -> None:
         self._lock = threading.Lock()
         self._dataset_archives: dict[tuple[str, str], bytes] = dict(dataset_archives or {})
@@ -413,9 +548,25 @@ class FakeAuditClueAdapter:
         self._units_used_by_dataset: dict[str, int] = {}
         self._idempotency_responses: dict[tuple[str, str], dict[str, Any]] = {}
 
+        if accusation_mode is not None and accusation_mode not in {"practice", "final"}:
+            raise ValueError(
+                f"Invalid accusation_mode {accusation_mode!r}: expected 'practice' or 'final'."
+            )
+        self._accusation_mode = accusation_mode
+        self._practice_culprits: dict[str, set[str]] | None = (
+            {k.strip().lower(): {str(e) for e in v} for k, v in practice_culprits.items()}
+            if practice_culprits is not None
+            else None
+        )
+        self._final_slot_limit = max(1, int(final_slot_limit))
+        self._accusation_seq = 0
+        self._accusations_by_dataset: dict[str, list[dict[str, Any]]] = {}
+
         self.downloaded_archives: list[tuple[str, str]] = []
         self.pbc_requests: list[dict[str, Any]] = []
         self.downloaded_documents: list[tuple[str, str]] = []
+        self.accusation_submissions: list[tuple[str, dict[str, Any]]] = []
+        self.accusation_withdrawals: list[tuple[str, str]] = []
 
     def request_pbc(
         self,
@@ -541,13 +692,125 @@ class FakeAuditClueAdapter:
                 "units_limit": self._units_limit,
             }
 
+    def _resolve_accusation_mode(self, dataset: str) -> str:
+        if self._accusation_mode is not None:
+            return self._accusation_mode
+        if dataset == "final" or "final" in dataset.lower():
+            return "final"
+        return "practice"
+
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
-        raise NotImplementedError("FakeAuditClueAdapter.submit_accusation is not implemented yet.")
+        with self._lock:
+            mode = self._resolve_accusation_mode(dataset)
+            payload_copy = copy.deepcopy(dict(payload))
+            self.accusation_submissions.append((dataset, payload_copy))
+
+            name = str(payload_copy.get("name", ""))
+            employee_id = str(payload_copy.get("employee_id", ""))
+            entry_numbers = [str(e) for e in payload_copy.get("entry_numbers", ())]
+            document_ids = [str(d) for d in payload_copy.get("document_ids", ())]
+            reasoning = str(payload_copy.get("reasoning", ""))
+            records = self._accusations_by_dataset.setdefault(dataset, [])
+
+            if mode == "final":
+                standing_count = sum(1 for r in records if r.get("status") == "standing")
+                if standing_count >= self._final_slot_limit:
+                    raise GatewayError(
+                        f"Standing accusation slot limit ({self._final_slot_limit}) reached "
+                        f"for dataset {dataset!r}.",
+                        status_code=409,
+                        error_code="slot_limit_reached",
+                    )
+                self._accusation_seq += 1
+                acc_id = f"acc-{self._accusation_seq:04d}"
+                remaining = self._final_slot_limit - (standing_count + 1)
+                record: dict[str, Any] = {
+                    "accusation_id": acc_id,
+                    "id": acc_id,
+                    "dataset": dataset,
+                    "mode": "final",
+                    "name": name,
+                    "employee_id": employee_id,
+                    "entry_numbers": entry_numbers,
+                    "document_ids": document_ids,
+                    "reasoning": reasoning,
+                    "status": "standing",
+                    "correct": None,
+                    "remaining": remaining,
+                }
+                records.append(record)
+                return copy.deepcopy(record)
+
+            self._accusation_seq += 1
+            acc_id = f"acc-{self._accusation_seq:04d}"
+            entries_cited = len(entry_numbers)
+            if self._practice_culprits is None:
+                correct = True
+                entries_matched = entries_cited
+            else:
+                culprit_entries = self._practice_culprits.get(
+                    employee_id.strip().lower()
+                ) or self._practice_culprits.get(name.strip().lower())
+                if culprit_entries is not None:
+                    correct = True
+                    entries_matched = sum(1 for e in entry_numbers if e in culprit_entries)
+                else:
+                    correct = False
+                    entries_matched = 0
+
+            record = {
+                "accusation_id": acc_id,
+                "id": acc_id,
+                "dataset": dataset,
+                "mode": "practice",
+                "name": name,
+                "employee_id": employee_id,
+                "entry_numbers": entry_numbers,
+                "document_ids": document_ids,
+                "reasoning": reasoning,
+                "status": "correct" if correct else "incorrect",
+                "correct": correct,
+                "entries_matched": entries_matched,
+                "entries_cited": entries_cited,
+            }
+            records.append(record)
+            return copy.deepcopy(record)
 
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
-        raise NotImplementedError("FakeAuditClueAdapter.list_accusations is not implemented yet.")
+        with self._lock:
+            mode = self._resolve_accusation_mode(dataset)
+            records = self._accusations_by_dataset.get(dataset, [])
+            if mode == "final":
+                return [copy.deepcopy(r) for r in records if r.get("status") != "withdrawn"]
+            return [copy.deepcopy(r) for r in records]
 
     def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
-        raise NotImplementedError(
-            "FakeAuditClueAdapter.withdraw_accusation is not implemented yet."
-        )
+        safe_id = validate_accusation_id(accusation_id)
+        with self._lock:
+            mode = self._resolve_accusation_mode(dataset)
+            if mode == "practice":
+                raise GatewayError(
+                    f"Accusation withdrawal is not supported in practice mode for dataset "
+                    f"{dataset!r}.",
+                    status_code=400,
+                    error_code="withdrawal_not_supported",
+                )
+            records = self._accusations_by_dataset.get(dataset, [])
+            target = next((r for r in records if r.get("accusation_id") == safe_id), None)
+            if target is None:
+                raise GatewayError(
+                    f"Accusation {safe_id!r} not found in dataset {dataset!r}.",
+                    status_code=404,
+                    error_code="not_found",
+                )
+            if target.get("status") == "withdrawn":
+                raise GatewayError(
+                    f"Accusation {safe_id!r} is already withdrawn in dataset {dataset!r}.",
+                    status_code=409,
+                    error_code="already_withdrawn",
+                )
+            target["status"] = "withdrawn"
+            standing_count = sum(1 for r in records if r.get("status") == "standing")
+            target["remaining"] = max(0, self._final_slot_limit - standing_count)
+            self.accusation_withdrawals.append((dataset, safe_id))
+            return copy.deepcopy(target)

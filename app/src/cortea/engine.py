@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from cortea import (
+    accusations,
     clustering,
     db,
     discovery,
@@ -25,7 +26,11 @@ from cortea import (
     static_rules,
 )
 from cortea.adapters.briefing import LlmBriefingAdapter, StubLlmBriefingAdapter
-from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
+from cortea.adapters.gateway import (
+    AuditClueGateway,
+    HttpAuditClueAdapter,
+    validate_accusation_id,
+)
 from cortea.config import AppConfig
 from cortea.models import (
     AccusationResult,
@@ -502,16 +507,50 @@ class InvestigationEngine:
 
     def submit_accusation(self, slug: str, *, confirm: bool = False) -> AccusationResult:
         """Stage 4: Validate Case Dossier gates locally and submit an Accusation."""
-        raise NotImplementedError("Stage 4 accusation submission is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        if not confirm:
+            raise ValueError(
+                "Refusing to submit Accusation without explicit confirmation. "
+                "Re-run with --confirm (confirm=True)."
+            )
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.submit_accusation(
+                conn,
+                schema_name,
+                slug,
+                confirm=confirm,
+                gateway=gateway,
+            )
 
     def list_accusations(self) -> list[AccusationResult]:
         """Stage 4: List submitted or standing Accusations."""
-        raise NotImplementedError("Stage 4 accusation listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.list_accusations(conn, schema_name, gateway=gateway)
 
     def withdraw_accusation(self, accusation_id: str) -> AccusationResult:
         """Stage 4: Withdraw a standing Accusation in final mode."""
-        raise NotImplementedError("Stage 4 accusation withdrawal is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        safe_id = validate_accusation_id(accusation_id)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.withdraw_accusation(
+                conn,
+                schema_name,
+                safe_id,
+                gateway=gateway,
+            )
 
     def evaluate_score(self) -> ScoreEvaluation:
         """Stage 4: Evaluate Accusation accuracy, confidence tiers, and Metered Unit efficiency."""
-        raise NotImplementedError("Stage 4 score evaluation is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.evaluate_score(
+                conn,
+                schema_name,
+                gateway=gateway,
+                config=self.config,
+            )
