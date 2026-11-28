@@ -14,7 +14,9 @@ from cortea.models import Dossier
 MIN_REASONING_CHARS = 50
 MAX_REASONING_CHARS = 4000
 
-_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+_GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions"
+_GEMINI_API_REVISION = "2026-05-20"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 _GEMINI_MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 _GEMINI_RETRY_STATUSES = frozenset({429, 500, 503})
 _GEMINI_ATTEMPTS = 3
@@ -59,7 +61,7 @@ class LiveLlmBriefingAdapter:
         self,
         *,
         api_key: str,
-        model: str = "gemini-2.5-flash",
+        model: str = DEFAULT_GEMINI_MODEL,
         transport: httpx.BaseTransport | None = None,
         timeout: float = 60.0,
     ) -> None:
@@ -73,12 +75,12 @@ class LiveLlmBriefingAdapter:
     def _redact(self, message: str) -> str:
         return message.replace(self._api_key, "***REDACTED***")
 
-    def _generate(self, body: Mapping[str, Any]) -> Mapping[str, Any]:
-        url = f"{_GEMINI_BASE_URL}/models/{self._model}:generateContent"
+    def _create_interaction(self, body: Mapping[str, Any]) -> Mapping[str, Any]:
+        headers = {"x-goog-api-key": self._api_key, "Api-Revision": _GEMINI_API_REVISION}
         for attempt in range(_GEMINI_ATTEMPTS):
             try:
                 with httpx.Client(transport=self._transport, timeout=self._timeout) as client:
-                    response = client.post(url, json=body, headers={"x-goog-api-key": self._api_key})
+                    response = client.post(_GEMINI_INTERACTIONS_URL, json=body, headers=headers)
             except httpx.HTTPError as exc:
                 raise BriefingError(f"Gemini request failed: {self._redact(str(exc))}") from None
             if response.status_code in _GEMINI_RETRY_STATUSES and attempt + 1 < _GEMINI_ATTEMPTS:
@@ -111,23 +113,32 @@ class LiveLlmBriefingAdapter:
             "Evidence excerpts:",
             *(evidence or ["(none)"]),
         ]
-        data = self._generate({
-            "systemInstruction": {"parts": [{"text": _BRIEFING_INSTRUCTIONS}]},
-            "contents": [{"role": "user", "parts": [{"text": "\n".join(facts)}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4096},
+        interaction = self._create_interaction({
+            "model": self._model,
+            "system_instruction": _BRIEFING_INSTRUCTIONS,
+            "input": "\n".join(facts),
+            "store": False,
         })
 
-        candidates = data.get("candidates")
-        if not isinstance(candidates, list) or not candidates:
-            block = (data.get("promptFeedback") or {}).get("blockReason", "no candidates")
-            raise BriefingError(f"Gemini returned no draft ({block}).")
-        parts = ((candidates[0] or {}).get("content") or {}).get("parts") or []
-        text = _WHITESPACE_RE.sub(
-            " ", "".join(str(part.get("text", "")) for part in parts if isinstance(part, Mapping)),
-        ).strip()
+        status = interaction.get("status")
+        if status != "completed":
+            errors = "; ".join(
+                str(err.get("message", "")) for err in interaction.get("errors") or ()
+                if isinstance(err, Mapping)
+            )
+            raise BriefingError(f"Gemini interaction ended with status {status!r} ({errors}).")
+        # Same as the SDK's output_text: the text of the trailing model_output steps.
+        texts: list[str] = []
+        for step in reversed(interaction.get("steps") or []):
+            if not isinstance(step, Mapping) or step.get("type") != "model_output":
+                break
+            texts[:0] = [
+                str(part.get("text", "")) for part in step.get("content") or ()
+                if isinstance(part, Mapping) and part.get("type") == "text"
+            ]
+        text = _WHITESPACE_RE.sub(" ", "".join(texts)).strip()
         if not text:
-            reason = candidates[0].get("finishReason", "empty response")
-            raise BriefingError(f"Gemini returned an empty draft ({reason}).")
+            raise BriefingError("Gemini returned an empty draft.")
 
         uncited = sorted(set(_ENTRY_NUMBER_RE.findall(text)) - set(dossier.entry_numbers))
         if uncited:

@@ -36,7 +36,7 @@ CLICKHOUSE_SECURE = _bool("CLICKHOUSE_SECURE")  # true for ClickHouse Cloud
 
 # AI and partner APIs
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
 VONAGE_API_KEY = os.getenv("VONAGE_API_KEY", "")
 VONAGE_API_SECRET = os.getenv("VONAGE_API_SECRET", "")
