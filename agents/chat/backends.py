@@ -266,7 +266,7 @@ class EngineBackend:
             return False, f"Engine not ready: {str(exc)[:200]}"
 
     def _tables(self, table: str | None = None) -> list[dict]:
-        return self._data(["schema", table] if table else ["schema"]) or []
+        return self._data(["schema", "--table", table] if table else ["schema"]) or []
 
     def list_tables(self) -> pd.DataFrame:
         rows = [{"table": t["table_name"], "rows": t.get("row_count", 0), "kind": t.get("kind", "")}

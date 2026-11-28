@@ -22,7 +22,7 @@ from backends import Backend, EngineCli, ReadOnlyError
 # A chat needs fast replies: a Flash model by default. The heavy ingestion agent keeps
 # GEMINI_MODEL (Carbon). Override with CHAT_GEMINI_MODEL in .env.
 MODEL = os.getenv("CHAT_GEMINI_MODEL", "gemini-3.8-flash")
-MAX_TOOL_ROUNDS = 10
+MAX_TOOL_ROUNDS = 16
 PREVIEW_ROWS = 20
 LAYOUT_CHARS = 8_000
 

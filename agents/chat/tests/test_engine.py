@@ -130,3 +130,10 @@ def test_confirmed_accusation_gets_the_engine_confirm_flag():
     assert EngineCli.confirmed("accuse", ["submit", "case-1"]) == ["accuse", "submit", "case-1", "--confirm"]
     assert EngineCli.confirmed("pbc", ["GJ-1"]) == ["pbc", "GJ-1"]
     assert EngineCli.confirmed("accuse", ["withdraw", "A-1"]) == ["accuse", "withdraw", "A-1"]
+
+
+def test_describe_one_table_uses_the_table_option():
+    be = backends.EngineBackend()
+    be.cli = FakeCli({"schema": {"ok": True, "data": [{"table_name": "suppliers", "columns": [["name", "text"]]}]}})
+    be.describe("suppliers")
+    assert be.cli.calls[-1] == ["schema", "--table", "suppliers"]
