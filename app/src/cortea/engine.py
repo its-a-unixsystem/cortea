@@ -12,9 +12,25 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import clustering, db, discovery, ledger, pbc, records, static_rules
-from cortea.adapters.briefing import LlmBriefingAdapter
-from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
+from cortea import (
+    accusations,
+    clustering,
+    db,
+    discovery,
+    dossiers,
+    dynamic_rules,
+    inspection,
+    ledger,
+    pbc,
+    records,
+    static_rules,
+)
+from cortea.adapters.briefing import LlmBriefingAdapter, StubLlmBriefingAdapter
+from cortea.adapters.gateway import (
+    AuditClueGateway,
+    HttpAuditClueAdapter,
+    validate_accusation_id,
+)
 from cortea.config import AppConfig
 from cortea.models import (
     AccusationResult,
@@ -61,7 +77,9 @@ class InvestigationEngine:
     ) -> None:
         self.config = config
         self.gateway = gateway
-        self.briefing = briefing
+        self.briefing: LlmBriefingAdapter = (
+            briefing if briefing is not None else StubLlmBriefingAdapter()
+        )
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
@@ -76,6 +94,11 @@ class InvestigationEngine:
                 return db.table_row_count(conn, schema_name, tbl) if tbl in tables else 0
 
             dynamic_tables_count = sum(1 for t in tables if t.startswith("rec_"))
+            dynamic_rules_count = (
+                dynamic_rules.count_enabled_rules(conn, schema_name)
+                if "dynamic_rules" in tables
+                else 0
+            )
             return DatasetStatus(
                 dataset=schema_name,
                 schema_exists=True,
@@ -83,7 +106,7 @@ class InvestigationEngine:
                 journal_lines_count=_count("journal_lines"),
                 dynamic_tables_count=dynamic_tables_count,
                 company_documents_count=_count("company_documents"),
-                dynamic_rules_count=_count("dynamic_rules"),
+                dynamic_rules_count=dynamic_rules_count,
                 findings_count=_count("findings"),
                 clusters_count=_count("hypothesis_clusters"),
                 cached_pbc_entries_count=_count("pbc_entry_cache"),
@@ -309,11 +332,15 @@ class InvestigationEngine:
 
     def list_rules(self) -> RulesCatalog:
         """Stage 3: Return active `rule_config` overrides and registered Dynamic Rules."""
-        raise NotImplementedError("Stage 3 rules listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.list_rules(conn, schema_name)
 
     def set_rule_config(self, key: str, value: Any) -> RulesCatalog:
         """Stage 3: Persist a live parameter override in PostgreSQL `rule_config`."""
-        raise NotImplementedError("Stage 3 rule_config update is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.set_rule_config(conn, schema_name, key, value)
 
     def add_sql_rule(
         self,
@@ -326,11 +353,24 @@ class InvestigationEngine:
         description: str = "",
     ) -> DynamicRuleSpec:
         """Stage 3: Validate and persist a live read-only SQL Dynamic Rule in PostgreSQL."""
-        raise NotImplementedError("Stage 3 dynamic SQL rule registration is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.add_sql_rule(
+                conn,
+                schema_name,
+                code=code,
+                bucket=bucket,
+                points=points,
+                severity=severity,
+                rule_sql=sql,
+                description=description,
+            )
 
     def disable_rule(self, code: str) -> RulesCatalog:
         """Stage 3: Disable a registered Dynamic Rule by code."""
-        raise NotImplementedError("Stage 3 rule disabling is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.disable_rule(conn, schema_name, code)
 
     # -------------------------------------------------------------------------
     # Stage 4: Blaming, Guarded PBC API & Score Evaluation (for the Chat Agent)
@@ -385,11 +425,21 @@ class InvestigationEngine:
 
     def inspect(self, target: str) -> InspectionView:
         """Stage 4: Inspect an Actor, Counterparty, Cluster, Journal Entry, Record, or PBC Document."""
-        raise NotImplementedError("Stage 4 entity/document inspection is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return inspection.inspect_target(conn, schema_name, target)
 
     def create_dossier(self, *, slug: str, actor_name: str, employee_id: str) -> Dossier:
         """Stage 4: Create a new Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier creation is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.create_dossier(
+                conn,
+                schema_name,
+                slug=slug,
+                actor_name=actor_name,
+                employee_id=employee_id,
+            )
 
     def update_dossier(
         self,
@@ -402,36 +452,105 @@ class InvestigationEngine:
         reasoning: str | None = None,
     ) -> Dossier:
         """Stage 4: Update citations, state, or reasoning on an existing Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier update is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.update_dossier(
+                conn,
+                schema_name,
+                slug,
+                state=state,
+                add_entries=add_entries,
+                add_documents=add_documents,
+                add_records=add_records,
+                reasoning=reasoning,
+            )
 
     def exonerate_actor(self, slug: str, *, actor_id: str, reason: str) -> Dossier:
         """Stage 4: Record an exonerated Preparer Trap or Declared Look-Alike on a Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier exoneration tracking is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.exonerate_actor(
+                conn,
+                schema_name,
+                slug,
+                actor_id=actor_id,
+                reason=reason,
+            )
 
     def draft_dossier_reasoning(self, slug: str) -> str:
         """Stage 4: Draft plain-text Accusation reasoning strictly from local dossier citations."""
-        raise NotImplementedError("Stage 4 dossier reasoning draft is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.draft_dossier_reasoning(
+                conn,
+                schema_name,
+                slug,
+                briefing=self.briefing,
+            )
 
     def get_dossier(self, slug: str) -> Dossier:
         """Stage 4: Load a persisted Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier retrieval is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.get_dossier(conn, schema_name, slug)
 
     def export_dossier(self, slug: str, *, output_path: Path | None = None) -> str:
         """Stage 4: Export a self-contained Markdown walkthrough report."""
-        raise NotImplementedError("Stage 4 dossier Markdown export is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.export_dossier(
+                conn,
+                schema_name,
+                slug,
+                output_path=output_path,
+            )
 
     def submit_accusation(self, slug: str, *, confirm: bool = False) -> AccusationResult:
         """Stage 4: Validate Case Dossier gates locally and submit an Accusation."""
-        raise NotImplementedError("Stage 4 accusation submission is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        if not confirm:
+            raise ValueError(
+                "Refusing to submit Accusation without explicit confirmation. "
+                "Re-run with --confirm (confirm=True)."
+            )
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.submit_accusation(
+                conn,
+                schema_name,
+                slug,
+                confirm=confirm,
+                gateway=gateway,
+            )
 
     def list_accusations(self) -> list[AccusationResult]:
         """Stage 4: List submitted or standing Accusations."""
-        raise NotImplementedError("Stage 4 accusation listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.list_accusations(conn, schema_name, gateway=gateway)
 
     def withdraw_accusation(self, accusation_id: str) -> AccusationResult:
         """Stage 4: Withdraw a standing Accusation in final mode."""
-        raise NotImplementedError("Stage 4 accusation withdrawal is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        safe_id = validate_accusation_id(accusation_id)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.withdraw_accusation(
+                conn,
+                schema_name,
+                safe_id,
+                gateway=gateway,
+            )
 
     def evaluate_score(self) -> ScoreEvaluation:
         """Stage 4: Evaluate Accusation accuracy, confidence tiers, and Metered Unit efficiency."""
-        raise NotImplementedError("Stage 4 score evaluation is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        gateway = self._get_gateway()
+        with db.connect(self.config) as conn:
+            return accusations.evaluate_score(
+                conn,
+                schema_name,
+                gateway=gateway,
+                config=self.config,
+            )

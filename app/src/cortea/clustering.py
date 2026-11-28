@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
-from cortea import db
+from cortea import attribution, db, static_controls
 from cortea.models import (
     ActorSuspect,
     ClusterKind,
@@ -20,6 +21,9 @@ from cortea.models import (
     Severity,
 )
 from cortea.scoring import DEFAULT_CONFIG, EntryRecord, EntryRiskResult
+
+if TYPE_CHECKING:
+    from cortea.dynamic_rules import DynamicRuleHit
 
 _WORDS_RE = re.compile(r"[^a-z0-9]+")
 _SLUG_RE = re.compile(r"[^A-Za-z0-9]+")
@@ -212,6 +216,8 @@ def rollup_and_cluster(
     findings: list[Finding],
     risk_results: dict[str, EntryRiskResult],
     entry_map: dict[str, EntryRecord],
+    *,
+    dynamic_hits: Sequence[DynamicRuleHit] = (),
 ) -> tuple[list[ActorSuspect], list[HypothesisCluster]]:
     """Attribute scored entries to Actors, apply Preparer-Trap damping, build & persist clusters."""
     staff_by_pid, pid_lookup, emp_to_pid, name_to_pid, rights_by_role = _load_staff_context(
@@ -258,6 +264,11 @@ def rollup_and_cluster(
             if pkey:
                 actor_party_sets[pid].add(pkey)
 
+    dynamic_actors_by_entry: dict[str, list[str]] = defaultdict(list)
+    for hit in dynamic_hits:
+        if hit.entry_number and hit.actor_id:
+            dynamic_actors_by_entry[hit.entry_number].append(hit.actor_id)
+
     # Multi-role attribution for unresolved scored entries above min_actor_entry_score.
     min_actor_score = float(_cfg(config, "min_actor_entry_score"))
     actor_entries: dict[str, list[tuple[str, str, EntryRiskResult, str | None]]] = defaultdict(list)
@@ -301,9 +312,17 @@ def rollup_and_cluster(
             involved.append((lead_pid, "site_lead"))
         for sig in res.signals:
             if sig.actor_id:
-                sig_pid = _resolve_actor(sig.actor_id, None, pid_lookup, emp_to_pid, name_to_pid)
+                sig_pid = _resolve_actor(
+                    sig.actor_id, sig.actor_id, pid_lookup, emp_to_pid, name_to_pid
+                )
                 if sig_pid:
                     involved.append((sig_pid, "signal_actor"))
+        for raw_dyn_actor in dynamic_actors_by_entry.get(en, ()):
+            dyn_pid = _resolve_actor(
+                raw_dyn_actor, raw_dyn_actor, pid_lookup, emp_to_pid, name_to_pid
+            )
+            if dyn_pid:
+                involved.append((dyn_pid, "dynamic_rule_actor"))
 
         seen_pids: set[str] = set()
         for pid, rtype in involved:
@@ -345,17 +364,6 @@ def rollup_and_cluster(
     suspects: list[ActorSuspect] = []
     suspect_rows: list[tuple[Any, ...]] = []
     candidate_pids = sorted(set(actor_entries.keys()) | set(doc_level_exceptions.keys()))
-
-    # Precompute peer flagged rates by role for peer-normalized diagnostics.
-    role_flag_rates: dict[str, list[float]] = defaultdict(list)
-    for pid in candidate_pids:
-        if pid not in staff_by_pid:
-            continue
-        tot_vol = len(actor_entry_sets.get(pid, ()))
-        if tot_vol > 0:
-            role_flag_rates[staff_by_pid[pid].role_code].append(
-                len(actor_entries.get(pid, ())) / tot_vol
-            )
 
     for pid in candidate_pids:
         member = staff_by_pid.get(pid)
@@ -464,6 +472,8 @@ def rollup_and_cluster(
                 top_share,
                 _pg_text_array(sorted(rules_set)),
                 _pg_text_array(top_ens),
+                final_actor_score,
+                is_prep_trap,
             )
         )
 
@@ -593,14 +603,21 @@ def rollup_and_cluster(
             label = entry.extracted_party or entry.matched_supplier_id or entry.extracted_party_norm or "Unknown"
             rapid_groups[label].append((en, res, entry))
 
+    raw_source_actions = (
+        config.get("source_actions") or static_controls.DEFAULT_CONFIG["source_actions"]
+    )
+    source_actions = {_words(k): str(v).strip().lower() for k, v in raw_source_actions.items()}
+
+    def _source_action(source: str) -> str:
+        key = _words(source)
+        return source_actions.get(key, key)
+
     rapid_emitted = 0
     for sup_label, items in sorted(
         rapid_groups.items(),
         key=lambda kv: (-len(kv[1]), -sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
     ):
-        ap_count = sum(
-            1 for _, _, je in items if _words(je.source) in {"accounts payable", "ap", "supplier invoices", "vendor invoices"}
-        )
+        ap_count = sum(1 for _, _, je in items if _source_action(je.source) == "supplier_invoice")
         max_s = max(x[1].final_score for x in items)
         # Require repeated rapid-paid bills (>= 2 invoices) or multi-bucket synergy to suppress single-bill noise.
         if ap_count < 2 and max_s < 45.0:
@@ -717,7 +734,7 @@ def rollup_and_cluster(
             or "B2_SPLIT_EXPENSE_CLAIMS" in res.rule_codes
             or "B2_UNDER_EXPENSE_THRESHOLD" in res.rule_codes
             or (
-                _words(entry_map[en].source) in {"expense claims", "expense claim"}
+                _source_action(entry_map[en].source) == "expense_claim"
                 and res.final_score >= 30.0
             )
         )
@@ -876,6 +893,69 @@ def rollup_and_cluster(
             )
         )
 
+    # 11. Live Dynamic Rule clusters (DYNAMIC_RULE or custom cluster_kind per rule).
+    dyn_hits_by_rule: dict[str, list[DynamicRuleHit]] = defaultdict(list)
+    for hit in dynamic_hits:
+        if (
+            hit.entry_number
+            and hit.entry_number in risk_results
+            and hit.entry_number in entry_map
+            and not risk_results[hit.entry_number].is_resolved
+        ):
+            dyn_hits_by_rule[hit.rule.code].append(hit)
+
+    for rule_code in sorted(dyn_hits_by_rule):
+        rule_hits = dyn_hits_by_rule[rule_code]
+        rule_spec = rule_hits[0].rule
+        unique_ens = _dedupe_preserve([h.entry_number for h in rule_hits if h.entry_number])
+        items = [(en, risk_results[en], entry_map[en]) for en in unique_ens]
+        if not items:
+            continue
+        items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
+        max_s = max(x[1].final_score for x in items)
+        en_list = [x[0] for x in items]
+        custom_kinds = [h.cluster_kind for h in rule_hits if h.cluster_kind]
+        cluster_kind = custom_kinds[0] if custom_kinds else ClusterKind.DYNAMIC_RULE.value
+
+        explicit_actors: list[str] = []
+        for h in rule_hits:
+            if h.actor_id:
+                resolved = _resolve_actor(
+                    h.actor_id, h.actor_id, pid_lookup, emp_to_pid, name_to_pid
+                )
+                if resolved:
+                    explicit_actors.append(resolved)
+        cand_actors = tuple(
+            _dedupe_preserve(explicit_actors + list(collect_actor_ids(items)))[:6]
+        )
+
+        title = (
+            f"Dynamic rule {rule_spec.code}: {rule_spec.description} "
+            f"({len(items)} entries, ${tot_d:,.2f})"
+            if rule_spec.description
+            else f"Dynamic rule {rule_spec.code} ({len(items)} entries, ${tot_d:,.2f})"
+        )
+        rationale = (
+            rule_spec.description
+            or f"Entries flagged by live Dynamic Rule {rule_spec.code}."
+        )
+        clustered_entries.update(en_list)
+        clusters_meta.append(
+            (
+                HypothesisCluster(
+                    cluster_id=unique_cid(f"DYN_RULE::{_slug(rule_spec.code, max_len=32)}"),
+                    kind=cluster_kind,
+                    title=title,
+                    score=round(max_s + len(items) * 4.0 + min(tot_d / 10000.0, 40.0), 2),
+                    entry_numbers=tuple(en_list),
+                    candidate_actor_ids=cand_actors,
+                ),
+                en_list[:3],
+                rationale,
+            )
+        )
+
     clusters_meta.sort(key=lambda item: (-item[0].score, item[0].cluster_id))
     clusters = [item[0] for item in clusters_meta]
 
@@ -920,6 +1000,8 @@ def rollup_and_cluster(
                     "top_counterparty_share",
                     "distinct_rules",
                     "sample_entries",
+                    "base_score",
+                    "base_preparer_trap",
                 ),
                 suspect_rows,
             )
@@ -946,6 +1028,10 @@ def rollup_and_cluster(
                 ("cluster_id", "entry_number", "entry_score", "rank_in_cluster"),
                 cluster_entry_rows,
             )
+
+    if "pbc_documents" in tables:
+        attribution.sync_pbc_attribution(conn, schema_name, config=config)
+        suspects = list_suspects(conn, schema_name, limit=max(len(suspects) + 100, 250))
 
     return suspects, clusters
 
@@ -1000,7 +1086,14 @@ def list_suspects(
         SELECT actor_id, name, role_code, score, confidence_tier,
                preparer_trap_likely, declared_interest, pbc_documents_linked
         FROM actor_suspects
-        ORDER BY score DESC, actor_id ASC
+        ORDER BY
+            CASE confidence_tier
+                WHEN 'TIER_1_PROVEN' THEN 1
+                WHEN 'TIER_2_CORROBORATED' THEN 2
+                ELSE 3
+            END ASC,
+            score DESC,
+            actor_id ASC
         LIMIT %s
         """,
         (limit,),
@@ -1047,16 +1140,22 @@ def propose_sample(
     proposals: list[SampleProposal] = []
     for cid, kind, sample_entries, all_entries in rows:
         ordered = _dedupe_preserve(list(sample_entries or ()) + list(all_entries or ()))
-        selected = tuple(ordered[:max_per_cluster])
+        selected = ordered[:max_per_cluster]
         if not selected:
             continue
-        net_new = sum(1 for en in selected if en not in cached_entries)
+        uncached = [en for en in selected if en not in cached_entries]
+        cached = [en for en in selected if en in cached_entries]
+        prioritized = tuple(uncached + cached)
         proposals.append(
             SampleProposal(
                 cluster_id=str(cid),
                 kind=str(kind),
-                proposed_entry_numbers=selected,
-                net_new_unit_cost=net_new,
+                proposed_entry_numbers=prioritized,
+                net_new_unit_cost=len(uncached),
+                cached_entry_numbers=tuple(cached),
             )
         )
+    # Prioritize clusters that still require net-new PBC units ahead of fully-cached clusters
+    # while preserving descending cluster score within each group (Python sort is stable).
+    proposals.sort(key=lambda p: 0 if p.net_new_unit_cost > 0 else 1)
     return proposals
