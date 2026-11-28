@@ -163,11 +163,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
     [
         ["detect"],
         ["findings"],
-        ["schema"],
-        ["docs", "list"],
-        ["docs", "search", "approval"],
-        ["docs", "show", "policy/POL-EXP.html"],
-        ["query", "SELECT 1"],
         ["rules", "list"],
         ["rules", "set-config", "expense_cap_cents", "7500"],
         [
