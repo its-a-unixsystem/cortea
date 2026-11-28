@@ -154,7 +154,7 @@ class ClickHouseBackend:
 # ---------------------------------------------------------------- investigation engine (app/)
 
 # Global flags the app sets itself; the agent may not pass them.
-_RESERVED_FLAGS = ("--dataset", "--env-file", "--json", "--ingest", "--reset", "--remote")
+_RESERVED_FLAGS = ("--dataset", "--env-file", "--json", "--ingest", "--reset", "--remote", "--confirm")
 
 
 class EngineCli:
@@ -167,10 +167,10 @@ class EngineCli:
 
     READ_ONLY = {"status", "sanity", "detect", "findings", "schema", "docs", "usage",
                  "clusters", "suspects", "sample", "inspect", "eval"}
-    READ_ONLY_SUB = {"rules": {"list"}, "dossier": {"show"}, "accuse": {"list"}}
+    READ_ONLY_SUB = {"rules": {"list", "run"}, "dossier": {"show"}, "accuse": {"list"}}
     # Metered (pbc costs 1 unit per Entry number) or lasting changes: the auditor confirms.
     NEEDS_CONFIRMATION = {"pbc": None, "accuse": {"submit", "withdraw"},
-                          "dossier": {"create", "update", "exonerate", "draft", "export"}}
+                          "dossier": {"create", "update", "exonerate", "draft-reasoning", "export"}}
     # Dynamic Rules belong to the Discovery Agent, not the chat.
     DISCOVERY_ONLY = {"rules": {"set-config", "add-sql", "disable"}}
 
@@ -192,6 +192,15 @@ class EngineCli:
             if subs is None or sub in subs:
                 return "confirm"
         return "refuse"
+
+    @staticmethod
+    def confirmed(command: str, args: list[str]) -> list[str]:
+        """CLI arguments for an action the auditor confirmed. The engine refuses
+        `accuse submit` without --confirm; the auditor's click is that confirmation."""
+        full = [command, *args]
+        if command == "accuse" and args[:1] == ["submit"]:
+            full.append("--confirm")
+        return full
 
     def _launcher(self) -> list[str]:
         uv = shutil.which("uv") or shutil.which("uv", path=str(Path(sys.executable).parent))

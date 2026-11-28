@@ -128,10 +128,14 @@ def _tool_specs() -> list[types.FunctionDeclaration]:
         "team_cli": (
             "Run a command of the investigation engine CLI (cortea), e.g. command='findings' "
             "args=['--severity','HIGH'], command='docs' args=['search','expense policy']. "
-            f"Read-only: {', '.join(sorted(EngineCli.READ_ONLY))}, rules list, dossier show, "
+            f"Read-only: {', '.join(sorted(EngineCli.READ_ONLY))}, rules list|run, dossier show, "
             "accuse list. Needing auditor confirmation: pbc <Entry numbers GJ-...> (1 Metered "
-            "Unit per uncached Entry number, never JEL- line IDs), accuse submit|withdraw, "
-            "dossier create|update|exonerate|draft|export. Do not pass --dataset or --json.",
+            "Unit per uncached Entry number, never JEL- line IDs), accuse submit <slug> | "
+            "withdraw <id>, dossier create|update|exonerate|draft-reasoning|export. "
+            "Investigation order: suspects / clusters -> sample (fewest decisive entries) -> pbc "
+            "-> dossier create/update with --entry/--doc -> accuse submit. "
+            "Do not pass --dataset, --json or --confirm (the app adds --confirm after the "
+            "auditor confirms).",
             {"type": "object", "properties": {
                 "command": {"type": "string"},
                 "args": {"type": "array", "items": {"type": "string"}},

@@ -21,6 +21,12 @@ from backends import EngineCli  # noqa: E402
     ("pbc", ["GJ-2025-0000123"], "confirm"),
     ("accuse", ["submit", "case-1"], "confirm"),
     ("dossier", ["update", "case-1", "--entry", "GJ-1"], "confirm"),
+    ("dossier", ["draft-reasoning", "case-1"], "confirm"),  # saves reasoning text
+    ("rules", ["run"], "read"),  # re-runs rules, 0 Metered Units
+    ("suspects", ["--limit", "10"], "read"),
+    ("sample", ["--max-per-cluster", "2"], "read"),
+    ("eval", [], "read"),
+    ("accuse", ["submit", "case-1", "--confirm"], "refuse"),  # only the app adds --confirm
     ("rules", ["add-sql", "--code", "X"], "refuse"),  # Discovery Agent only
     ("rules", ["set-config", "k", "1"], "refuse"),
     ("findings", ["--dataset", "final"], "refuse"),  # the app sets the dataset
@@ -118,3 +124,9 @@ def test_steps_are_recorded_live_with_rows_and_sql():
     step = turn.steps[0]
     assert seen == [None, True]  # reported when it starts and when it finishes
     assert step.label == "Querying: Count" and step.detail == "SELECT 3 AS n" and step.rows == 1
+
+
+def test_confirmed_accusation_gets_the_engine_confirm_flag():
+    assert EngineCli.confirmed("accuse", ["submit", "case-1"]) == ["accuse", "submit", "case-1", "--confirm"]
+    assert EngineCli.confirmed("pbc", ["GJ-1"]) == ["pbc", "GJ-1"]
+    assert EngineCli.confirmed("accuse", ["withdraw", "A-1"]) == ["accuse", "withdraw", "A-1"]
