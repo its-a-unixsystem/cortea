@@ -16,6 +16,7 @@ from cortea import (
     clustering,
     db,
     discovery,
+    dossiers,
     dynamic_rules,
     inspection,
     ledger,
@@ -23,7 +24,7 @@ from cortea import (
     records,
     static_rules,
 )
-from cortea.adapters.briefing import LlmBriefingAdapter
+from cortea.adapters.briefing import LlmBriefingAdapter, StubLlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
 from cortea.models import (
@@ -71,7 +72,9 @@ class InvestigationEngine:
     ) -> None:
         self.config = config
         self.gateway = gateway
-        self.briefing = briefing
+        self.briefing: LlmBriefingAdapter = (
+            briefing if briefing is not None else StubLlmBriefingAdapter()
+        )
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
@@ -423,7 +426,15 @@ class InvestigationEngine:
 
     def create_dossier(self, *, slug: str, actor_name: str, employee_id: str) -> Dossier:
         """Stage 4: Create a new Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier creation is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.create_dossier(
+                conn,
+                schema_name,
+                slug=slug,
+                actor_name=actor_name,
+                employee_id=employee_id,
+            )
 
     def update_dossier(
         self,
@@ -436,23 +447,58 @@ class InvestigationEngine:
         reasoning: str | None = None,
     ) -> Dossier:
         """Stage 4: Update citations, state, or reasoning on an existing Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier update is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.update_dossier(
+                conn,
+                schema_name,
+                slug,
+                state=state,
+                add_entries=add_entries,
+                add_documents=add_documents,
+                add_records=add_records,
+                reasoning=reasoning,
+            )
 
     def exonerate_actor(self, slug: str, *, actor_id: str, reason: str) -> Dossier:
         """Stage 4: Record an exonerated Preparer Trap or Declared Look-Alike on a Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier exoneration tracking is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.exonerate_actor(
+                conn,
+                schema_name,
+                slug,
+                actor_id=actor_id,
+                reason=reason,
+            )
 
     def draft_dossier_reasoning(self, slug: str) -> str:
         """Stage 4: Draft plain-text Accusation reasoning strictly from local dossier citations."""
-        raise NotImplementedError("Stage 4 dossier reasoning draft is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.draft_dossier_reasoning(
+                conn,
+                schema_name,
+                slug,
+                briefing=self.briefing,
+            )
 
     def get_dossier(self, slug: str) -> Dossier:
         """Stage 4: Load a persisted Case Dossier."""
-        raise NotImplementedError("Stage 4 dossier retrieval is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.get_dossier(conn, schema_name, slug)
 
     def export_dossier(self, slug: str, *, output_path: Path | None = None) -> str:
         """Stage 4: Export a self-contained Markdown walkthrough report."""
-        raise NotImplementedError("Stage 4 dossier Markdown export is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dossiers.export_dossier(
+                conn,
+                schema_name,
+                slug,
+                output_path=output_path,
+            )
 
     def submit_accusation(self, slug: str, *, confirm: bool = False) -> AccusationResult:
         """Stage 4: Validate Case Dossier gates locally and submit an Accusation."""
