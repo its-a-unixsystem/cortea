@@ -17,7 +17,8 @@ def _bool(name: str, default: str = "false") -> bool:
 
 
 # Cortea Audit Clue API
-CORTEA_TOKEN = os.getenv("CORTEA_TOKEN", "")
+# Same precedence as app/ (cortea.config.load_config).
+CORTEA_TOKEN = os.getenv("BEARER_TOKEN") or os.getenv("CORTEA_TOKEN", "")
 CORTEA_BASE_URL = os.getenv("CORTEA_BASE_URL", "https://audit-clue.exe.xyz")
 DATASET = os.getenv("DATASET", "practice")  # "practice" or "final"
 
