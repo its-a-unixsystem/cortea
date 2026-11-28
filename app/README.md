@@ -21,7 +21,7 @@ app/
 │   ├── engine.py          # Deep InvestigationEngine interface (Stages 1–4)
 │   ├── models.py          # Public domain dataclasses & enums
 │   ├── ledger.py          # Stage 1 ledger COPY ingest, SQL aggregation & sanity checks
-│   ├── records.py         # Stage 1 dynamic rec_* CSV loader, HTML/PDF & master normalization
+│   ├── records.py         # Stage 1 dynamic rec_* CSV loader, HTML/PDF/other docs & master normalization
 │   ├── discovery.py       # Stage 3 Discovery Agent schema, doc search & read-only SQL queries
 │   ├── static_rules.py    # Stage 2 rule runner, findings snapshot & rule_config seeding
 │   ├── static_controls.py # Stage 2 governance, SoD, DoA, delegation, access & counterparty rules
@@ -37,7 +37,7 @@ app/
 │   ├── accusations.py     # Stage 4 Accusation pre-validation, submit, withdraw & score eval
 │   └── adapters/
 │       ├── gateway.py     # Audit Clue protocol, HTTP adapter, and offline fake
-│       └── briefing.py    # LlmBriefingAdapter protocol + Live/Stub reasoning drafters
+│       └── briefing.py    # LlmBriefingAdapter protocol + Live (Gemini, if GEMINI_API_KEY)/Stub drafters
 └── tests/                 # Bootstrap & PostgreSQL integration tests (Tickets 01–10)
 ```
 

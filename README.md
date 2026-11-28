@@ -31,7 +31,7 @@ GLOSSARY.md     Shared domain vocabulary across agents/ and app/
 
 Tomorrow's `final` dataset introduces an unseen company, chart of accounts, and prose policies. Agents adapt live through PostgreSQL rules without editing Python code:
 
-1. **Stage 1 — Ingest (`0` Metered Units):** **Chat Agent** runs `cortea --dataset <practice|final> --ingest --json` to load `ledger.csv`, auto-create `rec_*` tables for every CSV in `records/index.csv`, and index all HTML/PDF **Company Records** into PostgreSQL.
+1. **Stage 1 — Ingest (`0` Metered Units):** **Chat Agent** runs `cortea --dataset <practice|final> --ingest --json` to load `ledger.csv`, auto-create `rec_*` tables for every CSV in `records/index.csv`, and index every other **Company Record** (HTML, PDF incl. layout tables, text/JSON, images, binaries) into PostgreSQL.
 2. **Stage 2 — Static Rules (`0` Metered Units):** **Chat Agent** runs `cortea --dataset <dataset> detect --json` for company-agnostic schedule/Trial Balance tie-outs, authority checks, and 3-bucket risk scoring.
 3. **Stage 3 — Agent Discovery (`0` Metered Units):** **Discovery Agent** inspects unfamiliar tables and policies (`schema`, `docs`, `query`), registers live parameter overrides and read-only SQL **Dynamic Rules** (`rules set-config`, `rules add-sql`), and re-runs `detect`.
 4. **Stage 4 — Blaming, PBC API & Score Evaluation:** **Chat Agent** proposes minimal samples (`sample`), fetches cached **PBC Documents** (`pbc`), re-attributes blame from **Preparer Traps** onto active **Culprits**, verifies Confidence Tiers (`dossier`), manages **Accusations** (`accuse`), and checks accuracy vs. budget (`eval`).
@@ -59,7 +59,7 @@ Every **Dataset** (`practice`, `final`, or ephemeral test schemas) is isolated i
 
 - **Core Ledger:** `journal_lines` (exact `BIGINT` `debit_cents`/`credit_cents` + all 18 raw columns), `journal_entries` (SQL-aggregated totals, account arrays, preparer/approver IDs, memo extractions), `ledger_ingest_meta`
 - **Dynamic Company Records:** `record_meta` (preamble `JSONB` per CSV) + auto-created `rec_<kind>_<slug>` tables for every CSV listed in `records/index.csv` (35 tables on `practice`)
-- **Full-Text Company Documents:** `company_documents` (extracted `.html` and `.pdf` text, `kv_json`, `tables_json`, and `search_tsv` with `GIN` index)
+- **Full-Text Company Documents:** `company_documents` (extracted `.html`/`.pdf`/other record text, `kv_json`, `tables_json` incl. PDF layout tables, and `search_tsv` with `GIN` index)
 - **Canonical Master Tables:** `accounts` (with semantic `archetype`), `staff`, `suppliers`, `customers`, `authority_limits`, `access_rights`, `delegations`, `disclosures`, `trial_balance_lines`, `opening_items`
 - **Detection, Scoring & Clustering:** `rule_config`, `dynamic_rules`, `findings`, `entry_risk_signals`, `entry_risk_scores`, `actor_suspects`, `hypothesis_clusters`, `cluster_entries`
 - **Metered PBC Vault & Blaming:** `pbc_entry_cache`, `pbc_pending_batches`, `pbc_documents` (`search_tsv` + `GIN`), `pbc_document_actors`, `dossiers`, `accusations`, plus shared cross-process rate-limit tracking in `cortea_pbc_protocol.request_slots`
