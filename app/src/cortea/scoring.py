@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -452,6 +453,8 @@ def score_entries(
     conn: Connection[Any],
     config: dict[str, Any],
     findings: list[Finding],
+    *,
+    dynamic_signals: Sequence[RiskSignal] = (),
 ) -> tuple[dict[str, EntryRiskResult], dict[str, EntryRecord]]:
     """Run all 3-bucket risk rules, apply synergy + resolution discounting, and persist scores."""
     source_actions = {
@@ -573,6 +576,20 @@ def score_entries(
             pts,
             finding.summary,
             actor_id=finding.actor_id,
+        )
+
+    # 1A. Fold Stage 3 live Dynamic Rule signals into their declared scoring bucket
+    for sig in dynamic_signals:
+        if sig.entry_number not in entry_map:
+            continue
+        add_signal(
+            sig.entry_number,
+            sig.bucket,
+            sig.rule_code,
+            sig.points,
+            sig.explanation,
+            linked_entry=sig.linked_entry,
+            actor_id=sig.actor_id,
         )
 
     # 1B. Additional Bucket 1 checks: Claimant self-approval, ghost employee, unapproved manual sales.

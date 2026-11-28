@@ -160,23 +160,6 @@ def test_cli_help_exits_zero(help_args: list[str]) -> None:
 @pytest.mark.parametrize(
     "cli_args",
     [
-        ["rules", "list"],
-        ["rules", "set-config", "expense_cap_cents", "7500"],
-        [
-            "rules",
-            "add-sql",
-            "--code",
-            "CUSTOM_RULE",
-            "--bucket",
-            "B1_CONTROL",
-            "--points",
-            "30",
-            "--severity",
-            "HIGH",
-            "--sql",
-            "SELECT entry_number, preparer_id AS actor_id, 'hit' AS summary FROM journal_entries",
-        ],
-        ["rules", "disable", "CUSTOM_RULE"],
         ["dossier", "show", "case-01"],
         ["accuse", "list"],
         ["eval"],

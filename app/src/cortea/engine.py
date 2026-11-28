@@ -12,7 +12,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import clustering, db, discovery, inspection, ledger, pbc, records, static_rules
+from cortea import (
+    clustering,
+    db,
+    discovery,
+    dynamic_rules,
+    inspection,
+    ledger,
+    pbc,
+    records,
+    static_rules,
+)
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -76,6 +86,11 @@ class InvestigationEngine:
                 return db.table_row_count(conn, schema_name, tbl) if tbl in tables else 0
 
             dynamic_tables_count = sum(1 for t in tables if t.startswith("rec_"))
+            dynamic_rules_count = (
+                dynamic_rules.count_enabled_rules(conn, schema_name)
+                if "dynamic_rules" in tables
+                else 0
+            )
             return DatasetStatus(
                 dataset=schema_name,
                 schema_exists=True,
@@ -83,7 +98,7 @@ class InvestigationEngine:
                 journal_lines_count=_count("journal_lines"),
                 dynamic_tables_count=dynamic_tables_count,
                 company_documents_count=_count("company_documents"),
-                dynamic_rules_count=_count("dynamic_rules"),
+                dynamic_rules_count=dynamic_rules_count,
                 findings_count=_count("findings"),
                 clusters_count=_count("hypothesis_clusters"),
                 cached_pbc_entries_count=_count("pbc_entry_cache"),
@@ -309,11 +324,15 @@ class InvestigationEngine:
 
     def list_rules(self) -> RulesCatalog:
         """Stage 3: Return active `rule_config` overrides and registered Dynamic Rules."""
-        raise NotImplementedError("Stage 3 rules listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.list_rules(conn, schema_name)
 
     def set_rule_config(self, key: str, value: Any) -> RulesCatalog:
         """Stage 3: Persist a live parameter override in PostgreSQL `rule_config`."""
-        raise NotImplementedError("Stage 3 rule_config update is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.set_rule_config(conn, schema_name, key, value)
 
     def add_sql_rule(
         self,
@@ -326,11 +345,24 @@ class InvestigationEngine:
         description: str = "",
     ) -> DynamicRuleSpec:
         """Stage 3: Validate and persist a live read-only SQL Dynamic Rule in PostgreSQL."""
-        raise NotImplementedError("Stage 3 dynamic SQL rule registration is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.add_sql_rule(
+                conn,
+                schema_name,
+                code=code,
+                bucket=bucket,
+                points=points,
+                severity=severity,
+                rule_sql=sql,
+                description=description,
+            )
 
     def disable_rule(self, code: str) -> RulesCatalog:
         """Stage 3: Disable a registered Dynamic Rule by code."""
-        raise NotImplementedError("Stage 3 rule disabling is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return dynamic_rules.disable_rule(conn, schema_name, code)
 
     # -------------------------------------------------------------------------
     # Stage 4: Blaming, Guarded PBC API & Score Evaluation (for the Chat Agent)
