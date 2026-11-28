@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from cortea import db, discovery, ledger, pbc, records, static_rules
+from cortea import clustering, db, discovery, ledger, pbc, records, static_rules
 from cortea.adapters.briefing import LlmBriefingAdapter
 from cortea.adapters.gateway import AuditClueGateway, HttpAuditClueAdapter
 from cortea.config import AppConfig
@@ -338,15 +338,21 @@ class InvestigationEngine:
 
     def list_clusters(self) -> list[HypothesisCluster]:
         """Stage 4: List ranked Hypothesis Clusters."""
-        raise NotImplementedError("Stage 4 cluster listing is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return clustering.list_clusters(conn, schema_name)
 
     def propose_sample(self, *, max_per_cluster: int = 3) -> list[SampleProposal]:
         """Stage 4: Propose 1-3 decisive Journal Entries per Hypothesis Cluster."""
-        raise NotImplementedError("Stage 4 smart-sample proposal is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return clustering.propose_sample(conn, schema_name, max_per_cluster=max_per_cluster)
 
     def list_suspects(self, *, limit: int = 25) -> list[ActorSuspect]:
         """Stage 4: List ranked suspect Actors with Preparer Trap, look-alike, and tier tags."""
-        raise NotImplementedError("Stage 4 suspect ranking is not implemented yet.")
+        schema_name = db.validate_schema_name(self.config.dataset)
+        with db.connect(self.config) as conn:
+            return clustering.list_suspects(conn, schema_name, limit=limit)
 
     def request_pbc(
         self,
