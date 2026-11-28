@@ -15,9 +15,10 @@ from cortea.adapters import (
     LlmBriefingAdapter,
     StubLlmBriefingAdapter,
 )
-from cortea.cli import main
+from cortea.cli import build_parser, main
 from cortea.config import AppConfig, load_config
-from cortea.models import ConfidenceTier, HypothesisCluster
+from cortea.engine import InvestigationEngine
+from cortea.models import ConfidenceTier, DetectionReport, HypothesisCluster
 
 
 def test_adapter_skeletons_satisfy_protocols() -> None:
@@ -131,6 +132,7 @@ def test_top_level_help_documents_four_stages_and_ingest(
         ["rules", "set-config", "--help"],
         ["rules", "add-sql", "--help"],
         ["rules", "disable", "--help"],
+        ["rules", "run", "--help"],
         ["clusters", "--help"],
         ["sample", "--help"],
         ["suspects", "--help"],
@@ -190,3 +192,51 @@ def test_models_support_open_dynamic_cluster_kinds_and_confidence_tiers() -> Non
     )
     assert cluster.kind == "CUSTOM_REVENUE_CHANNEL_STUFFING"
     assert ConfidenceTier.TIER_1_PROVEN == "TIER_1_PROVEN"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["status", "--json"],
+        ["ingest", "--json"],
+        ["sanity", "--json"],
+        ["--json", "sanity"],
+        ["detect", "--json"],
+        ["findings", "--json"],
+        ["rules", "run", "--json"],
+        ["pbc", "GJ-2025-0000001", "--dry-run", "--json"],
+        ["usage", "--json"],
+    ],
+)
+def test_cli_accepts_trailing_and_leading_json_on_all_subcommands(argv: list[str]) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    assert args.json_output is True
+
+
+def test_cli_rules_run_dispatches_to_run_detection_with_trailing_json(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    called: list[str] = []
+
+    def _fake_run_detection(self: InvestigationEngine) -> DetectionReport:
+        called.append(self.config.dataset)
+        return DetectionReport(
+            dataset=self.config.dataset,
+            static_findings_count=3,
+            dynamic_hits_count=2,
+            scored_entries_count=4,
+            clusters_count=1,
+            suspects_count=2,
+        )
+
+    monkeypatch.setattr(InvestigationEngine, "run_detection", _fake_run_detection)
+    rc = main(["--dataset", "practice", "rules", "run", "--json"])
+    assert rc == 0
+    assert called == ["practice"]
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["command"] == "rules.run"
+    assert payload["data"]["dynamic_hits_count"] == 2
+

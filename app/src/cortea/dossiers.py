@@ -57,29 +57,35 @@ _NON_DELEGABLE_ROLES: frozenset[str] = frozenset(
 )
 _ACTIVE_CONTROL_BREACH_CODES: frozenset[str] = frozenset(
     {
-        "SOD_SELF_APPROVAL",
+        "SELF_APPROVAL",
         "A_SELF_APPROVAL",
-        "A_SOD_SELF_APPROVAL",
-        "EXPENSE_CLAIMANT_SELF_APPROVED",
-        "A_EXPENSE_CLAIMANT_SELF_APPROVED",
+        "AUTHORITY_LIMIT_EXCEEDED",
+        "A_AUTHORITY_LIMIT_EXCEEDED",
+        "AUTHORITY_SCOPE_MISMATCH",
+        "A_AUTHORITY_SCOPE_MISMATCH",
+        "DELEGATION_SCOPE_MISMATCH",
+        "A_DELEGATION_SCOPE_MISMATCH",
+        "DELEGATION_OUT_OF_WINDOW",
+        "A_DELEGATION_OUT_OF_WINDOW",
+        "ACCESS_RIGHT_MISMATCH",
+        "A_ACCESS_RIGHT_MISMATCH",
         "B1_EXPENSE_CLAIMANT_SELF_APPROVED",
-        "DOA_LIMIT_EXCEEDED_NO_DELEGATION",
-        "A_DOA_LIMIT_EXCEEDED_NO_DELEGATION",
-        "DELEGATION_SCOPE_OR_LIMIT_BREACH",
-        "A_DELEGATION_SCOPE_OR_LIMIT_BREACH",
-        "ACCESS_RIGHT_VIOLATION",
-        "A_ACCESS_RIGHT_VIOLATION",
+        "B1_UNAPPROVED_MANUAL_SALE",
     }
 )
 _DELEGATION_DISQUALIFYING_CODES: frozenset[str] = frozenset(
     {
-        "SOD_SELF_APPROVAL",
+        "SELF_APPROVAL",
         "A_SELF_APPROVAL",
-        "A_SOD_SELF_APPROVAL",
-        "EXPENSE_CLAIMANT_SELF_APPROVED",
-        "A_EXPENSE_CLAIMANT_SELF_APPROVED",
-        "DELEGATION_SCOPE_OR_LIMIT_BREACH",
-        "A_DELEGATION_SCOPE_OR_LIMIT_BREACH",
+        "B1_EXPENSE_CLAIMANT_SELF_APPROVED",
+        "AUTHORITY_LIMIT_EXCEEDED",
+        "A_AUTHORITY_LIMIT_EXCEEDED",
+        "AUTHORITY_SCOPE_MISMATCH",
+        "A_AUTHORITY_SCOPE_MISMATCH",
+        "DELEGATION_SCOPE_MISMATCH",
+        "A_DELEGATION_SCOPE_MISMATCH",
+        "DELEGATION_OUT_OF_WINDOW",
+        "A_DELEGATION_OUT_OF_WINDOW",
         "OFF_MASTER_COUNTERPARTY",
         "A_OFF_MASTER_COUNTERPARTY",
     }
@@ -707,8 +713,31 @@ def _evaluate_three_gates(
             entry_hit = bool(en_str and en_str in entry_finding_codes)
             if suspect_hit or entry_hit:
                 corrob_sources.add(str(rec_ref) if rec_ref else f"control:{code_str}")
-            if suspect_hit and code_str in _ACTIVE_CONTROL_BREACH_CODES:
+            if suspect_hit and (entry_hit or en_str is None) and code_str in _ACTIVE_CONTROL_BREACH_CODES:
                 has_actor_active_control_breach = True
+
+    if target_entries and "entry_risk_signals" in tables:
+        for en, rcode, aid in conn.execute(
+            """
+            SELECT entry_number, rule_code, actor_id
+            FROM entry_risk_signals
+            WHERE entry_number = ANY(%s)
+            """,
+            (target_entries,),
+        ):
+            en_str = str(en)
+            code_str = str(rcode)
+            aid_str = str(aid) if aid else None
+            entry_finding_codes.setdefault(en_str, set()).add(code_str)
+            if (
+                suspect_pid
+                and aid_str
+                and aid_str.lower() == suspect_pid.lower()
+                and code_str in _ACTIVE_CONTROL_BREACH_CODES
+            ):
+                has_actor_active_control_breach = True
+                if not code_str.startswith("A_"):
+                    corrob_sources.add(f"signal:{code_str}")
 
     if suspect_pid and "company_documents" in tables:
         for doc_path, doc_kind, subj_ids in conn.execute(
@@ -1061,6 +1090,54 @@ def get_dossier(conn: Connection[Any], schema_name: str, slug: str) -> Dossier:
     return _fetch_dossier_row(conn, cleaned_slug)
 
 
+def refresh_dossier_gates(conn: Connection[Any], schema_name: str, slug: str) -> Dossier:
+    """Re-evaluate 3-gate blame status fresh and persist any updated gate/tier values."""
+    cleaned_slug = _normalize_slug(slug)
+    tables = _require_ingested_schema(conn, schema_name)
+    if "dossiers" not in tables:
+        raise ValueError(f"Case Dossier {cleaned_slug!r} not found.")
+    current = _fetch_dossier_row(conn, cleaned_slug)
+    gates = _evaluate_three_gates(conn, tables, current)
+    refreshed = Dossier(
+        slug=current.slug,
+        dataset=current.dataset,
+        state=current.state,
+        actor_name=current.actor_name,
+        employee_id=current.employee_id,
+        confidence_tier=gates.confidence_tier,
+        gate_active_proof=gates.gate_active_proof,
+        gate_exoneration_checked=gates.gate_exoneration_checked,
+        entry_numbers=current.entry_numbers,
+        document_ids=current.document_ids,
+        record_paths=current.record_paths,
+        exonerated_actors=current.exonerated_actors,
+        reasoning=current.reasoning,
+    )
+    if (
+        refreshed.confidence_tier != current.confidence_tier
+        or refreshed.gate_active_proof != current.gate_active_proof
+        or refreshed.gate_exoneration_checked != current.gate_exoneration_checked
+    ):
+        conn.execute(
+            """
+            UPDATE dossiers
+            SET confidence_tier = %s,
+                gate_active_proof = %s,
+                gate_exoneration_checked = %s,
+                updated_at = now()
+            WHERE slug = %s
+            """,
+            (
+                refreshed.confidence_tier.value,
+                refreshed.gate_active_proof,
+                refreshed.gate_exoneration_checked,
+                refreshed.slug,
+            ),
+        )
+        conn.commit()
+    return refreshed
+
+
 def update_dossier(
     conn: Connection[Any],
     schema_name: str,
@@ -1383,17 +1460,17 @@ def export_dossier(
         [
             f"- **Dataset:** `{dossier.dataset}`",
             f"- **Dossier State:** `{dossier.state.value}`",
-            f"- **Evidentiary Confidence Tier:** `{dossier.confidence_tier.value}`",
+            f"- **Evidentiary Confidence Tier:** `{gates.confidence_tier.value}`",
             "",
             "## 3-Gate Blame Verification",
             "",
             (
                 f"- **Gate 1 — Active Culpability Proof (`gate_active_proof`):** "
-                f"{'PASS' if dossier.gate_active_proof else 'FAIL'} — {gates.gate_1_summary}"
+                f"{'PASS' if gates.gate_active_proof else 'FAIL'} — {gates.gate_1_summary}"
             ),
             (
                 f"- **Gate 2 — Exoneration Check (`gate_exoneration_checked`):** "
-                f"{'PASS' if dossier.gate_exoneration_checked else 'FAIL'} — {gates.gate_2_summary}"
+                f"{'PASS' if gates.gate_exoneration_checked else 'FAIL'} — {gates.gate_2_summary}"
             ),
             (
                 f"- **Gate 3 — Adjacent Staff Exonerations:** "

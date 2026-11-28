@@ -19,7 +19,7 @@ from cortea.adapters.gateway import (
 )
 from cortea.config import AppConfig
 from cortea.engine import InvestigationEngine
-from cortea.models import ConfidenceTier, DossierState
+from cortea.models import ConfidenceTier, DossierState, RuleBucket, Severity
 from helpers import (
     LedgerBuilder,
     cli_json,
@@ -750,6 +750,11 @@ def test_practice_mode_submission_listing_and_score_eval(t10_env: dict[str, Any]
         ),
     )
     assert d_vic.confidence_tier == ConfidenceTier.TIER_1_PROVEN
+    eng.exonerate_actor(
+        "victor-prac",
+        actor_id="p-00003",
+        reason="Passive AP Preparer Trap keying received ShadowWorks LLC invoices.",
+    )
 
     eng.create_dossier(slug="gavin-prac", actor_name="Gavin Corroborated", employee_id="p-00006")
     d_gav = eng.update_dossier(
@@ -839,6 +844,11 @@ def test_final_mode_standing_submission_withdrawal_and_eval_slots(
             "undisclosed beneficial owner of ShadowWorks LLC on entry GJ-2025-0000002."
         ),
     )
+    eng.exonerate_actor(
+        "victor-fin",
+        actor_id="p-00003",
+        reason="Passive AP Preparer Trap keying received invoices.",
+    )
 
     eng.create_dossier(slug="gavin-fin", actor_name="Gavin Corroborated", employee_id="p-00006")
     eng.update_dossier(
@@ -924,6 +934,11 @@ def test_cli_accuse_and_eval_trailing_json_end_to_end(
             "ShadowWorks LLC on entry GJ-2025-0000002 without disclosure."
         ),
     )
+    eng.exonerate_actor(
+        "victor-cli",
+        actor_id="p-00003",
+        reason="Passive AP Preparer Trap keying received invoices.",
+    )
 
     base = ["--env-file", str(env_file), "--dataset", cfg.dataset]
 
@@ -970,3 +985,254 @@ def test_cli_accuse_and_eval_trailing_json_end_to_end(
     eval_after = cli_json(capsys, [*base, "eval", "--json"])
     assert eval_after["data"]["standing_accusations"] == 0
     assert eval_after["data"]["remaining_slots"] == 20
+
+
+def test_submit_accusation_re_evaluates_stale_gates_and_persists_update(
+    t10_env: dict[str, Any],
+) -> None:
+    """submit_accusation must re-evaluate 3-gate state fresh and persist updated gates before POST."""
+    cfg: AppConfig = t10_env["cfg"]
+    _clean_dossiers_and_accusations(cfg)
+
+    gw = FakeAuditClueAdapter(accusation_mode="practice")
+    eng = InvestigationEngine(cfg, gateway=gw)
+
+    eng.create_dossier(slug="victor-stale", actor_name="Victor Culprit", employee_id="p-00004")
+    d0 = eng.update_dossier(
+        "victor-stale",
+        add_entries=["GJ-2025-0000002"],
+        add_documents=["doc-victor-reg"],
+        reasoning=(
+            "Company Registry Extract doc-victor-reg names Victor Culprit (p-00004) as "
+            "Director and Beneficial Owner of ShadowWorks LLC on entry GJ-2025-0000002."
+        ),
+    )
+    assert d0.confidence_tier == ConfidenceTier.TIER_1_PROVEN
+    assert d0.gate_exoneration_checked is True
+
+    # New board resolution arrives after dossier update (stored dossier gates are now stale).
+    with db.connect(cfg) as conn:
+        db.set_search_path(conn, cfg.dataset)
+        conn.execute(
+            """
+            INSERT INTO company_documents (doc_path, doc_kind, subject_ids, title, raw_text)
+            VALUES (
+                'board_resolution/BR-STALE-01.html',
+                'board_resolution',
+                'p-00004',
+                'Board Resolution BR-STALE-01',
+                'Resolved that the Board hereby approves and authorizes GJ-2025-0000002.'
+            )
+            """
+        )
+        conn.commit()
+
+    try:
+        with pytest.raises(ValueError, match="TIER_3_CIRCUMSTANTIAL|gate_exoneration_checked"):
+            eng.submit_accusation("victor-stale", confirm=True)
+        assert gw.accusation_submissions == []
+        refreshed = eng.get_dossier("victor-stale")
+        assert refreshed.gate_exoneration_checked is False
+        assert refreshed.confidence_tier == ConfidenceTier.TIER_3_CIRCUMSTANTIAL
+    finally:
+        with db.connect(cfg) as conn:
+            db.set_search_path(conn, cfg.dataset)
+            conn.execute(
+                "DELETE FROM company_documents WHERE doc_path = 'board_resolution/BR-STALE-01.html'"
+            )
+            conn.commit()
+
+
+def test_submit_accusation_enforces_gate3_for_unexonerated_adjacent_bystanders(
+    t10_env: dict[str, Any],
+) -> None:
+    """Gate 3 blocks submission until adjacent Preparer Traps / Declared Look-Alikes on cited entries are exonerated."""
+    cfg: AppConfig = t10_env["cfg"]
+    _clean_dossiers_and_accusations(cfg)
+
+    gw = FakeAuditClueAdapter(
+        accusation_mode="practice",
+        practice_culprits={"p-00004": ["GJ-2025-0000002"]},
+    )
+    eng = InvestigationEngine(cfg, gateway=gw)
+
+    # Evan Clerk (p-00003) was naturally tagged preparer_trap_likely=TRUE on GJ-2025-0000002.
+    eng.create_dossier(slug="victor-gate3", actor_name="Victor Culprit", employee_id="p-00004")
+    eng.update_dossier(
+        "victor-gate3",
+        add_entries=["GJ-2025-0000002"],
+        add_documents=["doc-victor-reg"],
+        reasoning=(
+            "Company Registry Extract doc-victor-reg proves Victor Culprit (p-00004) owns "
+            "ShadowWorks LLC on entry GJ-2025-0000002 while AP clerk Evan Clerk only keyed it."
+        ),
+    )
+
+    with pytest.raises(ValueError, match=r"Gate 3.*p-00003.*cortea dossier exonerate"):
+        eng.submit_accusation("victor-gate3", confirm=True)
+    assert gw.accusation_submissions == []
+
+    eng.exonerate_actor(
+        "victor-gate3",
+        actor_id="p-00003",
+        reason="Passive AP Preparer Trap keying received invoices.",
+    )
+    res = eng.submit_accusation("victor-gate3", confirm=True)
+    assert res.status == "correct"
+    assert len(gw.accusation_submissions) == 1
+
+    # Single-actor dossier with no adjacent bystander submits without requiring exonerate_actor.
+    eng.create_dossier(slug="gavin-gate3", actor_name="Gavin Corroborated", employee_id="p-00006")
+    eng.update_dossier(
+        "gavin-gate3",
+        add_entries=["GJ-2025-0000005"],
+        add_documents=["doc-gavin-inv"],
+        add_records=["policy/POL-PROC.html", "authority_matrix/all.csv"],
+        reasoning=(
+            "Gavin Corroborated (p-00006) self-approved GJ-2025-0000005 exceeding DOA limits per "
+            "authority_matrix/all.csv and policy/POL-PROC.html backed by doc-gavin-inv."
+        ),
+    )
+    gavin_res = eng.submit_accusation("gavin-gate3", confirm=True)
+    assert gavin_res.accusation_id is not None
+    assert len(gw.accusation_submissions) == 2
+
+
+def test_withdraw_on_fresh_schema_persists_record_and_eval_tier_fallback(
+    pg_base_config: AppConfig,
+    tmp_path: Path,
+) -> None:
+    """withdraw_accusation persists audit record on fresh schema; evaluate_score falls back to response tier."""
+    with ephemeral_schema_ctx(pg_base_config, tmp_path, prefix="test_t10_fresh_") as cfg:
+        with db.connect(cfg) as conn:
+            db.ensure_schema(conn, cfg.dataset, reset=True)
+            conn.commit()
+
+        gw = FakeAuditClueAdapter(accusation_mode="final", final_slot_limit=20)
+        remote = gw.submit_accusation(
+            cfg.dataset,
+            {
+                "name": "Remote Culprit",
+                "employee_id": "p-00999",
+                "entry_numbers": ["GJ-2025-0000001"],
+                "document_ids": ["doc-remote-1"],
+                "reasoning": "R" * 60,
+            },
+        )
+        remote_id = str(remote["accusation_id"])
+
+        eng = InvestigationEngine(cfg, gateway=gw)
+        wd = eng.withdraw_accusation(remote_id)
+        assert wd.status == "withdrawn"
+
+        with db.connect(cfg) as conn:
+            db.set_search_path(conn, cfg.dataset)
+            assert "accusations" in db.existing_tables(conn, cfg.dataset)
+            row = conn.execute(
+                "SELECT accusation_id, status, withdrawn_at FROM accusations WHERE accusation_id = %s",
+                (remote_id,),
+            ).fetchone()
+            assert row is not None
+            assert row[0] == remote_id
+            assert row[1] == "withdrawn"
+            assert row[2] is not None
+
+            # Verify evaluate_score falls back to response_json['confidence_tier'] when slug is missing from dossiers
+            conn.execute(
+                "ALTER TABLE accusations DROP CONSTRAINT IF EXISTS accusations_dossier_slug_fkey"
+            )
+            conn.execute(
+                """
+                UPDATE accusations
+                SET dossier_slug = 'deleted-dossier-slug',
+                    response_json = response_json || '{"confidence_tier": "TIER_2_CORROBORATED"}'::jsonb
+                WHERE accusation_id = %s
+                """,
+                (remote_id,),
+            )
+            conn.commit()
+
+        score = eng.evaluate_score()
+        assert score.accusations_submitted == 1
+        assert score.details[0]["dossier_slug"] == "deleted-dossier-slug"
+        assert score.details[0]["confidence_tier"] == ConfidenceTier.TIER_2_CORROBORATED.value
+
+
+def test_ingest_reset_preserves_dossiers_accusations_pbc_actors_and_rules(
+    pg_base_config: AppConfig,
+    tmp_path: Path,
+) -> None:
+    """--ingest --reset drops scratch/ingest tables while preserving all durable investigation state."""
+    with ephemeral_schema_ctx(pg_base_config, tmp_path, prefix="test_reset_dur_") as cfg:
+        meta = _build_ticket10_dataset(cfg)
+        gw = FakeAuditClueAdapter(
+            pbc_grants=meta["pbc_grants"],
+            documents=meta["documents"],
+            accusation_mode="final",
+            final_slot_limit=20,
+        )
+        eng = InvestigationEngine(cfg, gateway=gw)
+        eng.ingest(reset_schema=True)
+        eng.run_detection()
+        eng.request_pbc(["GJ-2025-0000002"])
+
+        eng.set_rule_config("expense_receipt_cap_cents", 7777)
+        eng.add_sql_rule(
+            code="PERSIST_RESET_RULE",
+            bucket=RuleBucket.B1_CONTROL,
+            points=25.0,
+            severity=Severity.HIGH,
+            sql="SELECT entry_number, approver_id AS actor_id, memo AS summary FROM journal_entries WHERE total_debit_cents > 2000000",
+            description="Persists across --ingest --reset",
+        )
+        eng.create_dossier(slug="victor-reset", actor_name="Victor Culprit", employee_id="p-00004")
+        eng.update_dossier(
+            "victor-reset",
+            add_entries=["GJ-2025-0000002"],
+            add_documents=["doc-victor-reg"],
+            reasoning=(
+                "Company Registry Extract doc-victor-reg confirms Victor Culprit (p-00004) owns "
+                "ShadowWorks LLC on GJ-2025-0000002 while Evan Clerk passively keyed it."
+            ),
+        )
+        eng.exonerate_actor(
+            "victor-reset",
+            actor_id="p-00003",
+            reason="Passive AP Preparer Trap keying received invoices.",
+        )
+        acc = eng.submit_accusation("victor-reset", confirm=True)
+        assert acc.accusation_id is not None
+
+        with db.connect(cfg) as conn:
+            db.set_search_path(conn, cfg.dataset)
+            conn.execute("CREATE TABLE temp_scratch (id INT)")
+            pbc_actor_count_before = db.table_row_count(conn, cfg.dataset, "pbc_document_actors")
+            conn.commit()
+        assert pbc_actor_count_before > 0
+
+        # Re-ingest with reset_schema=True
+        pbc_calls_before = len(gw.pbc_requests)
+        eng.ingest(reset_schema=True)
+
+        # Scratch table dropped, while all durable tables survive intact
+        with db.connect(cfg) as conn:
+            tables = db.existing_tables(conn, cfg.dataset)
+            assert "temp_scratch" not in tables
+            assert db.table_row_count(conn, cfg.dataset, "pbc_document_actors") == pbc_actor_count_before
+            assert db.table_row_count(conn, cfg.dataset, "accusations") == 1
+
+        # PBC cache survived with 0 new gateway calls
+        res = eng.request_pbc(["GJ-2025-0000002"])
+        assert res.cached_entries == ("GJ-2025-0000002",)
+        assert len(gw.pbc_requests) == pbc_calls_before
+
+        # Dossier, accusation, dynamic_rules, and rule_config override all survived
+        dossier_after = eng.get_dossier("victor-reset")
+        assert dossier_after.state == DossierState.ACCUSED
+        catalog = eng.list_rules()
+        assert catalog.config_overrides["expense_receipt_cap_cents"] == 7777
+        assert any(r.code == "PERSIST_RESET_RULE" for r in catalog.dynamic_rules)
+
+
+
+
