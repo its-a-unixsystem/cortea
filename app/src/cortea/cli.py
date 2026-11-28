@@ -212,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rules_sub = rules_parser.add_subparsers(dest="rules_command", required=True)
 
-    rules_sub.add_parser("list", help="List active rule_config overrides and Dynamic Rules.")
+    rules_list = rules_sub.add_parser("list", help="List active rule_config overrides and Dynamic Rules.")
 
     rules_set_cfg = rules_sub.add_parser(
         "set-config",
@@ -248,6 +248,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     rules_disable = rules_sub.add_parser("disable", help="Disable a Dynamic Rule by code.")
     rules_disable.add_argument("code", help="Dynamic Rule code to disable.")
+
+    for rules_cmd_parser in (rules_list, rules_set_cfg, rules_add_sql, rules_disable):
+        rules_cmd_parser.add_argument(
+            "--json",
+            action="store_true",
+            dest="json_output",
+            default=argparse.SUPPRESS,
+            help="Emit deterministic machine-readable JSON envelope on stdout.",
+        )
 
     # Stage 4: blaming, guarded PBC API & score evaluation (Chat Agent)
     clusters_parser = subparsers.add_parser(
