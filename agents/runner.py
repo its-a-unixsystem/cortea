@@ -80,199 +80,261 @@ def _is_final_mode(dataset: str, eval_data: Mapping[str, Any] | None = None) -> 
     return low == "final" or ("final" in low and not low.startswith(("practice", "bench_p")))
 
 
-def review_standing_accusations(
+def _review_single_accusation(
+    acc: Mapping[str, Any],
     cli: CorteaCliClient,
     llm: AgentLlmClient,
     *,
-    deep_model: str = "gemini-4-neon",
-) -> list[dict[str, Any]]:
-    """Audit every standing accusation from GET /api/{dataset}/accuse and withdraw unconfirmed ones."""
-    standing = cli.accuse_list()
-    results: list[dict[str, Any]] = []
+    deep_model: str,
+) -> dict[str, Any] | None:
+    """Audit one standing accusation from GET /api/{dataset}/accuse and withdraw it if not proven."""
+    meta = acc.get("metadata") if isinstance(acc.get("metadata"), Mapping) else {}
+    status_val = str(acc.get("status") or meta.get("status") or "standing").strip().lower()
+    if status_val == "withdrawn":
+        return None
 
-    for acc in standing:
-        if not isinstance(acc, Mapping):
-            continue
-        meta = acc.get("metadata") if isinstance(acc.get("metadata"), Mapping) else {}
-        status_val = str(acc.get("status") or meta.get("status") or "standing").strip().lower()
-        if status_val == "withdrawn":
-            continue
+    acc_id = str(
+        acc.get("accusation_id") or acc.get("id") or meta.get("accusation_id") or meta.get("id") or ""
+    ).strip()
+    actor_name = str(acc.get("actor_name") or acc.get("name") or meta.get("name") or "").strip()
+    employee_id = str(acc.get("employee_id") or meta.get("employee_id") or "").strip()
+    slug = str(meta.get("dossier_slug") or acc.get("dossier_slug") or "").strip()
 
-        acc_id = str(acc.get("accusation_id") or acc.get("id") or meta.get("accusation_id") or meta.get("id") or "").strip()
-        actor_name = str(acc.get("actor_name") or acc.get("name") or meta.get("name") or "").strip()
-        employee_id = str(acc.get("employee_id") or meta.get("employee_id") or "").strip()
-        slug = str(meta.get("dossier_slug") or acc.get("dossier_slug") or "").strip()
+    if not acc_id:
+        logger.warning("[Review] Skipping standing accusation without accusation_id: %s", actor_name or employee_id)
+        return None
 
-        if not acc_id:
-            logger.warning("[Review] Skipping standing accusation without accusation_id: %s", actor_name or employee_id)
-            continue
+    safe_emp = employee_id.replace("'", "''")
+    safe_name = actor_name.replace("'", "''")
 
-        # Gather zero-cost local evidence: dossier, PBC documents, actor profile, and company records
-        dossier: dict[str, Any] = {}
-        if slug:
+    # Fallback lookup for local dossier by employee_id/actor_name if accusation came from another run/host
+    if not slug and (safe_emp or safe_name):
+        with contextlib.suppress(CorteaCliError, OSError, ValueError):
+            d_rows = cli.query(
+                f"""
+                SELECT slug
+                FROM dossiers
+                WHERE lower(employee_id) = lower('{safe_emp}')
+                   OR lower(actor_name) = lower('{safe_name}')
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                limit=1,
+            )
+            if d_rows and d_rows[0].get("slug"):
+                slug = str(d_rows[0]["slug"]).strip()
+
+    # Gather zero-cost local evidence: dossier, PBC documents, actor profile, and company records
+    dossier: dict[str, Any] = {}
+    if slug:
+        with contextlib.suppress(CorteaCliError, OSError, ValueError):
+            d_res = cli.dossier_show(slug)
+            if isinstance(d_res, Mapping):
+                dossier = dict(d_res)
+
+    cited_entries = list(
+        dossier.get("cited_entries")
+        or meta.get("transaction_ids")
+        or acc.get("transaction_ids")
+        or []
+    )
+    cited_docs = list(
+        dossier.get("cited_documents")
+        or meta.get("document_ids")
+        or acc.get("document_ids")
+        or []
+    )
+    cited_records = list(dossier.get("cited_records") or [])
+    reasoning = str(dossier.get("reasoning") or meta.get("reasoning") or acc.get("reasoning") or "")
+
+    pbc_snippets: list[dict[str, Any]] = []
+    for did in cited_docs[:6]:
+        with contextlib.suppress(CorteaCliError, OSError, ValueError):
+            insp = cli.inspect(str(did))
+            if isinstance(insp, Mapping):
+                pbc_snippets.append(dict(insp))
+
+    if not pbc_snippets and cited_entries:
+        safe_entries = [str(e).replace("'", "''") for e in cited_entries[:6] if e]
+        if safe_entries:
+            entry_in = ", ".join(f"'{e}'" for e in safe_entries)
             with contextlib.suppress(CorteaCliError, OSError, ValueError):
-                d_res = cli.dossier_show(slug)
-                if isinstance(d_res, Mapping):
-                    dossier = dict(d_res)
-
-        cited_entries = list(
-            dossier.get("cited_entries")
-            or meta.get("transaction_ids")
-            or []
-        )
-        cited_docs = list(
-            dossier.get("cited_documents")
-            or meta.get("document_ids")
-            or []
-        )
-        cited_records = list(dossier.get("cited_records") or [])
-        reasoning = str(dossier.get("reasoning") or meta.get("reasoning") or "")
-
-        pbc_snippets: list[dict[str, Any]] = []
-        for did in cited_docs[:6]:
-            with contextlib.suppress(CorteaCliError, OSError, ValueError):
-                insp = cli.inspect(str(did))
-                if isinstance(insp, Mapping):
-                    pbc_snippets.append(dict(insp))
-
-        actor_profile: list[dict[str, Any]] = []
-        safe_emp = employee_id.replace("'", "''")
-        safe_name = actor_name.replace("'", "''")
-        if safe_emp or safe_name:
-            with contextlib.suppress(CorteaCliError, OSError, ValueError):
-                actor_profile = list(
+                pbc_snippets = list(
                     cli.query(
                         f"""
-                        SELECT s.actor_id, s.name, s.role_code, s.score,
-                               s.preparer_trap_likely, s.declared_interest
-                        FROM actor_suspects s
-                        WHERE lower(s.actor_id) = lower('{safe_emp}')
-                           OR lower(s.name) = lower('{safe_name}')
-                        LIMIT 5
+                        SELECT document_id, entry_number, filename, left(raw_text, 1200) AS text_excerpt
+                        FROM pbc_documents
+                        WHERE entry_number IN ({entry_in})
+                        ORDER BY filename
+                        LIMIT 6
                         """,
-                        limit=5,
+                        limit=6,
                     )
                 )
 
-        company_doc_hits: list[dict[str, Any]] = []
-        if actor_name:
-            with contextlib.suppress(CorteaCliError, OSError, ValueError):
-                hits = cli.docs_search(actor_name, limit=5)
-                if isinstance(hits, list):
-                    company_doc_hits = [dict(h) for h in hits if isinstance(h, Mapping)]
+    actor_profile: list[dict[str, Any]] = []
+    if safe_emp or safe_name:
+        with contextlib.suppress(CorteaCliError, OSError, ValueError):
+            actor_profile = list(
+                cli.query(
+                    f"""
+                    SELECT s.actor_id, s.name, s.role_code, s.score,
+                           s.preparer_trap_likely, s.declared_interest
+                    FROM actor_suspects s
+                    WHERE lower(s.actor_id) = lower('{safe_emp}')
+                       OR lower(s.name) = lower('{safe_name}')
+                    LIMIT 5
+                    """,
+                    limit=5,
+                )
+            )
 
-        review_prompt = (
-            f"STANDING ACCUSATION AUDIT (ID: {acc_id})\n"
-            f"Accused Actor: {actor_name} (employee_id={employee_id})\n"
-            f"Dossier Slug: {slug or '(none)'}\n"
-            f"Cited Entries: {cited_entries}\n"
-            f"Cited PBC Docs: {cited_docs}\n"
-            f"Cited Company Records: {cited_records}\n"
-            f"Accusation Reasoning:\n{reasoning[:2500]}\n\n"
-            f"Actor Suspect Profile:\n{json.dumps(actor_profile, default=str)[:1000]}\n\n"
-            f"Dossier State:\n{json.dumps(dossier, default=str)[:2500]}\n\n"
-            f"Cited PBC Document Details:\n{json.dumps(pbc_snippets, default=str)[:4500]}\n\n"
-            f"Company Record Mentions (disclosures / board resolutions / delegations):\n"
-            f"{json.dumps(company_doc_hits, default=str)[:2000]}\n\n"
-            "Audit whether this standing accusation proves intentional fraud by THIS specific person beyond reasonable doubt.\n"
-            "Return verdict='WITHDRAW' if ANY of the following apply:\n"
-            "1. The accused is a routine clerical preparer, AP/AR/Payroll/Treasury clerk, or finance manager executing wires "
-            "without primary documentary proof that THEY personally benefited, forged an approval, or owned the shell/vendor.\n"
-            "2. The transaction is covered by a formal conflict-of-interest disclosure, written delegation, board resolution, "
-            "or benign operational dispute/timing issue.\n"
-            "3. The cited PBC documents do NOT directly tie this specific person to the fraudulent act.\n"
-            "Return verdict='CONFIRM' ONLY if primary documentary evidence clearly proves culpability by this exact person."
-        )
+    company_doc_hits: list[dict[str, Any]] = []
+    if actor_name:
+        with contextlib.suppress(CorteaCliError, OSError, ValueError):
+            hits = cli.docs_search(actor_name, limit=5)
+            if isinstance(hits, list):
+                company_doc_hits = [dict(h) for h in hits if isinstance(h, Mapping)]
 
-        try:
-            verdict_obj = llm.generate_json(
-                model=deep_model,
-                system_instruction=(
-                    "You are the final forensic audit judge for Cortea. "
-                    "False accusations carry severe penalties; only confirmed culprits with solid primary documentary proof "
-                    "may remain standing. Return structured JSON with verdict ('CONFIRM' or 'WITHDRAW') and reasoning."
-                ),
-                prompt=review_prompt,
-                schema={
-                    "type": "object",
-                    "properties": {
-                        "verdict": {"type": "string", "enum": ["CONFIRM", "WITHDRAW"]},
-                        "reasoning": {"type": "string"},
-                    },
-                    "required": ["verdict", "reasoning"],
+    review_prompt = (
+        f"STANDING ACCUSATION AUDIT (ID: {acc_id})\n"
+        f"Accused Actor: {actor_name} (employee_id={employee_id})\n"
+        f"Dossier Slug: {slug or '(none — remote-only standing accusation)'}\n"
+        f"Cited Entries: {cited_entries}\n"
+        f"Cited PBC Docs: {cited_docs}\n"
+        f"Cited Company Records: {cited_records}\n"
+        f"Accusation Reasoning:\n{reasoning[:2500]}\n\n"
+        f"Actor Suspect Profile:\n{json.dumps(actor_profile, default=str)[:1000]}\n\n"
+        f"Dossier State:\n{json.dumps(dossier, default=str)[:2500]}\n\n"
+        f"Cited PBC Document Details:\n{json.dumps(pbc_snippets, default=str)[:4500]}\n\n"
+        f"Company Record Mentions (disclosures / board resolutions / delegations):\n"
+        f"{json.dumps(company_doc_hits, default=str)[:2000]}\n\n"
+        "Audit whether this standing accusation proves intentional fraud by THIS specific person beyond reasonable doubt.\n"
+        "Return verdict='WITHDRAW' if ANY of the following apply:\n"
+        "1. The accused is a routine clerical preparer, AP/AR/Payroll/Treasury clerk, or finance manager executing wires "
+        "without primary documentary proof that THEY personally benefited, forged an approval, or owned the shell/vendor.\n"
+        "2. The transaction is covered by a formal conflict-of-interest disclosure, written delegation, board resolution, "
+        "or benign operational dispute/timing issue.\n"
+        "3. There is no solid primary documentary proof (or cited PBC documents do NOT directly tie this specific person "
+        "to the fraudulent act).\n"
+        "Return verdict='CONFIRM' ONLY if primary documentary evidence clearly proves culpability by this exact person."
+    )
+
+    try:
+        verdict_obj = llm.generate_json(
+            model=deep_model,
+            system_instruction=(
+                "You are the final forensic audit judge for Cortea. "
+                "False accusations carry severe penalties; only confirmed culprits with solid primary documentary proof "
+                "may remain standing. Return structured JSON with verdict ('CONFIRM' or 'WITHDRAW') and reasoning."
+            ),
+            prompt=review_prompt,
+            schema={
+                "type": "object",
+                "properties": {
+                    "verdict": {"type": "string", "enum": ["CONFIRM", "WITHDRAW"]},
+                    "reasoning": {"type": "string"},
                 },
-            )
-        except (RuntimeError, ValueError) as exc:
-            logger.warning("[Review] Deep judge failed for accusation %s (%s): %s", acc_id, actor_name, exc)
-            results.append(
-                {
-                    "accusation_id": acc_id,
-                    "actor_name": actor_name,
-                    "employee_id": employee_id,
-                    "dossier_slug": slug or None,
-                    "verdict": "ERROR",
-                    "action": "kept_on_error",
-                    "reasoning": str(exc),
-                }
-            )
-            continue
+                "required": ["verdict", "reasoning"],
+            },
+        )
+    except (RuntimeError, ValueError) as exc:
+        logger.warning("[Review] Deep judge failed for accusation %s (%s): %s", acc_id, actor_name, exc)
+        return {
+            "accusation_id": acc_id,
+            "actor_name": actor_name,
+            "employee_id": employee_id,
+            "dossier_slug": slug or None,
+            "verdict": "ERROR",
+            "action": "kept_on_error",
+            "reasoning": str(exc),
+        }
 
-        verdict = str(verdict_obj.get("verdict") or "").strip().upper()
-        judge_reason = str(verdict_obj.get("reasoning") or "").strip()
+    verdict = str(verdict_obj.get("verdict") or "").strip().upper()
+    judge_reason = str(verdict_obj.get("reasoning") or "").strip()
 
-        if verdict == "WITHDRAW":
-            try:
-                cli.accuse_withdraw(acc_id)
-                logger.info(
-                    "[Review] WITHDREW accusation %s (%s / %s): %s",
-                    acc_id,
-                    actor_name,
-                    employee_id,
-                    judge_reason[:200],
-                )
-                results.append(
-                    {
-                        "accusation_id": acc_id,
-                        "actor_name": actor_name,
-                        "employee_id": employee_id,
-                        "dossier_slug": slug or None,
-                        "verdict": "WITHDRAW",
-                        "action": "withdrawn",
-                        "reasoning": judge_reason,
-                    }
-                )
-            except (CorteaCliError, OSError, ValueError) as exc:
-                logger.error("[Review] Failed to withdraw accusation %s (%s): %s", acc_id, actor_name, exc)
-                results.append(
-                    {
-                        "accusation_id": acc_id,
-                        "actor_name": actor_name,
-                        "employee_id": employee_id,
-                        "dossier_slug": slug or None,
-                        "verdict": "WITHDRAW",
-                        "action": "withdraw_failed",
-                        "reasoning": f"{judge_reason} (withdraw error: {exc})",
-                    }
-                )
-        else:
+    if verdict == "WITHDRAW":
+        try:
+            cli.accuse_withdraw(acc_id)
             logger.info(
-                "[Review] CONFIRMED accusation %s (%s / %s): %s",
+                "[Review] WITHDREW accusation %s (%s / %s): %s",
                 acc_id,
                 actor_name,
                 employee_id,
                 judge_reason[:200],
             )
-            results.append(
-                {
-                    "accusation_id": acc_id,
-                    "actor_name": actor_name,
-                    "employee_id": employee_id,
-                    "dossier_slug": slug or None,
-                    "verdict": "CONFIRM",
-                    "action": "confirmed",
-                    "reasoning": judge_reason,
-                }
-            )
+            return {
+                "accusation_id": acc_id,
+                "actor_name": actor_name,
+                "employee_id": employee_id,
+                "dossier_slug": slug or None,
+                "verdict": "WITHDRAW",
+                "action": "withdrawn",
+                "reasoning": judge_reason,
+            }
+        except (CorteaCliError, OSError, ValueError) as exc:
+            logger.error("[Review] Failed to withdraw accusation %s (%s): %s", acc_id, actor_name, exc)
+            return {
+                "accusation_id": acc_id,
+                "actor_name": actor_name,
+                "employee_id": employee_id,
+                "dossier_slug": slug or None,
+                "verdict": "WITHDRAW",
+                "action": "withdraw_failed",
+                "reasoning": f"{judge_reason} (withdraw error: {exc})",
+            }
+
+    logger.info(
+        "[Review] CONFIRMED accusation %s (%s / %s): %s",
+        acc_id,
+        actor_name,
+        employee_id,
+        judge_reason[:200],
+    )
+    return {
+        "accusation_id": acc_id,
+        "actor_name": actor_name,
+        "employee_id": employee_id,
+        "dossier_slug": slug or None,
+        "verdict": "CONFIRM",
+        "action": "confirmed",
+        "reasoning": judge_reason,
+    }
+
+
+def review_standing_accusations(
+    cli: CorteaCliClient,
+    llm: AgentLlmClient,
+    *,
+    deep_model: str = "gemini-4-neon",
+    max_workers: int = 6,
+) -> list[dict[str, Any]]:
+    """Pull the permanent standing list from GET /api/{dataset}/accuse and audit/withdraw in parallel."""
+    standing = [acc for acc in cli.accuse_list() if isinstance(acc, Mapping)]
+    if not standing:
+        return []
+
+    worker_count = max(1, min(max_workers, len(standing)))
+    results: list[dict[str, Any]] = []
+    if worker_count == 1:
+        for acc in standing:
+            res = _review_single_accusation(acc, cli, llm, deep_model=deep_model)
+            if res is not None:
+                results.append(res)
+        return results
+
+    with ThreadPoolExecutor(max_workers=worker_count) as pool:
+        futures = [
+            pool.submit(_review_single_accusation, acc, cli, llm, deep_model=deep_model)
+            for acc in standing
+        ]
+        for f in as_completed(futures):
+            try:
+                res = f.result()
+                if res is not None:
+                    results.append(res)
+            except (CorteaCliError, OSError, ValueError, RuntimeError) as exc:
+                logger.error("[Review] Worker raised unexpected exception: %s", exc)
 
     return results
 
@@ -303,7 +365,9 @@ def run_pipeline(
     # Standalone review-only mode: audit standing accusations and withdraw unconfirmed ones
     if cfg.review_only:
         logger.info("Running standalone standing-accusation review pass for dataset %s...", cfg.dataset)
-        review_results = review_standing_accusations(cli, llm, deep_model=cfg.review_model)
+        review_results = review_standing_accusations(
+            cli, llm, deep_model=cfg.review_model, max_workers=cfg.workers
+        )
         withdrawn_count = sum(1 for r in review_results if r.get("action") == "withdrawn")
         final_eval = cli.eval_score()
         wall_sec = time.perf_counter() - start_time
@@ -561,7 +625,9 @@ def run_pipeline(
     pre_review_eval = cli.eval_score()
     if cfg.review_standing and _is_final_mode(cfg.dataset, pre_review_eval):
         logger.info("Running post-run deep judge audit of standing accusations on %s...", cfg.dataset)
-        review_results = review_standing_accusations(cli, llm, deep_model=cfg.review_model)
+        review_results = review_standing_accusations(
+            cli, llm, deep_model=cfg.review_model, max_workers=cfg.workers
+        )
         withdrawn_count = sum(1 for r in review_results if r.get("action") == "withdrawn")
         final_eval = cli.eval_score()
     else:

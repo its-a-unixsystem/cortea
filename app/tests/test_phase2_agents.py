@@ -556,9 +556,21 @@ def test_runner_review_standing_accusations_withdraws_unconfirmed(
     )
     res_irene = cli.accuse_submit("case-irene", confirm=True)
 
-    assert len(cli.accuse_list()) == 2
+    # Also seed a remote-only accusation on the server (no local dossier) to verify permanent-list sync
+    res_remote = fake_gateway.submit_accusation(
+        ephemeral_pg_config.dataset,
+        {
+            "name": "Ghost Suspect",
+            "employee_id": "p-ghost",
+            "transaction_ids": ["GJ-UNPROVEN-1"],
+            "document_ids": [],
+            "reasoning": "Submitted remotely without local dossier or supporting documentary proof.",
+        },
+    )
 
-    # Script the deep judge: CONFIRM Dan Culprit, WITHDRAW Irene Innocent
+    assert len(cli.accuse_list()) == 3
+
+    # Script the deep judge: CONFIRM Dan Culprit, WITHDRAW Irene Innocent and Ghost Suspect
     llm = ScriptedLlmClient()
     llm.add_json_handler(
         lambda _sys, prompt, _schema: (
@@ -569,7 +581,7 @@ def test_runner_review_standing_accusations_withdraws_unconfirmed(
             if "Dan Culprit" in prompt
             else {
                 "verdict": "WITHDRAW",
-                "reasoning": "Irene Innocent only performed routine clerical voucher entry without fraud.",
+                "reasoning": "Insufficient primary documentary proof of fraud.",
             }
         )
     )
@@ -577,16 +589,17 @@ def test_runner_review_standing_accusations_withdraws_unconfirmed(
     report = run_pipeline(
         cli=cli,
         llm=llm,
-        config=RunnerConfig(dataset=ephemeral_pg_config.dataset, review_only=True),
+        config=RunnerConfig(dataset=ephemeral_pg_config.dataset, review_only=True, workers=3),
     )
 
-    assert report.withdrawn_accusations == 1
+    assert report.withdrawn_accusations == 2
     assert report.standing_accusations == 1
-    assert len(report.review_results) == 2
+    assert len(report.review_results) == 3
 
-    # Verify DELETE was issued for Irene's accusation and only Dan remains standing
+    # Verify DELETE was issued for both Irene and the remote-only accusation, while only Dan remains standing
     withdrawn_ids = [acc_id for _ds, acc_id in fake_gateway.accusation_withdrawals]
     assert res_irene["accusation_id"] in withdrawn_ids
+    assert res_remote["accusation_id"] in withdrawn_ids
     assert res_dan["accusation_id"] not in withdrawn_ids
 
     remaining = cli.accuse_list()
