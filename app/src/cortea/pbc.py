@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import csv
 import hashlib
 import io
@@ -25,6 +26,11 @@ from cortea.adapters.gateway import (
     AuditClueGateway,
     GatewayError,
     PbcTooBroadError,
+)
+from cortea.adapters.ocr import (
+    OcrAdapter,
+    detect_pdf_ocr_pages,
+    slice_pdf_pages,
 )
 from cortea.config import AppConfig
 from cortea.models import PbcDocumentRef, PbcRequestResult, UsageSummary
@@ -313,7 +319,12 @@ def _extract_kv_from_lines(text: str) -> dict[str, Any]:
     return kv
 
 
-def _extract_pdf(content: bytes) -> ExtractedDocumentContent:
+def _extract_pdf(
+    content: bytes,
+    *,
+    filename: str = "document.pdf",
+    ocr: OcrAdapter | None = None,
+) -> ExtractedDocumentContent:
     reader = pypdf.PdfReader(io.BytesIO(content))
     page_texts = [_clean_pg_text(page.extract_text(extraction_mode="layout") or "")
                   for page in reader.pages]
@@ -343,6 +354,31 @@ def _extract_pdf(content: bytes) -> ExtractedDocumentContent:
                 block.clear()
             if len(cells) >= 2:
                 block.append(cells)
+
+    if ocr is not None and ocr.is_enabled:
+        flagged = detect_pdf_ocr_pages(reader, page_texts)
+        if flagged:
+            slice_bytes = (
+                slice_pdf_pages(content, flagged)
+                if len(reader.pages) > 5 and len(flagged) < len(reader.pages)
+                else content
+            )
+            ocr_res = ocr.extract_visual(slice_bytes, filename=filename, mime_type="application/pdf")
+            for k, v in ocr_res.kv.items():
+                kv.setdefault(k, v)
+            if ocr_res.raw_text and ocr_res.raw_text not in raw_text:
+                raw_text = (raw_text + "\n\n" + ocr_res.raw_text).strip() if raw_text else ocr_res.raw_text
+            if ocr_res.visual_notes:
+                notes_str = "\n".join(ocr_res.visual_notes)
+                raw_text = (raw_text + "\n\n" + notes_str).strip() if raw_text else notes_str
+            if ocr_res.tables:
+                for tbl in ocr_res.tables:
+                    if isinstance(tbl, dict) and "headers" in tbl and "rows" in tbl:
+                        tables.append(tbl)
+                    elif isinstance(tbl, list) and tbl and isinstance(tbl[0], dict):
+                        h = sorted({k for r in tbl for k in r})
+                        tables.append({"headers": h, "rows": tbl})
+
     return ExtractedDocumentContent(kv=kv, tables=tables, raw_text=raw_text)
 
 
@@ -366,6 +402,16 @@ def _extract_html(content: bytes) -> ExtractedDocumentContent:
             k = _clean_pg_text(lb.get_text(" ", strip=True))
             v = _clean_pg_text(vl.get_text(" ", strip=True))
             if k:
+                kv[k] = v
+
+    for lb in soup.select(".lb"):
+        k = _clean_pg_text(lb.get_text(" ", strip=True))
+        if not k or k in kv:
+            continue
+        sib = lb.find_next_sibling()
+        if sib is not None and "lb" not in (sib.get("class") or ()):
+            v = _clean_pg_text(sib.get_text(" ", strip=True))
+            if v and len(v) <= 300:
                 kv[k] = v
 
     date_el = soup.select_one(".date")
@@ -667,13 +713,14 @@ def extract_document_content(
     *,
     filename: str,
     content_type: str = "",
+    ocr: OcrAdapter | None = None,
 ) -> ExtractedDocumentContent:
     """Extract searchable text, key-value metadata, and structured tables from a PBC Document."""
     ext = Path(filename).suffix.lower()
     ct = content_type.lower().split(";", 1)[0].strip()
 
     if ct == "application/pdf" or ext == ".pdf" or content.startswith(b"%PDF-"):
-        return _extract_pdf(content)
+        return _extract_pdf(content, filename=filename, ocr=ocr)
     if ct in {"text/html", "application/xhtml+xml"} or ext in {".html", ".htm"}:
         return _extract_html(content)
     if ct in {"text/csv", "application/csv"} or ext == ".csv":
@@ -683,7 +730,43 @@ def extract_document_content(
         or ext in {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
         or content.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8", b"GIF87a", b"GIF89a"))
     ):
-        return _extract_image(content, filename=filename, content_type=content_type)
+        base = _extract_image(content, filename=filename, content_type=content_type)
+        if ocr is not None and ocr.is_enabled:
+            resolved_mime = (
+                ct
+                if ct.startswith("image/")
+                else "image/jpeg"
+                if ext in {".jpg", ".jpeg"}
+                else "image/webp"
+                if ext == ".webp"
+                else "image/gif"
+                if ext == ".gif"
+                else "image/bmp"
+                if ext == ".bmp"
+                else "image/tiff"
+                if ext in {".tif", ".tiff"}
+                else "image/png"
+            )
+            ocr_res = ocr.extract_visual(content, filename=filename, mime_type=resolved_mime)
+            kv = dict(base.kv)
+            for k, v in ocr_res.kv.items():
+                kv.setdefault(k, v)
+            parts = [base.raw_text] if base.raw_text else []
+            if ocr_res.raw_text:
+                parts.append(ocr_res.raw_text)
+            if ocr_res.visual_notes:
+                parts.extend(ocr_res.visual_notes)
+            raw_text = _clean_pg_text("\n\n".join(parts))
+            tables = list(base.tables)
+            if ocr_res.tables:
+                for tbl in ocr_res.tables:
+                    if isinstance(tbl, dict) and "headers" in tbl and "rows" in tbl:
+                        tables.append(tbl)
+                    elif isinstance(tbl, list) and tbl and isinstance(tbl[0], dict):
+                        h = sorted({k for r in tbl for k in r})
+                        tables.append({"headers": h, "rows": tbl})
+            return ExtractedDocumentContent(kv=kv, tables=tables, raw_text=raw_text)
+        return base
 
     text = _clean_pg_text(content.decode("utf-8", errors="replace"))
     kv = _extract_kv_from_lines(text)
@@ -808,6 +891,7 @@ def _load_verified_document(
 def _materialize_documents(
     conn: psycopg.Connection[Any], *, dataset: str, entries: list[str],
     gateway: AuditClueGateway, protocol: PbcProtocol, vault_dir: Path,
+    ocr: OcrAdapter | None = None,
 ) -> list[str]:
     outcomes = conn.execute(
         "SELECT entry_number, response_json FROM pbc_entry_cache WHERE entry_number = ANY(%s)",
@@ -819,8 +903,8 @@ def _materialize_documents(
             doc = _parse_doc_meta(raw_doc)
             docs.setdefault(doc.document_id, (entry, doc))
     existing = _cached_document_records(conn, list(docs))
-    materialized_ids: list[str] = []
-    failed_pdf_docs: list[str] = []
+
+    to_fetch: list[tuple[str, str, _ParsedDocMeta]] = []
     for doc_id, (entry, doc) in docs.items():
         if doc_id in existing:
             cached_path, stored_sha = existing[doc_id]
@@ -829,6 +913,15 @@ def _materialize_documents(
                 and hashlib.sha256(cached_path.read_bytes()).hexdigest() == stored_sha
             ):
                 continue
+        to_fetch.append((doc_id, entry, doc))
+
+    if not to_fetch:
+        return []
+
+    def _load_and_extract(
+        item: tuple[str, str, _ParsedDocMeta],
+    ) -> tuple[str, str, _ParsedDocMeta, Path, Path, str, str, ExtractedDocumentContent | None, Exception | None]:
+        doc_id, entry, doc = item
         path = _build_vault_file_path(vault_dir, dataset, doc_id, doc.filename)
         receipt = path.with_name(f".{path.name}.sha256")
         content, sha256, content_type = _load_verified_document(
@@ -836,11 +929,23 @@ def _materialize_documents(
         )
         try:
             extracted = extract_document_content(
-                content, filename=doc.filename, content_type=content_type,
+                content, filename=doc.filename, content_type=content_type, ocr=ocr,
             )
-        except pypdf.errors.PyPdfError:
+            return (doc_id, entry, doc, path, receipt, sha256, content_type, extracted, None)
+        except pypdf.errors.PyPdfError as exc:
+            return (doc_id, entry, doc, path, receipt, sha256, content_type, None, exc)
+
+    workers = min(4, len(to_fetch))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
+        results = list(executor.map(_load_and_extract, to_fetch))
+
+    materialized_ids: list[str] = []
+    failed_pdf_docs: list[str] = []
+    for doc_id, entry, doc, path, receipt, sha256, content_type, extracted, exc in results:
+        if exc is not None:
             failed_pdf_docs.append(doc_id)
             continue
+        assert extracted is not None
         conn.execute(
             """
             INSERT INTO pbc_documents (
@@ -862,9 +967,10 @@ def _materialize_documents(
                 json.dumps(extracted.kv), json.dumps(extracted.tables), extracted.raw_text,
             ),
         )
-        conn.commit()
         receipt.unlink(missing_ok=True)
         materialized_ids.append(doc_id)
+    conn.commit()
+
     if failed_pdf_docs:
         if len(failed_pdf_docs) == 1:
             raise GatewayError(f"Could not read PBC document {failed_pdf_docs[0]!r} as PDF.")
@@ -901,6 +1007,7 @@ def execute_pbc_request(
     gateway: AuditClueGateway | None,
     vault_dir: Path,
     config: AppConfig,
+    ocr: OcrAdapter | None = None,
 ) -> PbcRequestResult:
     """Validate inputs locally, partition cached vs uncached entries, and preview or fetch PBC."""
     normalized = _normalize_and_validate_entry_inputs(entry_numbers)
@@ -1020,9 +1127,16 @@ def execute_pbc_request(
             net_new_units += len(new_entries)
         tables.update(("pbc_entry_cache", "pbc_documents"))
 
+    if not dry_run:
+        conn.commit()
+        try:
+            conn.execute("SELECT pg_advisory_unlock(1733285921, 7007)")
+        except psycopg.Error:
+            pass
+
     materialized_ids = _materialize_documents(
         conn, dataset=schema_name, entries=normalized, gateway=gateway,
-        protocol=protocol, vault_dir=vault_dir,
+        protocol=protocol, vault_dir=vault_dir, ocr=ocr,
     )
     all_docs = _load_cached_documents_for_entries(conn, normalized, tables)
     sync_doc_ids = materialized_ids
