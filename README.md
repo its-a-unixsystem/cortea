@@ -196,112 +196,92 @@ uv run --project app cortea --dataset practice eval --json
 
 ## How the Algorithm Works
 
-Imagine you must find a few cheaters inside a company list of 1,000,000 money entries. Two big traps usually stop people:
+Imagine you must find a few cheaters inside a company list of 1,000,000 money entries. Two big problems usually stop people:
 
-1. **Too many false alarms.** Simple warning scripts flag thousands of honest typos.
+1. **Too many false alarms.** Simple scripts flag thousands of honest typos.
 2. **Blaming the wrong person.** The person whose name shows up most on bad bills is often an innocent clerk. That clerk only typed in the bills that someone else handed them.
 
-Cortea avoids both traps in two phases. First, it checks the whole list offline for free (`0` budget points). Next, it buys only a few proof papers to prove who really did it.
+There is also a budget rule. Checking the company's ledger on your computer costs **0 server points**. Asking the Audit Clue server for transaction proof papers (such as a specific invoice, bank slip, or email) costs **1 server point per entry**.
+
+Cortea solves all three problems in two phases. First, it checks the whole ledger on your computer using **0 server points**. Next, it spends only a few server points on the exact proof papers needed to prove who really did it.
 
 <p align="center">
   <img src="docs/assets/algorithm-pipeline.svg" alt="How the Cortea Algorithm Works" width="100%" />
 </p>
 
-### Simple Word Guide
+### Step 1 — Sort Clues into 3 Groups (0 Server Points)
 
-Here is what the main words mean in plain English:
+Cortea reads every money entry in the ledger and gives it points for each warning sign. It sorts warning signs into three groups:
 
-| Word | Simple Meaning |
-| --- | --- |
-| **Ledger** | The company's big list of every dollar moving in or out. |
-| **Entry** (*Journal Entry*) | One money event in the ledger, such as paying one bill. |
-| **Counterparty** | The outside person or company on the other side of a payment (a supplier or customer). |
-| **Bucket** | A group for one kind of warning sign. |
-| **Synergy** | When different kinds of warning signs hit the same entry at once. Together they are much more suspicious than alone. |
-| **Void / Reversal** | A later entry that cancels or fixes an earlier mistake. |
-| **Preparer Trap** | An innocent clerk who types in hundreds of bills for other staff. Their name appears on bad entries only because typing bills is their daily job. |
-| **Cluster** (*Hypothesis Cluster*) | A bundle of suspicious entries that look like the same trick (for example, five fake bills to the same supplier). |
-| **PBC Document** | A proof paper from the company, such as an invoice, bank slip, email, or signed receipt. Asking for one entry's papers costs `1` **Metered Unit** (1 point from your budget). |
-| **Re-attribution** | Moving blame off the clerk who typed the entry and onto the person who ordered or hid the trick. |
-| **Declared Look-Alike** | An employee who has a link to a supplier, but already told the company about it honestly. |
-| **Confidence Tier** | A grade (`Tier 1`, `Tier 2`, `Tier 3`) that shows how strong your proof is. |
-| **Safety Gate** | An automatic check that stops an accusation unless the proof is complete. |
-
----
-
-### Step 1 — Sort Clues into 3 Buckets (Free)
-
-Cortea reads every entry in the ledger and gives it points for each warning sign. It sorts signs into three **buckets**:
-
-| Bucket | What It Looks For | Simple Examples |
+| Group | What It Looks For | Simple Examples |
 | --- | --- | --- |
-| **Bucket 1 — Broken Rules** (`B1_CONTROL`) | Someone broke a clear company rule. | Paying a supplier not on the approved list. Approving your own bill. Approving more money than your limit allows. |
-| **Bucket 2 — Hiding Tricks** (`B2_CONCEALMENT`) | Someone tried to hide what they did. | Splitting one big bill into small bills just under the review limit (`95%–100%`). Paying the same invoice twice with tiny name changes (`INV-100` and `INV-100-R`). Sending a bank wire straight from cash to skip normal bill checks. |
-| **Bucket 3 — Odd Timing** (`B3_TIMING`) | The timing looks strange compared to normal work. | Paying one supplier much faster than every other supplier. Posting manual entries on the last days of a quarter. Recording a big sale right before the year ends, then cancelling it right after. |
+| **Group 1 — Broken Rules** | Someone broke a clear company rule. | Paying a supplier not on the approved list. Approving your own bill. Approving more money than your limit allows. |
+| **Group 2 — Hiding Tricks** | Someone tried to hide what they did. | Splitting one big bill into small bills just under the review limit (`95%–100%`). Paying the same invoice twice with tiny name changes (`INV-100` and `INV-100-R`). Sending a bank wire straight from cash to skip normal bill checks. |
+| **Group 3 — Odd Timing** | The timing looks strange compared to normal work. | Paying one supplier much faster than every other supplier. Posting manual entries on the last days of a quarter. Recording a big sale right before the year ends, then cancelling it right after. |
 
-When Cortea audits a brand-new company, the **Discovery Agent** reads that company's rule books. It adds new live SQL rules into Bucket 1, 2, or 3 with no code changes.
+When Cortea audits a brand-new company, the Discovery Agent reads that company's rule books. It adds new live SQL rules into Group 1, 2, or 3 with no code changes.
 
-### Step 2 — Multiply Synergy and Cut Fixed Mistakes (Free)
+### Step 2 — Add Combo Bonus and Cut Fixed Typos (0 Server Points)
 
-One warning sign can be an accident. Two or three different kinds of signs on the same entry are a strong clue. At the same time, an error that someone fixed later is usually an honest mistake.
+One warning sign can be an accident. Two or three different kinds of signs on the same entry are a strong clue. At the same time, a mistake that someone fixed later is usually an honest typo.
 
 Cortea scores each entry with one simple formula:
 
 ```text
-Entry Score  =  Clue Points  ×  Synergy  ×  Fix Check
+Entry Score  =  Clue Points  ×  Combo Bonus  ×  Fix Check
 ```
 
-- **Synergy:** Clues in **1 bucket** stay at `1.0×`. Clues in **2 buckets** multiply by **`1.5×`**. Clues in **all 3 buckets** double (**`2.0×`**).
-- **Fix Check (Void / Reversal):** If Cortea finds a matching void, correction, or refund within 45 days, it multiplies the score by **`0.05×`**. That cuts the score by **95%**, so fixed typos fall to the bottom.
+- **Combo Bonus:** Clues in **1 group** stay at `1.0×`. Clues in **2 groups** multiply by **`1.5×`**. Clues in **all 3 groups** double (**`2.0×`**).
+- **Fix Check:** If Cortea finds a matching cancellation, correction, or refund within 45 days, it multiplies the score by **`0.05×`**. That cuts the score by **95%**, so fixed typos fall to the bottom.
 
 > **Example:**
-> - **Honest typo:** A clerk enters the same bill twice (`35` points), then voids it the next day.  
+> - **Honest typo:** A clerk enters the same bill twice (`35` points), then cancels it the next day.  
 >   Score: `35 × 1.0 × 0.05 = 1.75` points → ignored.
-> - **Likely trick:** An unlisted bank wire (`50` points, Bucket 1) skips normal bill checks (`25` points, Bucket 2) at quarter-end (`10` points, Bucket 3).  
+> - **Likely trick:** An unlisted bank wire (`50` points, Group 1) skips normal bill checks (`25` points, Group 2) at quarter-end (`10` points, Group 3).  
 >   Score: `85 × 2.0 × 1.0 = 170` points → top priority.
 
-### Step 3 — Protect Innocent Clerks (Free)
+### Step 3 — Protect Busy Clerks (0 Server Points)
 
-Next, Cortea adds up scores for each employee. Before ranking suspects, it runs the **Preparer-Trap Guard** to spot busy, innocent clerks.
+Next, Cortea adds up scores for each employee. Before ranking suspects, it checks whether an employee is just a busy office clerk typing bills all day.
 
-An employee gets tagged as a likely **Preparer Trap** if all of these are true:
-- They handled **`200` or more** entries across **`30` or more** counterparties.
-- Less than **`25%`** of their flagged risk comes from any one counterparty.
-- They have **zero** self-approvals, **zero** unlisted wires, and **no** special override powers (such as editing bank accounts or bypassing duplicate checks).
+Cortea shields an employee as a likely innocent clerk when all of these are true:
+- They handled **`200` or more** entries across **`30` or more** suppliers or customers.
+- Less than **`25%`** of their flagged risk comes from any single supplier or customer.
+- They have **zero** self-approvals, **zero** unlisted wires, and **no** special override powers (such as editing bank details or bypassing duplicate checks).
 
-Cortea cuts their suspect score to **`0.30×`** so they do not get blamed by mistake. By contrast, if **`50%` or more** of someone's flagged risk points to one single counterparty, Cortea adds **`+25`** bonus points. Real insiders float to the top.
+Cortea cuts that clerk's suspect score to **`0.30×`** so they stay off the top suspect list. By contrast, if **`50%` or more** of someone's flagged risk points to one single supplier or customer, Cortea adds **`+25`** bonus points. Real insiders float to the top.
 
-### Step 4 — Group Entries into Clusters and Pick 1–3 Samples
+### Step 4 — Group Linked Entries and Pick 1–3 to Check
 
-Looking at one entry at a time wastes budget. Instead, Cortea bundles related suspicious entries into **Clusters** — one cluster per suspected trick (such as *Unlisted Wires to Company X*, *Duplicate Bills*, or *Fast-Paid Supplier Y*).
+Checking one entry at a time wastes server points. Instead, Cortea bundles linked suspicious entries that look like one trick — for example, five unlisted wires to the same company, or a pair of duplicate bills.
 
-For each cluster, `cortea sample` picks only the **`1` to `3` best entries** to inspect (for example, one original bill plus its look-alike duplicate). When you fetch those entries with `cortea pbc`, Cortea saves the **PBC Documents** in a local database vault. You never pay twice for the same entry.
+For each bundle, `cortea sample` picks only the **`1` to `3` best entries** to check (such as the original bill plus its look-alike duplicate). When you fetch those entries with `cortea pbc`, Cortea saves the proof papers in a local database. You never spend a server point twice for the same entry.
 
 ### Step 5 — Read the Proof Papers and Move Blame
 
-When a proof paper arrives (an invoice, email, bank slip, company registry, or signed receipt), Cortea reads who played an **active role**, not just who typed the form:
+When a proof paper arrives (an invoice, email, bank slip, company record, or signed receipt), Cortea looks for who actually caused the trick — not just who typed the form:
 
-- **Passive mentions** (`Entered by:`, `To:`, `CC:`) do **not** prove guilt.
-- **Active roles** point to the real culprit:
-  - Someone who overrode a hold or duplicate check (`override_user`)
-  - Someone whose bank account received the money (`bank_beneficiary`)
-  - Someone listed as a hidden owner or director of a supplier (`registry_owner_or_director`)
-  - Someone who signed a fake delivery receipt, changed payment terms, onboarded a fake supplier, or sent an email ordering staff to skip checks
+- **Typing or copying** (`Entered by:`, `To:`, `CC:`) does **not** prove guilt.
+- **Active actions** point to the real culprit:
+  - Overriding a billing hold or duplicate check
+  - Receiving the money in their own bank account
+  - Secretly owning or directing the supplier company
+  - Signing a fake delivery receipt, changing payment terms, setting up a fake supplier, or sending an email telling staff to skip checks
 
-When Cortea finds an active role in a proof paper, it runs **re-attribution**:
-1. It pushes the innocent clerk's score even lower.
-2. It adds **`+160` points** (plus bonuses) to the real culprit and upgrades them to **`TIER_1_PROVEN`**.
-3. It checks the company's conflict-of-interest list and board approvals so honest **Declared Look-Alikes** are cleared, not accused.
+When Cortea finds one of those active actions on a proof paper, it moves blame automatically:
+1. It lowers the innocent clerk's score even more.
+2. It adds **`+160` points** (plus bonuses) to the real culprit and marks the case as **Proven (`Tier 1`)**.
+3. It checks the company's conflict-of-interest list and board approvals so an employee who already disclosed their link honestly is cleared, not accused.
 
-### Step 6 — Pass All 3 Safety Gates Before Accusing
+### Step 6 — Pass All 3 Final Checks Before Accusing
 
-You cannot send an accusation until the case passes **three automatic Safety Gates**:
+You cannot send an accusation until the case passes **three automatic checks**:
 
-1. **Gate 1 — Strong Proof:** The suspect must reach **`TIER_1_PROVEN`** (direct active proof in a PBC Document) or **`TIER_2_CORROBORATED`** (PBC Document plus at least `2` independent company records). Weak guesses (`TIER_3_CIRCUMSTANTIAL`) are blocked.
-2. **Gate 2 — No Honest Excuse:** The cited entries cannot be covered by a conflict-of-interest disclosure, a valid manager delegation, a board approval, or a void/refund.
-3. **Gate 3 — Innocent Clerks Cleared:** Every innocent clerk (**Preparer Trap**) or honest **Declared Look-Alike** who touched those entries must be clearly marked as innocent on the Case Dossier.
+1. **Check 1 — Strong Proof:** You must have direct proof in a proof paper (**Tier 1**), or a proof paper backed by at least `2` independent company records (**Tier 2**). Weak guesses (**Tier 3**) are blocked.
+2. **Check 2 — No Honest Excuse:** The entries cannot be covered by an honest conflict-of-interest disclosure, a valid manager permission, a board approval, or a cancellation/refund.
+3. **Check 3 — Innocent Clerks Cleared:** Every busy clerk or honest employee who touched those entries must be explicitly marked as innocent on the case file.
 
-If any gate fails, Cortea blocks the accusation locally. **No proof, no accusation.**
+If any check fails, Cortea stops the accusation on your computer. **No proof, no accusation.**
 
 ---
 

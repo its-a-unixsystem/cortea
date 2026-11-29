@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="1200" height="650" role="img" aria-labelledby="algo-title algo-desc">
   <title id="algo-title">How the Cortea Algorithm Works</title>
-  <desc id="algo-desc">Two-phase flowchart explaining in simple English how Cortea checks the ledger for free, scores clues across three buckets, protects innocent clerks, groups related entries into clusters, reads proof papers, and enforces three safety gates.</desc>
+  <desc id="algo-desc">Two-phase flowchart explaining in simple English how Cortea checks the ledger on your computer for 0 server points, scores clues across three groups, protects busy clerks, bundles linked entries, reads proof papers, and enforces three final checks.</desc>
   <defs>
     <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 1 1 L 9 5 L 1 9 z" fill="#0B6B63"/>
@@ -20,39 +20,39 @@
   <!-- Header -->
   <text x="32" y="38" class="sans" font-size="20" font-weight="600" fill="#1B1C1A">How the Cortea Algorithm Works</text>
   <text x="32" y="59" class="sans" font-size="13.5" fill="#5E5D57">
-    Check the whole ledger for free first. Then ask for a few proof papers only where they can prove who did it.
+    Check the whole ledger on your computer first (0 server points). Then ask the server for only the proof papers you need.
   </text>
 
   <!-- Phase 1 Band Header -->
   <rect x="32" y="76" width="1136" height="26" rx="6" fill="#E2F0EE"/>
   <circle cx="48" cy="89" r="4" fill="#0B6B63"/>
-  <text x="60" y="93" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">PHASE 1 · FREE LEDGER CHECK (0 METERED UNITS)</text>
+  <text x="60" y="93" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">PHASE 1 · LOCAL LEDGER CHECK (0 SERVER POINTS)</text>
   <text x="942" y="93" class="mono" font-size="11" fill="#0B6B63">Built-in Rules + Live SQL Rules</text>
 
-  <!-- STEP 1: Three Risk Buckets -->
+  <!-- STEP 1: Three Clue Groups -->
   <g transform="translate(32, 114)">
     <rect x="0" y="0" width="352" height="222" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">1. Sort Clues into 3 Buckets</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">1. Sort Clues into 3 Groups</text>
 
-    <!-- B1 -->
+    <!-- Group 1 -->
     <rect x="14" y="46" width="324" height="44" rx="6" fill="#F6F5F1" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="14" y="46" width="5" height="44" rx="2" fill="#0B6B63"/>
-    <text x="28" y="63" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">B1 · BROKEN RULES</text>
+    <text x="28" y="63" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">GROUP 1 · BROKEN RULES</text>
     <text x="28" y="80" class="sans" font-size="11" fill="#5E5D57">Unlisted payee, self-approval, over spending limit</text>
 
-    <!-- B2 -->
+    <!-- Group 2 -->
     <rect x="14" y="98" width="324" height="44" rx="6" fill="#F6F5F1" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="14" y="98" width="5" height="44" rx="2" fill="#A14A06"/>
-    <text x="28" y="115" class="mono" font-size="11.5" font-weight="600" fill="#A14A06">B2 · HIDING TRICKS</text>
+    <text x="28" y="115" class="mono" font-size="11.5" font-weight="600" fill="#A14A06">GROUP 2 · HIDING TRICKS</text>
     <text x="28" y="132" class="sans" font-size="11" fill="#5E5D57">Split bills, look-alike duplicates, direct cash wires</text>
 
-    <!-- B3 -->
+    <!-- Group 3 -->
     <rect x="14" y="150" width="324" height="44" rx="6" fill="#F6F5F1" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="14" y="150" width="5" height="44" rx="2" fill="#5E5D57"/>
-    <text x="28" y="167" class="mono" font-size="11.5" font-weight="600" fill="#1B1C1A">B3 · ODD TIMING</text>
+    <text x="28" y="167" class="mono" font-size="11.5" font-weight="600" fill="#1B1C1A">GROUP 3 · ODD TIMING</text>
     <text x="28" y="184" class="sans" font-size="11" fill="#5E5D57">Unusually fast pay, quarter-end, quick refunds</text>
 
     <text x="14" y="211" class="sans" font-size="11" fill="#0B6B63">+ Discovery Agent adds new SQL rules for new companies</text>
@@ -61,38 +61,38 @@
   <!-- Arrow 1 -> 2 -->
   <line x1="386" y1="225" x2="418" y2="225" stroke="#0B6B63" stroke-width="2" marker-end="url(#arrow-teal)"/>
 
-  <!-- STEP 2: Synergy & Fix Check -->
+  <!-- STEP 2: Combo Bonus & Fix Check -->
   <g transform="translate(424, 114)">
     <rect x="0" y="0" width="352" height="222" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">2. Score Clues &amp; Cut Fixed Mistakes</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">2. Add Combo Bonus &amp; Cut Typos</text>
 
     <!-- Formula bar -->
     <rect x="14" y="46" width="324" height="30" rx="6" fill="#E2F0EE" stroke="#B7DBD6" stroke-width="1"/>
-    <text x="176" y="65" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">Score = Clue Points × Synergy × Fix Check</text>
+    <text x="176" y="65" text-anchor="middle" class="mono" font-size="11.2" font-weight="600" fill="#0B6B63">Score = Clue Points × Combo Bonus × Fix Check</text>
 
     <!-- Multiplier bar chart -->
     <g transform="translate(14, 90)">
-      <text x="0" y="12" class="sans" font-size="11.5" fill="#1B1C1A">1 bucket hit</text>
+      <text x="0" y="12" class="sans" font-size="11.5" fill="#1B1C1A">1 group hit</text>
       <rect x="112" y="2" width="160" height="12" rx="3" fill="#EEEDE7"/>
       <rect x="112" y="2" width="80" height="12" rx="3" fill="#89B5B0"/>
       <text x="282" y="12" class="mono" font-size="11.5" font-weight="600" fill="#1B1C1A">1.0×</text>
 
-      <text x="0" y="36" class="sans" font-size="11.5" fill="#1B1C1A">2 buckets hit</text>
+      <text x="0" y="36" class="sans" font-size="11.5" fill="#1B1C1A">2 groups hit</text>
       <rect x="112" y="26" width="160" height="12" rx="3" fill="#EEEDE7"/>
       <rect x="112" y="26" width="120" height="12" rx="3" fill="#3B8F87"/>
       <text x="282" y="36" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">1.5×</text>
 
-      <text x="0" y="60" class="sans" font-size="11.5" font-weight="600" fill="#1B1C1A">3 buckets hit</text>
+      <text x="0" y="60" class="sans" font-size="11.5" font-weight="600" fill="#1B1C1A">3 groups hit</text>
       <rect x="112" y="50" width="160" height="12" rx="3" fill="#EEEDE7"/>
       <rect x="112" y="50" width="160" height="12" rx="3" fill="#0B6B63"/>
       <text x="282" y="60" class="mono" font-size="11.5" font-weight="600" fill="#0B6B63">2.0×</text>
 
       <line x1="0" y1="74" x2="324" y2="74" stroke="#EEEDE7" stroke-width="1"/>
 
-      <text x="0" y="95" class="sans" font-size="11.5" fill="#17703B">Voided / fixed</text>
+      <text x="0" y="95" class="sans" font-size="11.5" fill="#17703B">Cancelled / fixed</text>
       <rect x="112" y="85" width="160" height="12" rx="3" fill="#EEEDE7"/>
       <rect x="112" y="85" width="10" height="12" rx="3" fill="#17703B"/>
       <text x="282" y="95" class="mono" font-size="11.5" font-weight="600" fill="#17703B">0.05×</text>
@@ -104,49 +104,49 @@
   <!-- Arrow 2 -> 3 -->
   <line x1="778" y1="225" x2="810" y2="225" stroke="#0B6B63" stroke-width="2" marker-end="url(#arrow-teal)"/>
 
-  <!-- STEP 3: Protect Innocent Clerks -->
+  <!-- STEP 3: Protect Busy Clerks -->
   <g transform="translate(816, 114)">
     <rect x="0" y="0" width="352" height="222" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">3. Protect Innocent Clerks</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">3. Protect Busy Clerks</text>
 
     <!-- Innocent Clerk Card -->
     <rect x="14" y="46" width="324" height="68" rx="6" fill="#E6F3EA" stroke="#B6DEC2" stroke-width="1"/>
-    <text x="26" y="64" class="sans" font-size="12" font-weight="600" fill="#17703B">Preparer-Trap Guard (cuts score to 0.30×)</text>
-    <text x="26" y="82" class="sans" font-size="11" fill="#1B1C1A">≥200 entries · ≥30 parties · &lt;25% on one party</text>
-    <text x="26" y="99" class="sans" font-size="10.8" fill="#5E5D57">No self-approvals, unlisted wires, or override rights</text>
+    <text x="26" y="64" class="sans" font-size="12" font-weight="600" fill="#17703B">Busy Clerk Shield (cuts score to 0.30×)</text>
+    <text x="26" y="82" class="sans" font-size="10.8" fill="#1B1C1A">≥200 entries · ≥30 suppliers/customers · &lt;25% on one</text>
+    <text x="26" y="99" class="sans" font-size="10.6" fill="#5E5D57">No self-approvals, unlisted wires, or override powers</text>
 
     <!-- Focused Suspect Card -->
     <rect x="14" y="124" width="324" height="68" rx="6" fill="#FCEFDF" stroke="#E8C9A4" stroke-width="1"/>
     <text x="26" y="142" class="sans" font-size="12" font-weight="600" fill="#A14A06">Focused Suspect (moves to top)</text>
-    <text x="26" y="160" class="sans" font-size="11" fill="#1B1C1A">≥50% of risk on one party (+25 bonus points)</text>
-    <text x="26" y="177" class="sans" font-size="10.8" fill="#5E5D57">More clue types + larger amounts = higher rank</text>
+    <text x="26" y="160" class="sans" font-size="10.8" fill="#1B1C1A">≥50% of risk on one supplier/customer (+25 bonus)</text>
+    <text x="26" y="177" class="sans" font-size="10.6" fill="#5E5D57">More clue types + larger amounts = higher rank</text>
 
-    <text x="14" y="211" class="sans" font-size="11" fill="#5E5D57">Busy office clerks stay off the top suspect list.</text>
+    <text x="14" y="211" class="sans" font-size="11" fill="#5E5D57">Innocent office clerks stay off the top suspect list.</text>
   </g>
 
   <!-- Connector from Phase 1 to Phase 2 -->
   <path d="M 992 336 L 992 350 L 208 350 L 208 363" fill="none" stroke="#A14A06" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-amber)"/>
   <rect x="424" y="340" width="352" height="20" rx="4" fill="#FCEFDF" stroke="#E8C9A4" stroke-width="1"/>
-  <text x="600" y="354" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#A14A06">TOP CLUSTERS (BUNDLES OF RELATED ENTRIES)</text>
+  <text x="600" y="354" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#A14A06">TOP BUNDLES OF LINKED SUSPICIOUS ENTRIES</text>
 
   <!-- Phase 2 Band Header -->
   <rect x="32" y="366" width="1136" height="26" rx="6" fill="#FCEFDF"/>
   <circle cx="48" cy="379" r="4" fill="#A14A06"/>
-  <text x="60" y="383" class="mono" font-size="11.5" font-weight="600" fill="#A14A06">PHASE 2 · PROOF PAPERS &amp; SAFETY GATES (LOW BUDGET COST)</text>
-  <text x="955" y="383" class="mono" font-size="11" fill="#A14A06">1 Unit per New Entry Fetch</text>
+  <text x="60" y="383" class="mono" font-size="11.5" font-weight="600" fill="#A14A06">PHASE 2 · PROOF PAPERS &amp; FINAL CHECKS (1 SERVER POINT PER ENTRY)</text>
+  <text x="936" y="383" class="mono" font-size="11" fill="#A14A06">Saved Locally — Never Paid Twice</text>
 
-  <!-- STEP 4: Cluster & Pick Samples -->
+  <!-- STEP 4: Bundle & Pick Samples -->
   <g transform="translate(32, 404)">
     <rect x="0" y="0" width="352" height="218" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">4. Group into Clusters &amp; Sample</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">4. Bundle Linked Entries &amp; Pick 1–3</text>
 
-    <text x="14" y="56" class="sans" font-size="12" font-weight="600" fill="#1B1C1A">Bundle entries that share one trick:</text>
+    <text x="14" y="56" class="sans" font-size="12" font-weight="600" fill="#1B1C1A">Group entries that look like one trick:</text>
     <g transform="translate(14, 66)">
       <rect x="0" y="0" width="156" height="24" rx="4" fill="#F6F5F1" stroke="#DEDCD3"/>
       <text x="8" y="16" class="mono" font-size="10.5" fill="#1B1C1A">Unlisted wires</text>
@@ -160,10 +160,10 @@
     </g>
 
     <rect x="14" y="132" width="324" height="52" rx="6" fill="#FCEFDF" stroke="#E8C9A4" stroke-width="1"/>
-    <text x="24" y="150" class="sans" font-size="12" font-weight="600" fill="#A14A06">Ask for proof on only 1–3 key entries</text>
-    <text x="24" y="168" class="sans" font-size="10.4" fill="#5E5D57">Check cost first · Local vault saves papers (never paid twice)</text>
+    <text x="24" y="150" class="sans" font-size="12" font-weight="600" fill="#A14A06">Ask the server for only 1–3 key entries</text>
+    <text x="24" y="168" class="sans" font-size="10.4" fill="#5E5D57">Check point cost first · Saved locally (0 repeat cost)</text>
 
-    <text x="14" y="204" class="sans" font-size="11" fill="#5E5D57">Checks entry IDs locally before spending any unit.</text>
+    <text x="14" y="204" class="sans" font-size="11" fill="#5E5D57">Checks entry IDs locally before spending any point.</text>
   </g>
 
   <!-- Arrow 4 -> 5 -->
@@ -175,10 +175,10 @@
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">5. Read Proof &amp; Move Blame</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">5. Read Proof Papers &amp; Move Blame</text>
 
-    <text x="14" y="53" class="sans" font-size="11.5" fill="#5E5D57">Find active roles in invoices, emails, and logs:</text>
-    <text x="14" y="69" class="mono" font-size="10.2" fill="#0B6B63">override_user · bank_beneficiary · registry_owner</text>
+    <text x="14" y="53" class="sans" font-size="11.5" fill="#5E5D57">Find who really acted in invoices, emails, and logs:</text>
+    <text x="14" y="69" class="mono" font-size="10.2" fill="#0B6B63">override user · bank owner · hidden company owner</text>
 
     <!-- Tier pills -->
     <g transform="translate(14, 82)">
@@ -201,29 +201,29 @@
   <!-- Arrow 5 -> 6 -->
   <line x1="778" y1="513" x2="810" y2="513" stroke="#A14A06" stroke-width="2" marker-end="url(#arrow-amber)"/>
 
-  <!-- STEP 6: Pass All 3 Safety Gates -->
+  <!-- STEP 6: Pass All 3 Final Checks -->
   <g transform="translate(816, 404)">
     <rect x="0" y="0" width="352" height="218" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
     <rect x="0" y="0" width="352" height="34" rx="8" fill="#EEEDE7"/>
     <rect x="0" y="26" width="352" height="8" fill="#EEEDE7"/>
     <line x1="0" y1="34" x2="352" y2="34" stroke="#DEDCD3" stroke-width="1"/>
-    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">6. Pass All 3 Safety Gates</text>
+    <text x="14" y="22" class="sans" font-size="13.5" font-weight="600" fill="#1B1C1A">6. Pass All 3 Final Checks</text>
 
     <g transform="translate(14, 46)">
       <rect x="0" y="0" width="324" height="36" rx="6" fill="#F6F5F1" stroke="#DEDCD3"/>
-      <rect x="8" y="8" width="54" height="20" rx="4" fill="#0B6B63"/>
-      <text x="35" y="22" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#FFFFFF">GATE 1</text>
-      <text x="72" y="22" class="sans" font-size="11" fill="#1B1C1A">Strong proof (Tier 1 or Tier 2 + paper)</text>
+      <rect x="8" y="8" width="58" height="20" rx="4" fill="#0B6B63"/>
+      <text x="37" y="22" text-anchor="middle" class="mono" font-size="10.2" font-weight="600" fill="#FFFFFF">CHECK 1</text>
+      <text x="74" y="22" class="sans" font-size="11" fill="#1B1C1A">Strong proof (Tier 1 or Tier 2 + paper)</text>
 
       <rect x="0" y="44" width="324" height="36" rx="6" fill="#F6F5F1" stroke="#DEDCD3"/>
-      <rect x="8" y="52" width="54" height="20" rx="4" fill="#0B6B63"/>
-      <text x="35" y="66" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#FFFFFF">GATE 2</text>
-      <text x="72" y="66" class="sans" font-size="11" fill="#1B1C1A">No honest excuse (disclosure/fix/board)</text>
+      <rect x="8" y="52" width="58" height="20" rx="4" fill="#0B6B63"/>
+      <text x="37" y="66" text-anchor="middle" class="mono" font-size="10.2" font-weight="600" fill="#FFFFFF">CHECK 2</text>
+      <text x="74" y="66" class="sans" font-size="11" fill="#1B1C1A">No honest excuse (disclosed/fixed/OK)</text>
 
       <rect x="0" y="88" width="324" height="36" rx="6" fill="#F6F5F1" stroke="#DEDCD3"/>
-      <rect x="8" y="96" width="54" height="20" rx="4" fill="#0B6B63"/>
-      <text x="35" y="110" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#FFFFFF">GATE 3</text>
-      <text x="72" y="110" class="sans" font-size="11" fill="#1B1C1A">Innocent clerks on those entries cleared</text>
+      <rect x="8" y="96" width="58" height="20" rx="4" fill="#0B6B63"/>
+      <text x="37" y="110" text-anchor="middle" class="mono" font-size="10.2" font-weight="600" fill="#FFFFFF">CHECK 3</text>
+      <text x="74" y="110" class="sans" font-size="11" fill="#1B1C1A">Innocent clerks on entries are cleared</text>
     </g>
 
     <!-- Bottom verdict banner -->
