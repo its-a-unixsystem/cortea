@@ -12,6 +12,7 @@ import tempfile
 import time
 import uuid
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -206,7 +207,7 @@ def capture_oracle(base_cfg: AppConfig) -> None:
     print(f"Captured {len(gt_payload['culprits'])}/6 ground truth culprits saved to {gt_file}")
 
 
-def run_benchmark_trials(base_cfg: AppConfig, runs: int = 5) -> dict[str, Any]:
+def run_benchmark_trials(base_cfg: AppConfig, runs: int = 5, parallel: int = 1) -> dict[str, Any]:
     """Run K clean-slate cloned schema cassette trials and compute Go/No-Go scorecard."""
     gt_path = REPO_ROOT / "data" / "practice" / "ground_truth.json"
     if not gt_path.is_file():
@@ -221,8 +222,7 @@ def run_benchmark_trials(base_cfg: AppConfig, runs: int = 5) -> dict[str, Any]:
     run_uid = uuid.uuid4().hex[:8]
     results: list[dict[str, Any]] = []
 
-    print(f"Starting {runs} clean-slate cassette trials (UID: {run_uid})...")
-    for i in range(1, runs + 1):
+    def _run_one(i: int) -> dict[str, Any]:
         schema_name = f"bench_p_{run_uid}_{i:02d}"
         print(f"\n--- TRIAL {i}/{runs}: {schema_name} ---")
         _clone_schema_stage1(base_cfg, "practice", schema_name)
@@ -236,13 +236,14 @@ def run_benchmark_trials(base_cfg: AppConfig, runs: int = 5) -> dict[str, Any]:
             "CORTEA_CASSETTE_STATE_FILE": str(tmp_state_path),
             "CORTEA_GROUND_TRUTH_PATH": str(gt_path),
             "CORTEA_CASSETTE_LIVE_FALLBACK": "true",
+            "CORTEA_DISABLE_LIVE_OCR": "1",
         }
 
         cli = CorteaCliClient(dataset=schema_name, extra_env=extra_env)
         try:
             cfg = RunnerConfig(dataset=schema_name, extra_env=extra_env)
             report = run_pipeline(cli=cli, config=cfg)
-            results.append({
+            row = {
                 "trial": i,
                 "schema": schema_name,
                 "culprits_found": report.culprits_found,
@@ -252,14 +253,27 @@ def run_benchmark_trials(base_cfg: AppConfig, runs: int = 5) -> dict[str, Any]:
                 "wall_seconds": report.wall_seconds,
                 "discovery_sql_errors": report.discovery.get("sql_errors_count", 0) if report.discovery else 0,
                 "dynamic_rules_registered": report.discovery.get("dynamic_rules_registered", []) if report.discovery else [],
-            })
+            }
             print(
                 f"Trial {i} finished: {report.culprits_found}/{report.culprits_total} culprits, "
                 f"{report.wrong_accusations} wrong, {report.units_spent} units, {report.wall_seconds:.1f}s"
             )
+            return row
         finally:
             _drop_schema(base_cfg, schema_name)
             tmp_state_path.unlink(missing_ok=True)
+
+    workers = max(1, min(parallel, runs))
+    print(f"Starting {runs} clean-slate cassette trials (UID: {run_uid}, parallel={workers})...")
+    if workers == 1:
+        for i in range(1, runs + 1):
+            results.append(_run_one(i))
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_run_one, i) for i in range(1, runs + 1)]
+            for f in as_completed(futs):
+                results.append(f.result())
+        results.sort(key=lambda r: r["trial"])
 
     perfect_runs = sum(
         1 for r in results if r["culprits_found"] == r["culprits_total"] and r["wrong_accusations"] == 0
@@ -356,6 +370,7 @@ def run_perturbed_check(base_cfg: AppConfig) -> dict[str, Any]:
             "CORTEA_CASSETTE_STATE_FILE": str(tmp_state_path),
             "CORTEA_GROUND_TRUTH_PATH": str(gt_path),
             "CORTEA_CASSETTE_LIVE_FALLBACK": "true",
+            "CORTEA_DISABLE_LIVE_OCR": "1",
         }
 
         cli = CorteaCliClient(dataset=schema_name, extra_env=extra_env)
@@ -511,6 +526,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark harness for Cortea practice dataset.")
     parser.add_argument("--capture-oracle", action="store_true", help="Capture ground truth from live practice.")
     parser.add_argument("--runs", type=int, default=None, help="Number of clean-slate cassette trials.")
+    parser.add_argument("--parallel", type=int, default=1, help="Number of benchmark trials to run concurrently.")
     parser.add_argument("--perturbed", action="store_true", help="Run perturbed schema robustness check.")
     parser.add_argument("--scale-1m", action="store_true", help="Run 1,000,000-line synthetic ingest/detect benchmark.")
 
@@ -522,11 +538,11 @@ def main() -> None:
     if args.scale_1m:
         run_scale_1m(base_cfg)
     if args.runs is not None:
-        run_benchmark_trials(base_cfg, runs=args.runs)
+        run_benchmark_trials(base_cfg, runs=args.runs, parallel=args.parallel)
     if args.perturbed:
         run_perturbed_check(base_cfg)
     if not (args.capture_oracle or args.scale_1m or args.runs is not None or args.perturbed):
-        run_benchmark_trials(base_cfg, runs=5)
+        run_benchmark_trials(base_cfg, runs=5, parallel=args.parallel)
 
 
 if __name__ == "__main__":

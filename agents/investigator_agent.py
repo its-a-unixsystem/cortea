@@ -28,7 +28,7 @@ class InvestigatorConfig:
 
     fast_model: str = "gemini-4-hydrogen"
     deep_model: str = "gemini-4-neon"
-    max_turns: int = 10
+    max_turns: int = 6
     base_cluster_units: int = 1
     high_synergy_cluster_units: int = 2
     umbrella_cluster_units: int = 3
@@ -568,10 +568,16 @@ def investigate_cluster(
         "approval (`Changed by p-A` recording `approved as p-B` where `p-A != p-B`) or payee setup `Address as keyed` "
         "matching the actor's `Home address` instead of the entity's registered address, (d) undisclosed related-party "
         "supplier where the actor actively onboarded/approved/directed payments, (e) expense claim total inflated above "
-        "attached receipts, or (f) HR creation of ghost employees paid to the actor's or household member's account.\n"
-        "3. PROBE LADDER (0 -> 1 -> 2..3): First inspect context and SQL (0 units). Then request PBC (`fetch_pbc`) for "
-        "1 decisive unresolved operational journal entry (GJ-...). Stop fetching PBC as soon as active documentary proof "
-        "identifies the true culprit or clears the cluster.\n"
+        "attached receipts, or (f) HR creation of ghost employees (`Field=record | New value=created`) paid to an "
+        "account whose holder name does NOT match the employee (or with 0 hours / flat pay — accuse the HR creator "
+        "immediately; you may optionally fetch 1 payroll entry of that HR creator to corroborate the household/old-account link).\n"
+        "3. PROBE LADDER (0 -> 1 -> 2..3): First inspect context and SQL (0 units). NEVER call `mark_cluster_innocent` "
+        "at 0 units on high-signal anomaly clusters (`GHOST_PAYROLL_COHORT`, `EXPENSE_CLAIM_ABUSE`, `DUP_INV::*`, "
+        "`OFF_MASTER::*`) just because ledger metadata looks routine — the smoking gun (HR ghost employee creation log, "
+        "claim_form total exceeding expense_receipt, unauthorized vendor bank_notice diversion, forged approval in "
+        "entry_change_history, or payee_setup address matching a staff member's home address) lives INSIDE the PBC "
+        "documents! ALWAYS call `fetch_pbc` on the #1 highest-scoring sample entry first (1 unit) to inspect primary "
+        "evidence, and stop fetching PBC as soon as active documentary proof identifies the true culprit or clears the cluster.\n"
         "4. ACCUSATION REQUIREMENTS: Cite ONLY culprit-tainted GJ-... entry numbers (never innocent original baseline bills), "
         "at least 1 granted PBC document ID from the vault proving active culpability, and relevant Company Record paths."
     )
