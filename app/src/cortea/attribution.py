@@ -63,7 +63,7 @@ _ROLE_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(bank\s+beneficiary|beneficiary|account\s+holder|iban\s+holder|"
             r"bank\s+(?:details|account)\s+(?:updated|changed|edited|owner|holder)|"
-            r"remit\s+to|payee\s+account)\b",
+            r"bank[_ ]notice|remittance[_ ]account|remit\s+to|payee\s+account)\b",
             re.IGNORECASE,
         ),
     ),
@@ -340,6 +340,71 @@ def _load_party_refs(conn: Connection[Any], tables: set[str]) -> list[_PartyRef]
     return parties
 
 
+@dataclass(frozen=True, slots=True)
+class _StaffMatcher:
+    by_pid: dict[str, _StaffRef]
+    by_name: dict[str, _StaffRef]
+    by_emp: dict[str, _StaffRef]
+    fast_norm_re: re.Pattern[str] | None
+    emp_ctx_re: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]]
+
+
+_MATCHER_CACHE: dict[int, _StaffMatcher] = {}
+
+
+def _get_staff_matcher(staff_refs: Sequence[_StaffRef]) -> _StaffMatcher:
+    cache_key = id(staff_refs)
+    cached = _MATCHER_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    by_pid: dict[str, _StaffRef] = {}
+    by_name: dict[str, _StaffRef] = {}
+    by_emp: dict[str, _StaffRef] = {}
+    emp_ctx_re: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]] = {}
+    alternates: list[str] = [r"p\s+\d+"]
+
+    for ref in staff_refs:
+        pid_norm = _words(ref.person_id)
+        if pid_norm:
+            by_pid[pid_norm] = ref
+        if ref.norm_name:
+            by_name[ref.norm_name] = ref
+            alternates.append(re.escape(ref.norm_name))
+        if ref.short_name:
+            by_name[ref.short_name] = ref
+            alternates.append(re.escape(ref.short_name))
+        if ref.employee_no:
+            emp_low = ref.employee_no.lower()
+            emp_norm = _words(emp_low)
+            by_emp[emp_norm] = ref
+            if emp_norm:
+                alternates.append(re.escape(emp_norm))
+            emp_esc = re.escape(emp_low)
+            ctx_pat = re.compile(rf"(?:emp(?:loyee)?|staff|id|sr|#|\()\s*[:#-]?\s*{emp_esc}\b")
+            bare_pat = (
+                re.compile(rf"(?<![0-9$.\-/]){emp_esc}(?![0-9.])")
+                if len(emp_low) >= 5
+                else None
+            )
+            emp_ctx_re[ref.person_id] = (ctx_pat, bare_pat)
+
+    # Sort longest phrases first so full norm_name matches before short_name
+    dedup_alts = sorted(set(alternates), key=len, reverse=True)
+    fast_norm_re = re.compile(rf"\b(?:{'|'.join(dedup_alts)})\b") if dedup_alts else None
+    matcher = _StaffMatcher(
+        by_pid=by_pid,
+        by_name=by_name,
+        by_emp=by_emp,
+        fast_norm_re=fast_norm_re,
+        emp_ctx_re=emp_ctx_re,
+    )
+    if len(_MATCHER_CACHE) > 16:
+        _MATCHER_CACHE.clear()
+    _MATCHER_CACHE[cache_key] = matcher
+    return matcher
+
+
 def _match_staff_in_text(
     text: str,
     staff_refs: Sequence[_StaffRef],
@@ -349,26 +414,43 @@ def _match_staff_in_text(
     """Find all known staff members referenced in a snippet by person_id, employee_no, or name."""
     if not text or not staff_refs:
         return []
-    lower = text.lower()
-    norm = f" {_words(text)} "
-    pid_hits = {m.group(0).lower() for m in _PERSON_ID_RE.finditer(lower)}
+    matcher = _get_staff_matcher(staff_refs)
+    if matcher.fast_norm_re is None:
+        return []
 
-    matched: list[_StaffRef] = []
-    seen: set[str] = set()
-    for ref in staff_refs:
-        hit = False
-        if ref.person_id.lower() in pid_hits or ref.norm_name and f" {ref.norm_name} " in norm or ref.short_name and f" {ref.short_name} " in norm:
-            hit = True
-        elif ref.employee_no:
-            emp_esc = re.escape(ref.employee_no.lower())
-            if allow_bare_emp_no and lower.strip() == ref.employee_no.lower() or re.search(rf"(?:emp(?:loyee)?|staff|id|sr|#|\()\s*[:#-]?\s*{emp_esc}\b", lower) or len(ref.employee_no) >= 5 and re.search(
-                rf"(?<![0-9$.\-/]){emp_esc}(?![0-9.])", lower
+    norm = _words(text)
+    if not norm:
+        return []
+
+    candidate_hits = {m.group(0) for m in matcher.fast_norm_re.finditer(norm)}
+    if not candidate_hits:
+        return []
+
+    lower = text.lower()
+    pid_hits = {_words(m.group(0)) for m in _PERSON_ID_RE.finditer(lower)}
+    found_by_pid: dict[str, _StaffRef] = {}
+
+    for tok in candidate_hits:
+        if tok in pid_hits and tok in matcher.by_pid:
+            ref = matcher.by_pid[tok]
+            found_by_pid[ref.person_id] = ref
+        if tok in matcher.by_name:
+            ref = matcher.by_name[tok]
+            found_by_pid[ref.person_id] = ref
+        if tok in matcher.by_emp:
+            ref = matcher.by_emp[tok]
+            emp_low = ref.employee_no.lower()
+            ctx_pat, bare_pat = matcher.emp_ctx_re[ref.person_id]
+            if (
+                (allow_bare_emp_no and lower.strip() == emp_low)
+                or ctx_pat.search(lower)
+                or (bare_pat is not None and bare_pat.search(lower))
             ):
-                hit = True
-        if hit and ref.person_id not in seen:
-            seen.add(ref.person_id)
-            matched.append(ref)
-    return matched
+                found_by_pid[ref.person_id] = ref
+
+    if not found_by_pid:
+        return []
+    return [ref for ref in staff_refs if ref.person_id in found_by_pid]
 
 
 def _match_parties_in_text(text: str, party_refs: Sequence[_PartyRef]) -> list[_PartyRef]:
@@ -551,7 +633,16 @@ def _extract_single_document_actors(
                     _record(ref, "document_mention", False, excerpt)
         else:
             for ref in staff_hits:
-                _record(ref, role, is_active, excerpt)
+                eff_active = is_active
+                eff_role = role
+                if (
+                    role == "override_user"
+                    and ref.role_code.lower() in {"ap", "ar"}
+                    and re.search(r"duplicate\s+check|billing\s+release|release\s+hold", k, re.IGNORECASE)
+                ):
+                    eff_active = False
+                    eff_role = "clerical_mention"
+                _record(ref, eff_role, eff_active, excerpt)
 
     # 2. Scan structured tables (CSV / HTML / PDF tables).
     for tbl in table_list:
@@ -584,10 +675,18 @@ def _extract_single_document_actors(
                     role_context = " ".join(
                         str(sv)
                         for sk, sv in row.items()
-                        if _words(str(sk)) in {"role", "action", "event", "capacity", "position", "type"}
+                        if _words(str(sk)) in {"role", "action", "event", "capacity", "position", "type", "field"}
                     )
                     if role_context:
-                        role, is_active = _classify_key_role(role_context)
+                        rc_low = role_context.lower()
+                        if any(k in rc_low for k in ("dup_check", "release_hold", "approval")):
+                            role, is_active = "clerical_mention", False
+                        elif "bank_notice" in rc_low:
+                            role, is_active = "bank_beneficiary", True
+                        elif "record" in rc_low and "created" in row_summary.lower():
+                            role, is_active = "override_user", True
+                        else:
+                            role, is_active = _classify_key_role(role_context)
                 if role is None:
                     role, is_active = "document_mention", False
                 for ref in staff_hits:
@@ -606,6 +705,11 @@ def _extract_single_document_actors(
         if not staff_hits:
             continue
         line_roles, is_passive = _classify_line_roles(line, full_text=combined_text)
+        if not line_roles and idx > 0 and len(lines[idx - 1]) <= 48:
+            prev_role, prev_active = _classify_key_role(lines[idx - 1])
+            if prev_role is not None:
+                line_roles = [prev_role]
+                is_passive = not prev_active
         if not line_roles:
             neighbor_text = " ".join(lines[max(0, idx - 1) : min(len(lines), idx + 2)])
             n_roles, n_passive = _classify_line_roles(neighbor_text, full_text=combined_text)
@@ -702,6 +806,7 @@ def extract_pbc_document_actors(
         (scanned_ids,),
     )
 
+    rows_to_copy: list[tuple[Any, ...]] = []
     for doc_id, entry_no, filename, kv_json, tables_json, raw_text in doc_rows:
         doc_id_str = str(doc_id)
         entry_str = str(entry_no or "")
@@ -716,29 +821,181 @@ def extract_pbc_document_actors(
         )
         for aid, role, (ref, is_active, excerpt, details) in final_items:
             cp_name = details.get("table_counterparty") or primary_cp_name
-            conn.execute(
-                """
-                INSERT INTO pbc_document_actors (
-                    document_id, entry_number, actor_id, actor_name,
-                    evidentiary_role, evidence_excerpt, is_active_culpability,
-                    counterparty_id, counterparty_name, details_json
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
-                """,
+            rows_to_copy.append((
+                doc_id_str,
+                entry_str,
+                aid,
+                ref.name,
+                role,
+                excerpt,
+                is_active,
+                primary_cp_id,
+                cp_name,
+                json.dumps(details),
+            ))
+
+    # Cross-document forensic linkers across all granted PBC documents:
+    # 1. Employee bank accounts (bank_change_history + personnel_file) & household contacts
+    # 2. Expense receipt total vs claim_form total mismatch
+    # 3. Phantom goods receipt (Category=goods/equipment with Stores log entry=None recorded) -> PO requester
+    all_docs = conn.execute(
+        "SELECT document_id, entry_number, filename, raw_text FROM pbc_documents ORDER BY document_id"
+    ).fetchall()
+    staff_by_pid = {s.person_id: s for s in staff_refs}
+    acct_owners: dict[str, tuple[_StaffRef, str]] = {}
+    household_to_staff: dict[str, tuple[_StaffRef, str]] = {}
+    home_addr_to_staff: dict[str, tuple[_StaffRef, str]] = {}
+    docs_by_entry: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+
+    for did, en, fn, txt in all_docs:
+        fn_s = str(fn or "")
+        txt_s = str(txt or "")
+        en_s = str(en or "")
+        docs_by_entry[en_s].append((str(did), fn_s, txt_s))
+        fn_low = fn_s.lower()
+        if fn_low.startswith(("bank_change_history-", "personnel_file-")):
+            m_pid = _PERSON_ID_RE.search(fn_s) or _PERSON_ID_RE.search(txt_s)
+            owner = staff_by_pid.get(m_pid.group(0).lower()) if m_pid else None
+            if owner is not None:
+                for acct in set(re.findall(r"\bACCT-\d+\b", txt_s)):
+                    acct_owners[acct] = (owner, fn_s)
+                if fn_low.startswith("personnel_file-"):
+                    m_home = re.search(r"Home\s+address\s*\n\s*([^\n]+)", txt_s, re.IGNORECASE)
+                    if m_home:
+                        h_norm = re.sub(r"\s+", " ", m_home.group(1)).strip().lower()
+                        if len(h_norm) >= 10:
+                            home_addr_to_staff[h_norm] = (owner, fn_s)
+                    if "Emergency contacts and household" in txt_s:
+                        hh_sec = txt_s.split("Emergency contacts and household", 1)[1].split("HR actions", 1)[0]
+                        for nm in re.findall(r"\b([A-Z][a-z]+ [A-Z]\. [A-Z][a-z]+)\b", hh_sec):
+                            if nm.lower() != owner.name.lower():
+                                household_to_staff[nm.lower()] = (owner, fn_s)
+
+    seen_cross: set[tuple[str, str, str, str]] = set()
+    for en_s, edocs in docs_by_entry.items():
+        if en_s not in entry_parties and document_ids is not None:
+            continue
+        cp_id, cp_name = entry_parties.get(en_s, (None, None))
+        claim_doc_id: str | None = None
+        claim_total: float | None = None
+        claimant_ref: _StaffRef | None = None
+        rcpt_sum = 0.0
+        rcpt_cnt = 0
+
+        for did, fn_s, txt_s in edocs:
+            fn_low = fn_s.lower()
+            # Check cross-document ACCT ownership on wires, payments, and payroll
+            if fn_low.startswith(("wire_instruction", "payment_instruction", "payee_setup", "bank_statement")):
+                for acct in set(re.findall(r"\bACCT-\d+\b", txt_s)):
+                    if acct in acct_owners:
+                        owner, src_fn = acct_owners[acct]
+                        # Only flag when payment counterparty/employee differs from the account owner
+                        if owner.person_id.lower() not in txt_s.lower() and owner.name.lower() not in txt_s.lower():
+                            ckey = (did, en_s, owner.person_id, "bank_beneficiary")
+                            if ckey not in seen_cross:
+                                seen_cross.add(ckey)
+                                rows_to_copy.append((
+                                    did, en_s, owner.person_id, owner.name, "bank_beneficiary",
+                                    f"Account {acct} belongs to {owner.name} ({src_fn}) but paid under {cp_name or en_s}.",
+                                    True, cp_id, cp_name,
+                                    json.dumps({"filename": fn_s, "matched_account": acct, "source_doc": src_fn}),
+                                ))
+            # Check household contact ownership on registry_extract or account_holder/payee_setup
+            if fn_low.startswith(("registry_extract", "account_holder", "payee_setup")) and household_to_staff:
+                for nm in set(re.findall(r"\b([A-Z][a-z]+ [A-Z]\. [A-Z][a-z]+)\b", txt_s)):
+                    if nm.lower() in household_to_staff:
+                        owner, src_fn = household_to_staff[nm.lower()]
+                        if owner.person_id.lower() not in txt_s.lower() and owner.name.lower() not in txt_s.lower():
+                            role = "registry_owner_or_director" if fn_low.startswith("registry_extract") else "bank_beneficiary"
+                            ckey = (did, en_s, owner.person_id, role)
+                            if ckey not in seen_cross:
+                                seen_cross.add(ckey)
+                                rows_to_copy.append((
+                                    did, en_s, owner.person_id, owner.name, role,
+                                    f"Household contact {nm} of {owner.name} ({src_fn}) appears on {fn_s}.",
+                                    True, cp_id, cp_name,
+                                    json.dumps({"filename": fn_s, "household_contact": nm, "source_doc": src_fn}),
+                                ))
+            # Check staff Home address keyed as Payee / Holder address on off-master wire or vendor
+            if fn_low.startswith(("payee_setup", "account_holder")) and home_addr_to_staff:
+                m_pa = re.search(r"(?:Address\s+as\s+keyed|Holder\s+address)\s*\n\s*([^\n]+)", txt_s, re.IGNORECASE)
+                if m_pa:
+                    pa_norm = re.sub(r"\s+", " ", m_pa.group(1)).strip().lower()
+                    if pa_norm in home_addr_to_staff:
+                        owner, src_fn = home_addr_to_staff[pa_norm]
+                        ckey = (did, en_s, owner.person_id, "bank_beneficiary")
+                        if ckey not in seen_cross:
+                            seen_cross.add(ckey)
+                            rows_to_copy.append((
+                                did, en_s, owner.person_id, owner.name, "bank_beneficiary",
+                                f"Payee address {m_pa.group(1).strip()!r} on {fn_s} matches Home address of {owner.name} ({src_fn}).",
+                                True, cp_id, cp_name,
+                                json.dumps({"filename": fn_s, "matched_home_address": m_pa.group(1).strip(), "source_doc": src_fn}),
+                            ))
+            # Check forged approval in entry_change_history (Changed by p-A | New value=approved as p-B where A != B)
+            if fn_low.startswith("entry_change_history"):
+                for line in txt_s.splitlines():
+                    m_by = re.search(r"Changed\s+by=[^\(|]*\((p-\d+)\)", line, re.IGNORECASE)
+                    m_as = re.search(r"approved\s+as\s+(p-\d+)", line, re.IGNORECASE)
+                    if m_by and m_as and m_by.group(1).lower() != m_as.group(1).lower():
+                        forger = staff_by_pid.get(m_by.group(1).lower())
+                        if forger is not None:
+                            ckey = (did, en_s, forger.person_id, "override_user")
+                            if ckey not in seen_cross:
+                                seen_cross.add(ckey)
+                                rows_to_copy.append((
+                                    did, en_s, forger.person_id, forger.name, "override_user",
+                                    f"Forged approval: {forger.name} ({forger.person_id}) recorded 'approved as {m_as.group(1)}' on {en_s}.",
+                                    True, cp_id, cp_name,
+                                    json.dumps({"filename": fn_s, "forged_as": m_as.group(1)}),
+                                ))
+            # Track claim_form vs expense_receipts
+            if fn_low.startswith("claim_form"):
+                claim_doc_id = did
+                m_tot = re.search(r"Total\s+claimed\s+USD\s+([0-9,]+\.[0-9]{2})", txt_s, re.IGNORECASE)
+                if m_tot:
+                    claim_total = float(m_tot.group(1).replace(",", ""))
+                m_pid = _PERSON_ID_RE.search(txt_s)
+                if m_pid:
+                    claimant_ref = staff_by_pid.get(m_pid.group(0).lower())
+            elif fn_low.startswith("expense_receipt"):
+                m_rt = re.findall(r"Total\s+USD\s+([0-9,]+\.[0-9]{2})", txt_s, re.IGNORECASE)
+                if m_rt:
+                    rcpt_sum += float(m_rt[-1].replace(",", ""))
+                    rcpt_cnt += 1
+
+        if claim_doc_id and claim_total is not None and claimant_ref is not None and rcpt_cnt >= 1:
+            diff = round(claim_total - rcpt_sum, 2)
+            if diff > 1.0:
+                ckey = (claim_doc_id, en_s, claimant_ref.person_id, "override_user")
+                if ckey not in seen_cross:
+                    seen_cross.add(ckey)
+                    rows_to_copy.append((
+                        claim_doc_id, en_s, claimant_ref.person_id, claimant_ref.name, "override_user",
+                        f"Expense claim total USD {claim_total:,.2f} exceeds {rcpt_cnt} attached receipts (USD {rcpt_sum:,.2f}) by USD {diff:,.2f}.",
+                        True, cp_id, cp_name,
+                        json.dumps({"receipt_inflation_usd": diff, "claim_total": claim_total, "receipt_sum": rcpt_sum}),
+                    ))
+
+    if rows_to_copy:
+        with conn.cursor() as cur:
+            inserted = db.stream_copy_rows(
+                cur,
+                "pbc_document_actors",
                 (
-                    doc_id_str,
-                    entry_str,
-                    aid,
-                    ref.name,
-                    role,
-                    excerpt,
-                    is_active,
-                    primary_cp_id,
-                    cp_name,
-                    json.dumps(details),
+                    "document_id",
+                    "entry_number",
+                    "actor_id",
+                    "actor_name",
+                    "evidentiary_role",
+                    "evidence_excerpt",
+                    "is_active_culpability",
+                    "counterparty_id",
+                    "counterparty_name",
+                    "details_json",
                 ),
+                rows_to_copy,
             )
-            inserted += 1
 
     return inserted
 
@@ -1047,6 +1304,9 @@ def recompute_suspect_attribution(
     # Recompute every existing suspect + any newly discovered actor from pbc_document_actors.
     all_pids = sorted(set(existing_suspects.keys()) | set(pbc_links_by_actor.keys()))
 
+    updates_batch: list[tuple[Any, ...]] = []
+    inserts_batch: list[tuple[Any, ...]] = []
+
     for pid in all_pids:
         member = staff_by_pid.get(pid)
         if member is None:
@@ -1192,69 +1452,110 @@ def recompute_suspect_attribution(
         sample_entries = sample_entries[:5]
 
         if cur is not None:
-            conn.execute(
-                """
-                UPDATE actor_suspects
-                SET score = %s,
-                    confidence_tier = %s,
-                    preparer_trap_likely = %s,
-                    declared_interest = %s,
-                    pbc_documents_linked = %s,
-                    distinct_rules = %s::text[],
-                    sample_entries = %s::text[]
-                WHERE actor_id = %s
-                """,
-                (
-                    new_score,
-                    tier.value,
-                    prep_trap_likely,
-                    is_declared,
-                    pbc_docs_linked,
-                    _pg_text_array(sorted(distinct_rules)),
-                    _pg_text_array(sample_entries),
-                    pid,
-                ),
-            )
+            updates_batch.append((
+                pid,
+                new_score,
+                tier.value,
+                prep_trap_likely,
+                is_declared,
+                pbc_docs_linked,
+                _pg_text_array(sorted(distinct_rules)),
+                _pg_text_array(sample_entries),
+            ))
         else:
+            inserts_batch.append((
+                pid,
+                member.name,
+                member.role_code,
+                new_score,
+                tier.value,
+                prep_trap_likely,
+                is_declared,
+                pbc_docs_linked,
+                len({lnk["entry_number"] for lnk in actor_links if lnk["entry_number"]}),
+                0,
+                len({lnk["counterparty_name"] for lnk in actor_links if lnk["counterparty_name"]}),
+                next(
+                    (lnk["counterparty_name"] for lnk in actor_links if lnk["counterparty_name"]),
+                    None,
+                ),
+                1.0 if actor_links else 0.0,
+                _pg_text_array(sorted(distinct_rules)),
+                _pg_text_array(sample_entries),
+                0.0,
+                False,
+            ))
+
+    with conn.cursor() as db_cur:
+        if updates_batch:
             conn.execute(
                 """
-                INSERT INTO actor_suspects (
-                    actor_id, name, role_code, score, confidence_tier,
-                    preparer_trap_likely, declared_interest, pbc_documents_linked,
-                    flagged_entries_count, total_ledger_entries, distinct_counterparties,
-                    top_counterparty, top_counterparty_share, distinct_rules, sample_entries,
-                    base_score, base_preparer_trap
-                )
-                VALUES (
-                    %s, %s, %s, %s, %s,
-                    %s, %s, %s,
-                    %s, %s, %s,
-                    %s, %s, %s::text[], %s::text[],
-                    %s, %s
-                )
-                """,
+                CREATE TEMP TABLE IF NOT EXISTS _tmp_suspect_updates (
+                    actor_id TEXT,
+                    score NUMERIC(10, 2),
+                    confidence_tier TEXT,
+                    preparer_trap_likely BOOLEAN,
+                    declared_interest BOOLEAN,
+                    pbc_documents_linked INTEGER,
+                    distinct_rules TEXT[],
+                    sample_entries TEXT[]
+                ) ON COMMIT DROP
+                """
+            )
+            conn.execute("TRUNCATE TABLE _tmp_suspect_updates")
+            db.stream_copy_rows(
+                db_cur,
+                "_tmp_suspect_updates",
                 (
-                    pid,
-                    member.name,
-                    member.role_code,
-                    new_score,
-                    tier.value,
-                    prep_trap_likely,
-                    is_declared,
-                    pbc_docs_linked,
-                    len({lnk["entry_number"] for lnk in actor_links if lnk["entry_number"]}),
-                    0,
-                    len({lnk["counterparty_name"] for lnk in actor_links if lnk["counterparty_name"]}),
-                    next(
-                        (lnk["counterparty_name"] for lnk in actor_links if lnk["counterparty_name"]),
-                        None,
-                    ),
-                    1.0 if actor_links else 0.0,
-                    _pg_text_array(sorted(distinct_rules)),
-                    _pg_text_array(sample_entries),
-                    0.0,
-                    False,
+                    "actor_id",
+                    "score",
+                    "confidence_tier",
+                    "preparer_trap_likely",
+                    "declared_interest",
+                    "pbc_documents_linked",
+                    "distinct_rules",
+                    "sample_entries",
                 ),
+                updates_batch,
+            )
+            conn.execute(
+                """
+                UPDATE actor_suspects AS s
+                SET score = u.score,
+                    confidence_tier = u.confidence_tier,
+                    preparer_trap_likely = u.preparer_trap_likely,
+                    declared_interest = u.declared_interest,
+                    pbc_documents_linked = u.pbc_documents_linked,
+                    distinct_rules = u.distinct_rules,
+                    sample_entries = u.sample_entries
+                FROM _tmp_suspect_updates AS u
+                WHERE s.actor_id = u.actor_id
+                """
+            )
+        if inserts_batch:
+            db.stream_copy_rows(
+                db_cur,
+                "actor_suspects",
+                (
+                    "actor_id",
+                    "name",
+                    "role_code",
+                    "score",
+                    "confidence_tier",
+                    "preparer_trap_likely",
+                    "declared_interest",
+                    "pbc_documents_linked",
+                    "flagged_entries_count",
+                    "total_ledger_entries",
+                    "distinct_counterparties",
+                    "top_counterparty",
+                    "top_counterparty_share",
+                    "distinct_rules",
+                    "sample_entries",
+                    "base_score",
+                    "base_preparer_trap",
+                ),
+                inserts_batch,
             )
 
 
@@ -1264,8 +1565,33 @@ def sync_pbc_attribution(
     *,
     document_ids: Sequence[str] | None = None,
     config: dict[str, Any] | None = None,
+    only_unindexed: bool = False,
 ) -> int:
     """Extract PBC document actor links and refresh actor_suspects confidence tiers and rankings."""
+    if only_unindexed and document_ids is None:
+        tables = db.existing_tables(conn, schema_name)
+        if "pbc_documents" in tables and "pbc_document_actors" in tables:
+            db.set_search_path(conn, schema_name)
+            missing = [
+                str(r[0])
+                for r in conn.execute(
+                    """
+                    SELECT pd.document_id
+                    FROM pbc_documents pd
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM pbc_document_actors pda
+                        WHERE pda.document_id = pd.document_id
+                    )
+                    """
+                ).fetchall()
+            ]
+            extracted = (
+                extract_pbc_document_actors(conn, schema_name, document_ids=missing)
+                if missing
+                else 0
+            )
+            recompute_suspect_attribution(conn, schema_name, config=config)
+            return extracted
     extracted = extract_pbc_document_actors(conn, schema_name, document_ids=document_ids)
     recompute_suspect_attribution(conn, schema_name, config=config)
     return extracted
