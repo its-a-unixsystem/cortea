@@ -748,7 +748,7 @@ def score_entries(
     min_doa_lim = int(_cfg(config, "min_doa_proximity_limit_cents"))
 
     ap_low = math.ceil(ap_thresh * prox_ratio)
-    exp_low = math.ceil(exp_thresh * prox_ratio)
+    exp_low = math.ceil(exp_thresh * min(prox_ratio, 0.88))
 
     for entry in entries:
         if _is_system_preparer(entry, system_labels):
@@ -765,15 +765,15 @@ def score_entries(
                 f"${ap_thresh / 100:,.2f} threshold.",
                 actor_id=entry.preparer_id,
             )
-        elif action == "expense_claim" and exp_low <= amt < exp_thresh:
+        elif action == "expense_claim" and exp_low <= amt < exp_thresh and amt % 100 != 0:
             add_signal(
                 entry.entry_number,
                 RuleBucket.B2_CONCEALMENT,
                 "B2_UNDER_EXPENSE_THRESHOLD",
-                20.0,
-                f"Expense claim (${amt / 100:,.2f}) sits in [{prox_ratio:.0%}, 100%) of "
-                f"${exp_thresh / 100:,.2f} threshold.",
-                actor_id=entry.approver_id or entry.preparer_id,
+                25.0,
+                f"Non-whole-dollar expense claim (${amt / 100:,.2f}) sits just below "
+                f"${exp_thresh / 100:,.2f} second-approval threshold.",
+                actor_id=entry.preparer_id or entry.approver_id,
             )
         elif entry.approver_id:
             lim, unlimited = pid_limits.get(entry.approver_id.lower(), (None, False))
@@ -852,24 +852,55 @@ def score_entries(
                     )
 
     emp_totals = {
-        emp: sum(c.total_debit_cents for c in claims if c.entry_number not in resolved_map)
+        emp: sum(
+            c.total_debit_cents
+            for c in claims
+            if c.entry_number not in resolved_map and c.total_debit_cents % 100 != 0
+        )
         for emp, claims in ec_by_emp.items()
     }
     sorted_totals = sorted(v for v in emp_totals.values() if v > 0)
     median_ec = sorted_totals[len(sorted_totals) // 2] if sorted_totals else 100_000
 
+    # Peer sub-threshold non-whole-dollar concentration (catches systematic receipt-inflating structurers).
+    sub_thresh_nw_counts = {
+        emp: sum(
+            1
+            for c in claims
+            if c.entry_number not in resolved_map
+            and c.total_debit_cents % 100 != 0
+            and exp_low <= c.total_debit_cents < exp_thresh
+        )
+        for emp, claims in ec_by_emp.items()
+    }
+    nz_sub_counts = sorted(v for v in sub_thresh_nw_counts.values() if v > 0)
+    median_sub_nw = nz_sub_counts[len(nz_sub_counts) // 2] if nz_sub_counts else 2
+
     for emp_no, claims in ec_by_emp.items():
         active_claims = [c for c in claims if c.entry_number not in resolved_map]
         tot_c = emp_totals[emp_no]
-        if tot_c > max(int(median_ec * outlier_ec_mult), outlier_ec_min_tot):
+        sub_cnt = sub_thresh_nw_counts[emp_no]
+        if sub_cnt >= max(10, int(median_sub_nw * 2.5)):
             for c in active_claims:
-                if c.total_debit_cents >= outlier_ec_min_claim:
+                if c.total_debit_cents % 100 != 0 and exp_low <= c.total_debit_cents < exp_thresh:
+                    add_signal(
+                        c.entry_number,
+                        RuleBucket.B2_CONCEALMENT,
+                        "B2_OUTLIER_EXPENSE_CLAIMANT",
+                        40.0,
+                        f"Employee {emp_no} filed {sub_cnt} non-whole-dollar claims just below "
+                        f"${exp_thresh / 100:,.2f} (peer median {median_sub_nw}).",
+                        actor_id=emp_to_pid.get(emp_no.lower()),
+                    )
+        elif tot_c > max(int(median_ec * outlier_ec_mult), outlier_ec_min_tot):
+            for c in active_claims:
+                if c.total_debit_cents % 100 != 0 and c.total_debit_cents >= outlier_ec_min_claim:
                     add_signal(
                         c.entry_number,
                         RuleBucket.B2_CONCEALMENT,
                         "B2_OUTLIER_EXPENSE_CLAIMANT",
                         30.0,
-                        f"Employee {emp_no} total claims ${tot_c / 100:,.2f} exceed "
+                        f"Employee {emp_no} non-whole-dollar claims ${tot_c / 100:,.2f} exceed "
                         f"{outlier_ec_mult:.1f}x peer median (${median_ec / 100:,.2f}).",
                         actor_id=emp_to_pid.get(emp_no.lower()),
                     )
@@ -950,17 +981,35 @@ def score_entries(
                 )
                 if not (fuzzy_doc or close_dates):
                     continue
+                ca = canonical_inv_doc(e1.document_number)
+                cb = canonical_inv_doc(e2.document_number)
+                is_transposed = (
+                    fuzzy_doc
+                    and bool(e1.document_number and e2.document_number)
+                    and len(e1.document_number.strip()) == len(e2.document_number.strip())
+                    and ca != cb
+                )
+                dup_pts = 55.0 if is_transposed else 35.0
+                dup_rule = (
+                    "B2_TRANSPOSED_DUPLICATE_INVOICE"
+                    if is_transposed
+                    else "B2_UNRECOVERED_DUPLICATE_INVOICE"
+                )
                 party_label = e1.extracted_party or pkey
                 reason = (
-                    f"fuzzy doc {e1.document_number!r} vs {e2.document_number!r}"
-                    if fuzzy_doc
-                    else f"exact ${amt / 100:,.2f} within {abs((e2.posting_date - e1.posting_date).days)}d"  # type: ignore[operator]
+                    f"transposed-digit doc {e1.document_number!r} vs {e2.document_number!r}"
+                    if is_transposed
+                    else (
+                        f"fuzzy doc {e1.document_number!r} vs {e2.document_number!r}"
+                        if fuzzy_doc
+                        else f"exact ${amt / 100:,.2f} within {abs((e2.posting_date - e1.posting_date).days)}d"  # type: ignore[operator]
+                    )
                 )
                 add_signal(
                     e1.entry_number,
                     RuleBucket.B2_CONCEALMENT,
                     "B2_UNRECOVERED_DUPLICATE_INVOICE",
-                    35.0,
+                    dup_pts,
                     f"Unrecovered duplicate AP bill to {party_label} ({reason}, net outflow > 1x).",
                     linked_entry=e2.entry_number,
                     actor_id=e1.preparer_id,
@@ -969,11 +1018,21 @@ def score_entries(
                     e2.entry_number,
                     RuleBucket.B2_CONCEALMENT,
                     "B2_UNRECOVERED_DUPLICATE_INVOICE",
-                    35.0,
+                    dup_pts,
                     f"Unrecovered duplicate AP bill to {party_label} ({reason}, net outflow > 1x).",
                     linked_entry=e1.entry_number,
                     actor_id=e2.preparer_id,
                 )
+                if is_transposed:
+                    add_signal(
+                        e2.entry_number,
+                        RuleBucket.B2_CONCEALMENT,
+                        dup_rule,
+                        25.0,
+                        f"Transposed-digit duplicate invoice {e2.document_number!r} of {e1.document_number!r} ({party_label}).",
+                        linked_entry=e1.entry_number,
+                        actor_id=e2.preparer_id,
+                    )
                 for inv_entry in (e1, e2):
                     doc_up = inv_entry.document_number.upper()
                     for pay_entry in pymt_by_party_doc.get((pkey, doc_up), ()):
@@ -1058,6 +1117,81 @@ def score_entries(
                 f"Large inventory stock-count shrinkage loss (${deb_c / 100:,.2f}): {entry.memo}",
                 actor_id=entry.preparer_id,
             )
+
+    # 2H. Flat-pay outlier ghost payroll within variable-pay role cohorts.
+    pay_by_emp: dict[str, list[EntryRecord]] = defaultdict(list)
+    for entry in entries:
+        if _source_action(entry, source_actions) == "payroll" and entry.extracted_emp_no:
+            pay_by_emp[entry.extracted_emp_no.lower()].append(entry)
+    role_emp_stats: dict[str, list[tuple[str, int, int, int, list[EntryRecord]]]] = defaultdict(list)
+    for emp_low, runs in pay_by_emp.items():
+        if len(runs) < 3:
+            continue
+        amts = [r.total_debit_cents for r in runs if r.total_debit_cents > 0]
+        if len(amts) < 3:
+            continue
+        pid_for_emp = emp_to_pid.get(emp_low, "")
+        rc = pid_roles.get(pid_for_emp.lower(), "") if pid_for_emp else ""
+        role_emp_stats[rc].append((emp_low, min(amts), max(amts), sum(amts) // len(amts), runs))
+    for rc, cohort in role_emp_stats.items():
+        if len(cohort) < 10:
+            continue
+        var_frac = sum(1 for _, lo, hi, _, _ in cohort if hi > lo) / len(cohort)
+        if var_frac < 0.80:
+            continue
+        med_avg = sorted(avg for _, _, _, avg, _ in cohort)[len(cohort) // 2]
+        for emp_low, lo, hi, avg, runs in cohort:
+            if lo == hi and med_avg > 0 and avg > int(med_avg * 1.5):
+                runs_sorted = sorted(runs, key=lambda r: (r.posting_date or date.min, r.entry_number))
+                for r in runs_sorted:
+                    add_signal(
+                        r.entry_number,
+                        RuleBucket.B2_CONCEALMENT,
+                        "B2_FLAT_OUTLIER_GHOST_PAYROLL",
+                        68.0,
+                        f"Employee {emp_low} ({rc or 'staff'}) paid identical ${avg / 100:,.2f} across "
+                        f"{len(runs)} runs ({avg / med_avg:.2f}x variable-pay cohort median ${med_avg / 100:,.2f}).",
+                        actor_id=emp_to_pid.get(emp_low),
+                    )
+
+    # 2I. Void-storm AP supplier (abnormal repeated AP voids indicating unlogged/phantom goods deliveries).
+    void_bills_by_party: dict[str, list[EntryRecord]] = defaultdict(list)
+    nonvoid_bills_by_party: dict[str, list[EntryRecord]] = defaultdict(list)
+    for b in ap_entries:
+        pkey = _party_key(b)
+        if not pkey:
+            continue
+        if b.memo.lower().startswith("void"):
+            void_bills_by_party[pkey].append(b)
+        elif b.entry_number not in resolved_map:
+            nonvoid_bills_by_party[pkey].append(b)
+    void_counts = sorted((len(v) for v in void_bills_by_party.values()), reverse=True)
+    second_max_voids = void_counts[1] if len(void_counts) >= 2 else 0
+    for pkey, vlist in void_bills_by_party.items():
+        if len(vlist) >= 5 and len(vlist) >= max(5, second_max_voids * 3):
+            nv_list = nonvoid_bills_by_party.get(pkey, [])
+            v_dates = sorted(v.posting_date for v in vlist if v.posting_date is not None)
+            min_vd = v_dates[0] if v_dates else date.min
+            max_vd = v_dates[-1] if v_dates else date.max
+            in_window = [
+                b
+                for b in nv_list
+                if b.posting_date is not None
+                and min_vd <= b.posting_date <= max_vd
+                and b.total_debit_cents >= 1_000_000
+            ]
+            targets = in_window or nv_list
+            label = (targets[0].extracted_party if targets else vlist[0].extracted_party) or pkey
+            for b in targets:
+                add_signal(
+                    b.entry_number,
+                    RuleBucket.B2_CONCEALMENT,
+                    "B2_VOID_STORM_SUPPLIER",
+                    68.0,
+                    f"Supplier {label} has {len(vlist)} voided AP entries (next highest peer: {second_max_voids}); "
+                    f"verify physical goods receipt & stores log.",
+                    actor_id=b.preparer_id,
+                )
         elif (
             inv_accounts
             and bool(set(entry.credit_accounts) & inv_accounts)
