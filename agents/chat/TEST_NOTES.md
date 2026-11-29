@@ -26,6 +26,8 @@ bystander clearing, accusations). Status: **fixed** = changed and checked in the
 | 17 | Speed | Broad questions take 1–3 minutes. Each engine call is ~2.3 s (database connection, not `uv`); fewer steps via exact usage and `docs search`. | partly fixed |
 | 18 | Action result | Failed confirmed commands said "Confirmed". Now shown as a red error with the engine's reason. | fixed (tests) |
 
+| 19 | PBC download | An 8-entry request was granted and charged (8 units), but only 2 entries finished downloading (server timeouts); the chat said nothing. Re-running `pbc` resumed for free (0 units), it needed 2 tries. The chat should warn and offer "resume download". | open |
+
 ## Investigation findings (practice, for the team)
 - Tier 2 and even Tier 1 dossiers were wrong (Kofi D. Mercombe, Mei P. Hartson): breaking a
   control is not proof. Kofi's wires were covered by written delegations; Mei's duplicates were
