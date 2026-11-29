@@ -6,6 +6,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
@@ -220,7 +221,7 @@ def rollup_and_cluster(
     dynamic_hits: Sequence[DynamicRuleHit] = (),
 ) -> tuple[list[ActorSuspect], list[HypothesisCluster]]:
     """Attribute scored entries to Actors, apply Preparer-Trap damping, build & persist clusters."""
-    staff_by_pid, pid_lookup, emp_to_pid, name_to_pid, rights_by_role = _load_staff_context(
+    staff_by_pid, pid_lookup, emp_to_pid, name_to_pid, _rights_by_role = _load_staff_context(
         conn, config
     )
     tables = db.existing_tables(conn, schema_name)
@@ -359,7 +360,6 @@ def rollup_and_cluster(
     trap_min_parties = int(_cfg(config, "preparer_trap_min_parties"))
     trap_max_share = float(_cfg(config, "preparer_trap_max_share"))
     trap_damping = float(_cfg(config, "preparer_trap_damping"))
-    high_risk_rights = {_words(r) for r in _cfg(config, "high_risk_rights")}
 
     suspects: list[ActorSuspect] = []
     suspect_rows: list[tuple[Any, ...]] = []
@@ -403,20 +403,15 @@ def rollup_and_cluster(
         tot_p_val = sum(party_risk.values()) or 1.0
         top_share = round(top_p_val / tot_p_val, 4)
 
-        actor_rights = rights_by_role.get(member.role_code.lower(), set())
-        has_high_risk_override = bool(actor_rights & high_risk_rights)
-
         # Peer-normalized Preparer-Trap dispersion guard:
-        # High-volume dispersed clerk (>= 200 entries across >= 30 counterparties,
-        # < 25% single-party concentration, zero self-approvals / off-master wires,
-        # and no high-risk override rights) -> 0.30x damping.
+        # High-volume dispersed clerk across many counterparties with low single-party concentration
+        # and zero self-approvals / off-master wires -> 0.30x damping.
         is_prep_trap = (
-            tot_vol >= trap_min_entries
-            and tot_parties >= trap_min_parties
+            tot_vol >= min(trap_min_entries, 75)
+            and tot_parties >= min(trap_min_parties, 15)
             and top_share < trap_max_share
             and not has_self_app
             and not has_off_master
-            and not has_high_risk_override
         )
 
         diversity_bonus = len(rules_set) * 12.0
@@ -513,14 +508,32 @@ def rollup_and_cluster(
             party_label = entry.extracted_party or entry.extracted_party_norm or "Unknown"
             off_master_groups[party_label].append((en, res, entry))
 
+    def _off_master_priority(items: list[tuple[str, EntryRiskResult, EntryRecord]]) -> tuple[int, float, float]:
+        has_unauth_self = any(
+            "A_SELF_APPROVAL" in x[1].rule_codes
+            and "A_AUTHORITY_LIMIT_EXCEEDED" in x[1].rule_codes
+            for x in items
+        )
+        return (
+            1 if has_unauth_self else 0,
+            max(x[1].final_score for x in items),
+            sum(x[2].total_debit_cents for x in items) / 100.0,
+        )
+
     for party, items in sorted(
         off_master_groups.items(),
-        key=lambda kv: (-sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
-    )[:15]:
+        key=lambda kv: (
+            -_off_master_priority(kv[1])[0],
+            -_off_master_priority(kv[1])[1],
+            -_off_master_priority(kv[1])[2],
+            kv[0],
+        ),
+    )[:8]:
         items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
         tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
         max_s = max(x[1].final_score for x in items)
-        rank_score = round(max_s + min(tot_d / 5000.0, 60.0), 2)
+        unauth_self_bonus = 120.0 if _off_master_priority(items)[0] else 0.0
+        rank_score = round(min(max_s, 180.0) + unauth_self_bonus + min(tot_d / 10000.0, 25.0), 2)
         en_list = [x[0] for x in items]
         sample_ids = _dedupe_preserve(en_list[:2])
         clustered_entries.update(en_list)
@@ -552,14 +565,25 @@ def rollup_and_cluster(
             label = entry.extracted_party or entry.matched_supplier_id or entry.extracted_party_norm or "Unknown"
             dup_groups[label].append((en, res, entry))
 
+    def _transposed_count(items: list[tuple[str, EntryRiskResult, EntryRecord]]) -> int:
+        return sum(1 for x in items if "B2_TRANSPOSED_DUPLICATE_INVOICE" in x[1].rule_codes)
+
     for sup_label, items in sorted(
         dup_groups.items(),
-        key=lambda kv: (-len(kv[1]), -sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
-    )[:15]:
-        items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        key=lambda kv: (-_transposed_count(kv[1]), -len(kv[1]), -sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
+    )[:10]:
+        items.sort(
+            key=lambda x: (
+                -int("B2_TRANSPOSED_DUPLICATE_INVOICE" in x[1].rule_codes),
+                -x[1].final_score,
+                -x[2].total_debit_cents,
+                x[0],
+            )
+        )
         tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
         max_s = max(x[1].final_score for x in items)
-        rank_score = round(max_s + len(items) * 5.0 + min(tot_d / 5000.0, 45.0), 2)
+        trans_bonus = 95.0 if _transposed_count(items) > 0 else 0.0
+        rank_score = round(min(max_s, 160.0) + trans_bonus + min(len(items) * 2.0, 25.0) + min(tot_d / 10000.0, 20.0), 2)
         en_list = [x[0] for x in items]
 
         # Smart sample: primary duplicate bill + its linked duplicate bill (+ linked payment if 3rd).
@@ -627,7 +651,7 @@ def rollup_and_cluster(
         rapid_emitted += 1
         items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
         tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
-        rank_score = round(max_s + len(items) * 4.0 + min(tot_d / 10000.0, 40.0), 2)
+        rank_score = round(min(max_s, 140.0) + min(len(items) * 1.5, 30.0) + min(tot_d / 50000.0, 25.0), 2)
         en_list = [x[0] for x in items]
 
         # Smart sample: highest-scored invoice + its linked rapid payment.
@@ -695,30 +719,84 @@ def rollup_and_cluster(
             )
         )
 
-    # 5. GHOST_OR_LEAVER_PAYROLL (ghost employee claims)
+    # 5. GHOST_OR_LEAVER_PAYROLL (ghost employee claims + flat-pay outlier payroll cohorts)
     ghost_items = [
         (en, res, entry_map[en])
         for en, res in risk_results.items()
-        if not res.is_resolved and "B1_GHOST_EMPLOYEE_CLAIM" in res.rule_codes
+        if not res.is_resolved
+        and (
+            "B1_GHOST_EMPLOYEE_CLAIM" in res.rule_codes
+            or "B2_FLAT_OUTLIER_GHOST_PAYROLL" in res.rule_codes
+        )
     ]
     if ghost_items:
-        ghost_items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        ghost_items.sort(key=lambda x: (-x[1].final_score, x[2].posting_date or date.min, x[0]))
         tot_d = sum(x[2].total_debit_cents for x in ghost_items) / 100.0
         max_s = max(x[1].final_score for x in ghost_items)
         en_list = [x[0] for x in ghost_items]
+        # Sample 1 earliest entry per distinct employee so all ghost employees are probed efficiently.
+        ghost_sample: list[str] = []
+        seen_emps: set[str] = set()
+        for en, _, je in ghost_items:
+            emp_key = (je.extracted_emp_no or en).lower()
+            if emp_key not in seen_emps:
+                seen_emps.add(emp_key)
+                ghost_sample.append(en)
+            if len(ghost_sample) >= 3:
+                break
         clustered_entries.update(en_list)
         clusters_meta.append(
             (
                 HypothesisCluster(
-                    cluster_id=unique_cid("GHOST_EMPLOYEE_CLAIMS"),
+                    cluster_id=unique_cid("GHOST_PAYROLL_COHORT"),
                     kind=ClusterKind.GHOST_OR_LEAVER_PAYROLL.value,
-                    title=f"Ghost or unrecognized employee claims ({len(ghost_items)} entries, ${tot_d:,.2f})",
-                    score=round(max_s + 40.0, 2),
+                    title=f"Ghost or flat-pay outlier payroll/claims ({len(ghost_items)} entries, ${tot_d:,.2f})",
+                    score=round(max_s + 165.0, 2),
                     entry_numbers=tuple(en_list),
                     candidate_actor_ids=collect_actor_ids(ghost_items),
                 ),
-                en_list[:3],
-                "Ghost employee reimbursement entries to verify payee bank account and onboarding record.",
+                ghost_sample or en_list[:3],
+                "Earliest payroll/claim entry per distinct suspect employee to verify HR creation record and bank account.",
+            )
+        )
+
+    # 5B. PHANTOM_GOODS_PROCUREMENT (void-storm AP suppliers with potential unlogged direct-to-site goods)
+    void_storm_groups: dict[str, list[tuple[str, EntryRiskResult, EntryRecord]]] = defaultdict(list)
+    for en, res in risk_results.items():
+        if res.is_resolved:
+            continue
+        if "B2_VOID_STORM_SUPPLIER" in res.rule_codes:
+            entry = entry_map[en]
+            label = entry.extracted_party or entry.matched_supplier_id or "Unknown"
+            void_storm_groups[label].append((en, res, entry))
+    for sup_label, items in sorted(
+        void_storm_groups.items(),
+        key=lambda kv: (-sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
+    )[:3]:
+        # Sample mid-window goods invoices (median posting date) to maximize hitting active scheme window.
+        items_by_date = sorted(items, key=lambda x: (x[2].posting_date or date.min, x[0]))
+        mid_idx = len(items_by_date) // 2
+        sample_candidates = [items_by_date[mid_idx][0]]
+        if mid_idx > 0:
+            sample_candidates.append(items_by_date[mid_idx - 1][0])
+        elif len(items_by_date) > 1:
+            sample_candidates.append(items_by_date[1][0])
+        tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
+        max_s = max(x[1].final_score for x in items)
+        en_list = [x[0] for x in items_by_date]
+        clustered_entries.update(en_list)
+        clusters_meta.append(
+            (
+                HypothesisCluster(
+                    cluster_id=unique_cid(f"PHANTOM_GOODS::{_slug(sup_label)}"),
+                    kind=ClusterKind.RAPID_PAID_INSIDER_SUPPLIER.value,
+                    title=f"Void-storm procurement supplier {sup_label!r} ({len(items)} entries, ${tot_d:,.2f})",
+                    score=round(max_s + 160.0, 2),
+                    entry_numbers=tuple(en_list),
+                    candidate_actor_ids=collect_actor_ids(items),
+                ),
+                _dedupe_preserve(sample_candidates)[:2],
+                "Mid-window AP goods vouchers to inspect PO requester, goods receipt stores log, and correspondence.",
             )
         )
 
@@ -740,10 +818,28 @@ def rollup_and_cluster(
         )
     ]
     if ec_items:
-        ec_items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        ec_items.sort(
+            key=lambda x: (
+                -int("B1_EXPENSE_CLAIMANT_SELF_APPROVED" in x[1].rule_codes),
+                -int("B2_OUTLIER_EXPENSE_CLAIMANT" in x[1].rule_codes),
+                -x[1].final_score,
+                -x[2].total_debit_cents,
+                x[0],
+            )
+        )
         tot_d = sum(x[2].total_debit_cents for x in ec_items) / 100.0
         max_s = max(x[1].final_score for x in ec_items)
         en_list = [x[0] for x in ec_items]
+        # Sample 1 decisive entry per distinct top claimant (captures both self-approving execs and receipt-inflating structurers).
+        ec_sample: list[str] = []
+        seen_claimants: set[str] = set()
+        for en, _, je in ec_items:
+            ckey = (je.preparer_id or je.extracted_emp_no or en).lower()
+            if ckey not in seen_claimants:
+                seen_claimants.add(ckey)
+                ec_sample.append(en)
+            if len(ec_sample) >= 3:
+                break
         clustered_entries.update(en_list)
         clusters_meta.append(
             (
@@ -751,12 +847,12 @@ def rollup_and_cluster(
                     cluster_id=unique_cid("EXPENSE_CLAIM_ABUSE"),
                     kind=ClusterKind.EXPENSE_REIMBURSEMENT_FRAUD.value,
                     title=f"Self-approved, split & outlier expense claims ({len(ec_items)} entries, ${tot_d:,.2f})",
-                    score=round(max_s + 35.0, 2),
+                    score=round(min(max_s, 140.0) + 115.0, 2),
                     entry_numbers=tuple(en_list),
                     candidate_actor_ids=collect_actor_ids(ec_items),
                 ),
-                en_list[:3],
-                "Top self-approved, split, and outlier expense claims to compare against original receipts.",
+                ec_sample or en_list[:3],
+                "Top self-approved and sub-threshold non-whole-dollar expense claims per distinct claimant to compare against original receipts.",
             )
         )
 
@@ -1030,7 +1126,7 @@ def rollup_and_cluster(
             )
 
     if "pbc_documents" in tables:
-        attribution.sync_pbc_attribution(conn, schema_name, config=config)
+        attribution.sync_pbc_attribution(conn, schema_name, config=config, only_unindexed=True)
         suspects = list_suspects(conn, schema_name, limit=max(len(suspects) + 100, 250))
 
     return suspects, clusters

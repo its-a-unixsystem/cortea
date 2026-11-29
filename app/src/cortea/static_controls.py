@@ -242,7 +242,21 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
     access = _compile_patterns(config["access_right_patterns"])
     functions = _compile_patterns(config["approval_function_patterns"])
     actors.has_access_matrix = bool(rights)
+    # Compute baseline actions granted to >= 80% of mapped roles (e.g. submitting own expense claims)
+    # so unmapped operational staff roles inherit universal employee actions instead of false-flagging.
+    baseline_access_actions: list[str] = []
+    if rights:
+        min_roles = max(1, int(len(rights) * 0.8))
+        for action, pattern in access.items():
+            if sum(1 for r_list in rights.values() if any(pattern.search(r) for r in r_list)) >= min_roles:
+                baseline_access_actions.append(action)
+
+    direct_mgr: dict[str, str | None] = {}
+    for person, _, _, _, _, _, manager in rows:
+        direct_mgr[_casefolded(person)] = actors.resolve(manager, None)
+
     for person, _, _, title, role, department, manager in rows:
+        pid_key = _casefolded(person)
         effective_role = role_overrides.get(_words(title))
         if effective_role is None:
             # A persisted fallback or previous override is not proof of a title mapping.
@@ -256,11 +270,32 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
         function = _words(f"{title} {department or ''} {effective_role}")
         own_function = _words(scope) == "own function"
         all_actions = _words(scope) in {"all", "all functions", "all transactions"}
+        role_rights = rights.get(effective_role, ())
+        if role_rights:
+            actor_access = [
+                action for action, pattern in access.items()
+                if any(pattern.search(right) for right in role_rights)
+            ]
+        elif not effective_role or (limit == 0 and not unlimited and _words(scope) == "none"):
+            actor_access = list(baseline_access_actions)
+        else:
+            actor_access = []
+        # Walk up to 4 levels of reporting hierarchy so skip-level/division directors can second-approve expenses.
+        ancestors: list[str] = []
+        cur_mgr = direct_mgr.get(pid_key)
+        seen_mgrs: set[str] = {pid_key}
+        for _ in range(4):
+            if not cur_mgr or cur_mgr in seen_mgrs:
+                break
+            ancestors.append(cur_mgr)
+            seen_mgrs.add(cur_mgr)
+            cur_mgr = direct_mgr.get(cur_mgr)
         actors.policies.append({
-            "person_id": _casefolded(person),
+            "person_id": pid_key,
             "role_code": effective_role or "unmapped staff",
             "department": _words(department),
-            "manager_id": actors.resolve(manager, None),
+            "manager_id": direct_mgr.get(pid_key),
+            "manager_chain": ancestors,
             "approval_limit": limit,
             "unlimited": unlimited,
             "all_actions": all_actions,
@@ -269,10 +304,7 @@ def _actor_policies(conn: psycopg.Connection[Any], config: dict[str, Any]) -> _A
                 [action for action, pattern in functions.items() if pattern.search(function)]
                 if own_function else _scope(scope, scopes)
             ),
-            "access_actions": [
-                action for action, pattern in access.items()
-                if any(pattern.search(right) for right in rights.get(effective_role, ()))
-            ],
+            "access_actions": actor_access,
         })
     return actors
 
@@ -315,9 +347,9 @@ def _payment_accounts(
 _GOVERNANCE_SQL = r"""
 WITH policies AS MATERIALIZED (
     SELECT * FROM jsonb_to_recordset(%(policies)s::jsonb) AS p(
-        person_id text, role_code text, department text, manager_id text, approval_limit bigint,
-        unlimited boolean, all_actions boolean, own_function boolean, scope_actions text[],
-        access_actions text[]
+        person_id text, role_code text, department text, manager_id text, manager_chain text[],
+        approval_limit bigint, unlimited boolean, all_actions boolean, own_function boolean,
+        scope_actions text[], access_actions text[]
     )
 ), grant_sets AS MATERIALIZED (
     SELECT g.delegate_id,
@@ -397,6 +429,7 @@ WITH policies AS MATERIALIZED (
 ), direct AS (
     SELECT e.*, p.role_code AS preparer_role, a.role_code AS approver_role,
            p.department AS prep_department, p.manager_id AS prep_manager,
+           coalesce(p.manager_chain, ARRAY[]::text[]) AS prep_manager_chain,
            CASE WHEN %(has_access_matrix)s AND p.person_id IS NOT NULL
                      AND access.action = ANY(%(covered_access)s::text[])
                      AND NOT (access.action = ANY(p.access_actions))
@@ -405,8 +438,9 @@ WITH policies AS MATERIALIZED (
             OR coalesce(a.approval_limit > 0 AND e.amount <= a.approval_limit, false)) AS amount_ok,
            coalesce(a.all_actions OR e.action = ANY(a.scope_actions)
              OR (a.own_function AND e.action IN ('expense_claim', 'unclassified')
-                 AND (a.person_id = p.manager_id OR
-                      (a.department <> '' AND a.department = p.department))), false) AS scope_ok
+                 AND (a.person_id = p.manager_id
+                      OR a.person_id = ANY(coalesce(p.manager_chain, ARRAY[]::text[]))
+                      OR (a.department <> '' AND a.department = p.department))), false) AS scope_ok
     FROM classified e
     LEFT JOIN policies p ON p.person_id = e.preparer_id
     LEFT JOIN policies a ON a.person_id = e.approver_id
@@ -445,9 +479,10 @@ WITH policies AS MATERIALIZED (
                    (g.all_actions OR e.action = ANY(g.scope_actions)) AS scope_matches,
                    coalesce(g.grantor_all_actions OR e.action = ANY(g.grantor_scope_actions)
                        OR (g.grantor_own_function AND e.action IN ('expense_claim', 'unclassified')
-                           AND (g.grantor_id = e.prep_manager OR
-                                (g.grantor_department <> ''
-                                 AND g.grantor_department = e.prep_department))), false)
+                           AND (g.grantor_id = e.prep_manager
+                                OR g.grantor_id = ANY(e.prep_manager_chain)
+                                OR (g.grantor_department <> ''
+                                    AND g.grantor_department = e.prep_department))), false)
                        AS grantor_scope,
                    (coalesce(g.unlimited, false) OR
                     coalesce(g.approval_limit > 0 AND e.amount <= g.approval_limit, false))
