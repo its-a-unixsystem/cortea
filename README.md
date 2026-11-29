@@ -12,15 +12,15 @@
 
 ---
 
-**Cortea** is an agent-driven forensic audit system built for **Big Berlin Hack 2026 — Audit Clue ("Who Cooked the Books?")**. It loads a company's entire General Ledger and Company Records into PostgreSQL, runs deterministic and live-discovered forensic rules at **zero metered cost**, requests only the few transaction documents needed to prove culpability, and systematically clears innocent clerks before any accusation is submitted.
+**Cortea** is an agent-driven forensic audit system built for **Big Berlin Hack 2026 — Audit Clue ("Who Cooked the Books?")**. It loads a company's entire General Ledger and Company Records into a database on ClickHouse, runs deterministic and live-discovered forensic rules at **zero metered cost**, requests only the few transaction documents needed to prove culpability, and systematically clears innocent clerks before any accusation is submitted.
 
 > **Core principle: No proof, no accusation.**  
-> Every dataset is isolated in its own PostgreSQL schema, every metered document fetch is cached locally so you never pay twice, and every accusation must pass three automated safety gates before leaving your machine.
+> Every dataset is isolated in its own schema in the database on ClickHouse, every metered document fetch is cached locally so you never pay twice, and every accusation must pass three automated safety gates before leaving your machine.
 
 ### What's Inside
 
-- **Investigation CLI Engine (`app/`):** Pure-Python + PostgreSQL forensic engine (`cortea`) that handles schema-adaptive ingestion, 3-bucket risk scoring, Preparer-Trap protection, Hypothesis Clustering, deduplicated PBC document caching, and 3-gate Case Dossiers.
-- **Discovery Agent Workflow:** Inspects unfamiliar company schemas and prose policies (`schema`, `docs`, `query`) and registers live SQL **Dynamic Rules** and parameter overrides in PostgreSQL — **zero Python code changes** needed when moving from `practice` to an unseen `final` company.
+- **Investigation CLI Engine (`app/`):** Pure-Python forensic engine (`cortea`) backed by a database on ClickHouse that handles schema-adaptive ingestion, 3-bucket risk scoring, Preparer-Trap protection, Hypothesis Clustering, deduplicated PBC document caching, and 3-gate Case Dossiers.
+- **Discovery Agent Workflow:** Inspects unfamiliar company schemas and prose policies (`schema`, `docs`, `query`) and registers live SQL **Dynamic Rules** and parameter overrides in the database on ClickHouse — **zero Python code changes** needed when moving from `practice` to an unseen `final` company.
 - **Interactive Auditor Chat App (`agents/chat/`):** Calm forensic workbench built with Streamlit, Gemini, and optional Gradium voice I/O that drives the `cortea` CLI under the hood and always asks for confirmation before spending metered units or filing an accusation.
 
 ---
@@ -31,7 +31,7 @@
 
 - **Python 3.12+**
 - **[`uv`](https://docs.astral.sh/uv/)** (manages the `app/` CLI environment cleanly)
-- **PostgreSQL 14+** running locally or accessible via `DATABASE_URL`
+- A **database on ClickHouse** (running locally or on ClickHouse Cloud)
 - Optional: An **Audit Clue API token** (for live PBC fetches/accusations), a **Gemini API key** (for the Chat App), and a **Gradium API key** (for voice input/output)
 
 ### Step 1 — Clone the Repository
@@ -43,7 +43,7 @@ cd cortea
 
 ### Step 2 — Configure Environment Variables
 
-Copy the example environment file and fill in your PostgreSQL connection and API keys (never commit `.env`):
+Copy the example environment file and fill in your database on ClickHouse connection and API keys (never commit `.env`):
 
 ```bash
 cp .env.example .env
@@ -57,13 +57,13 @@ CORTEA_TOKEN=
 CORTEA_BASE_URL=https://audit-clue.exe.xyz
 DATASET=practice
 
-# PostgreSQL (set DATABASE_URL or individual PG* variables)
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
-# PGHOST=localhost
-# PGPORT=5432
-# PGUSER=postgres
-# PGPASSWORD=
-# PGDATABASE=postgres
+# Database on ClickHouse (ClickHouse Cloud or local Docker)
+CLICKHOUSE_HOST=
+CLICKHOUSE_PORT=8443
+CLICKHOUSE_USER=default
+CLICKHOUSE_PASSWORD=
+CLICKHOUSE_DB=cortea
+CLICKHOUSE_SECURE=true
 
 # Optional: Chat App (agents/chat/)
 GEMINI_API_KEY=
@@ -118,7 +118,7 @@ You can operate Cortea either through the **Interactive Chat Workbench** (best f
 
 ### Option A — Interactive Auditor Chat App
 
-1. **Ingest the dataset once** so PostgreSQL is populated:
+1. **Ingest the dataset once** so the database on ClickHouse is populated:
    ```bash
    uv run --project app cortea --dataset practice --ingest --json
    ```
@@ -141,7 +141,7 @@ You can operate Cortea either through the **Interactive Chat Workbench** (best f
 Every investigation follows **4 stages** (`0` Metered Units spent until Stage 4):
 
 #### 1. Ingest & Sanity Check (`0` units)
-Load the ledger and all Company Records (CSVs, HTML, PDFs including layout tables, text/JSON, images, and binaries) into an isolated PostgreSQL schema and check double-entry integrity:
+Load the ledger and all Company Records (CSVs, HTML, PDFs including layout tables, text/JSON, images, and binaries) into an isolated schema in the database on ClickHouse and check double-entry integrity:
 
 ```bash
 uv run --project app cortea --dataset practice --ingest --json
@@ -289,10 +289,10 @@ If any check fails, Cortea stops the accusation on your computer. **No proof, no
 
 ```text
 cortea/
-├── app/                     # Pure-Python PostgreSQL investigation CLI engine (`cortea`)
+├── app/                     # Pure-Python investigation CLI engine (`cortea`) on ClickHouse
 │   ├── src/cortea/          # Stages 1–4 engine, scoring, clustering, PBC vault, dossiers, accusations
 │   ├── tests/               # pytest integration & unit test suite
-│   └── README.md            # Internal engine notes & PostgreSQL schema summary
+│   └── README.md            # Internal engine notes & database schema summary
 ├── agents/
 │   └── chat/                # Streamlit + Gemini + Gradium voice auditor workbench
 ├── core/                    # Root .env configuration checker (`python -m core.config`)
@@ -310,5 +310,5 @@ cortea/
 
 - **[CLI Command Reference (`docs/cli-reference.md`)](docs/cli-reference.md)** — Every `cortea` command, subcommand, flag, and JSON contract.
 - **[Domain Glossary (`GLOSSARY.md`)](GLOSSARY.md)** — Canonical definitions for *Preparer Trap*, *Declared Look-Alike*, *Metered Unit*, *Case Dossier*, and more.
-- **[Engine Notes (`app/README.md`)](app/README.md)** — PostgreSQL table layout, reconciliation semantics, and vault behavior.
+- **[Engine Notes (`app/README.md`)](app/README.md)** — Database table layout on ClickHouse, reconciliation semantics, and vault behavior.
 - **[Chat App Guide (`agents/chat/README.md`)](agents/chat/README.md)** — Running and configuring the Streamlit + Gemini + Gradium workbench.
