@@ -3,18 +3,28 @@
 from __future__ import annotations
 
 import copy
+import fcntl
 import gzip
 import hashlib
+import io
+import json
 import math
+import mimetypes
+import os
 import re
 import threading
+import zipfile
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Protocol, runtime_checkable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
 
 import httpx
+
+if TYPE_CHECKING:
+    from cortea.config import AppConfig
 
 _ACCUSATION_REQUIRED_FIELDS = frozenset({"name", "transaction_ids", "document_ids", "reasoning"})
 _ACCUSATION_FIELDS = _ACCUSATION_REQUIRED_FIELDS | {"employee_id"}
@@ -185,6 +195,8 @@ class HttpAuditClueAdapter:
         self._bearer_token = bearer_token
         self._transport = transport
         self._timeout = timeout
+        self._client: httpx.Client | None = None
+        self._client_lock = threading.Lock()
 
     def _headers(self) -> dict[str, str]:
         headers: dict[str, str] = {}
@@ -203,15 +215,35 @@ class HttpAuditClueAdapter:
                 f"Refusing redirect to unapproved origin/scheme: {self._redact(str(request.url))}"
             )
 
+    def _get_client(self) -> httpx.Client:
+        if self._client is None:
+            with self._client_lock:
+                if self._client is None:
+                    self._client = httpx.Client(
+                        base_url=self.base_url,
+                        headers=self._headers(),
+                        transport=self._transport,
+                        timeout=self._timeout,
+                        follow_redirects=True,
+                        limits=httpx.Limits(max_connections=4, max_keepalive_connections=4),
+                        event_hooks={"request": [self._validate_request_origin]},
+                    )
+        return self._client
+
     def _make_client(self) -> httpx.Client:
-        return httpx.Client(
-            base_url=self.base_url,
-            headers=self._headers(),
-            transport=self._transport,
-            timeout=self._timeout,
-            follow_redirects=True,
-            event_hooks={"request": [self._validate_request_origin]},
-        )
+        return self._get_client()
+
+    def close(self) -> None:
+        with self._client_lock:
+            if self._client is not None:
+                self._client.close()
+                self._client = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
 
     def request_pbc(
         self,
@@ -227,12 +259,12 @@ class HttpAuditClueAdapter:
             )
         url_path = f"/api/{dataset}/pbc"
         try:
-            with self._make_client() as client:
-                response = client.post(
-                    url_path,
-                    json={"transaction_ids": entries},
-                    headers={"Idempotency-Key": idempotency_key},
-                )
+            client = self._get_client()
+            response = client.post(
+                url_path,
+                json={"transaction_ids": entries},
+                headers={"Idempotency-Key": idempotency_key},
+            )
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error requesting PBC for dataset {dataset!r}: {self._redact(str(exc))}"
@@ -285,8 +317,8 @@ class HttpAuditClueAdapter:
         safe_doc_id = _validate_document_id(document_id)
         url_path = f"/api/{dataset}/documents/{safe_doc_id}"
         try:
-            with self._make_client() as client:
-                response = client.get(url_path)
+            client = self._get_client()
+            response = client.get(url_path)
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error downloading PBC document {safe_doc_id!r} for dataset {dataset!r}: "
@@ -315,9 +347,9 @@ class HttpAuditClueAdapter:
         safe_artifact = _validate_dataset_artifact(artifact)
         url_path = f"/api/{dataset}/downloads/{_DATASET_DOWNLOAD_IDS[safe_artifact]}"
         try:
-            with self._make_client() as client:
-                response = client.get(url_path)
-                response.raise_for_status()
+            client = self._get_client()
+            response = client.get(url_path)
+            response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             detail = self._redact(exc.response.text).strip()[:300]
             raise RuntimeError(
@@ -350,8 +382,8 @@ class HttpAuditClueAdapter:
     def get_usage(self, dataset: str) -> Mapping[str, Any]:
         url_path = f"/api/{dataset}/usage"
         try:
-            with self._make_client() as client:
-                response = client.get(url_path)
+            client = self._get_client()
+            response = client.get(url_path)
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error fetching usage for dataset {dataset!r}: {self._redact(str(exc))}"
@@ -388,8 +420,8 @@ class HttpAuditClueAdapter:
     def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         url_path = f"/api/{dataset}/accuse"
         try:
-            with self._make_client() as client:
-                response = client.post(url_path, json=dict(payload))
+            client = self._get_client()
+            response = client.post(url_path, json=dict(payload))
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error submitting accusation for dataset {dataset!r}: "
@@ -428,8 +460,8 @@ class HttpAuditClueAdapter:
     def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
         url_path = f"/api/{dataset}/accuse"
         try:
-            with self._make_client() as client:
-                response = client.get(url_path)
+            client = self._get_client()
+            response = client.get(url_path)
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error listing accusations for dataset {dataset!r}: "
@@ -481,8 +513,8 @@ class HttpAuditClueAdapter:
         safe_id = validate_accusation_id(accusation_id)
         url_path = f"/api/{dataset}/accuse/{safe_id}"
         try:
-            with self._make_client() as client:
-                response = client.delete(url_path)
+            client = self._get_client()
+            response = client.delete(url_path)
         except httpx.HTTPError as exc:
             raise GatewayError(
                 f"HTTP error withdrawing accusation {safe_id!r} for dataset {dataset!r}: "
@@ -854,3 +886,456 @@ class FakeAuditClueAdapter:
             target["status"] = "withdrawn"
             self.accusation_withdrawals.append((dataset, safe_id))
             return {"withdrawn": True}
+
+
+class CassetteAuditClueGateway:
+    """Offline cassette replay gateway reading from local PostgreSQL master vault and files."""
+
+    pbc_batch_size = 1
+
+    def __init__(
+        self,
+        config: AppConfig,
+        *,
+        source_schema: str = "practice",
+        state_file: Path,
+        ground_truth_path: Path | None = None,
+        live_fallback: bool = True,
+        live_gateway: AuditClueGateway | None = None,
+    ) -> None:
+        self.config = config
+        self.source_schema = source_schema
+        self.state_file = Path(state_file).resolve()
+        self.ground_truth_path = Path(ground_truth_path).resolve() if ground_truth_path else None
+        self.live_fallback = live_fallback
+        self.live_gateway = live_gateway
+        self._lock = threading.Lock()
+
+    def _read_modify_write_state[T](self, modifier: Callable[[dict[str, Any]], T]) -> T:
+        with self._lock:
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.state_file, "a+", encoding="utf-8") as f:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+                try:
+                    f.seek(0)
+                    raw = f.read().strip()
+                    state: dict[str, Any] = {}
+                    if raw:
+                        try:
+                            state = json.loads(raw)
+                        except json.JSONDecodeError:
+                            state = {}
+                    state.setdefault("units_used", 0)
+                    state.setdefault("granted_doc_ids", [])
+                    state.setdefault("idempotency_responses", {})
+                    state.setdefault("accusations", [])
+                    state.setdefault("accusation_seq", 0)
+
+                    result = modifier(state)
+
+                    f.seek(0)
+                    f.truncate()
+                    json.dump(state, f, indent=2)
+                    f.flush()
+                    return result
+                finally:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+    def request_pbc(
+        self,
+        dataset: str,
+        entry_numbers: Sequence[str],
+        *,
+        idempotency_key: str,
+    ) -> Mapping[str, Any]:
+        entries = list(entry_numbers)
+
+        def _check_idempotent(state: dict[str, Any]) -> Mapping[str, Any] | None:
+            return state["idempotency_responses"].get(idempotency_key)
+
+        cached_resp = self._read_modify_write_state(_check_idempotent)
+        if cached_resp is not None:
+            return cached_resp
+
+        from psycopg import sql
+
+        from cortea import db, pbc
+
+        cached_entries_data: dict[str, tuple[str, list[str], dict[str, Any]]] = {}
+        with db.connect(self.config) as conn:
+            if db.schema_exists(conn, self.source_schema):
+                tables = db.existing_tables(conn, self.source_schema)
+                if "pbc_entry_cache" in tables:
+                    rows = conn.execute(
+                        sql.SQL(
+                            "SELECT entry_number, status, document_ids, response_json "
+                            "FROM {}.pbc_entry_cache WHERE entry_number = ANY(%s)"
+                        ).format(sql.Identifier(self.source_schema)),
+                        (entries,),
+                    ).fetchall()
+                    for r in rows:
+                        doc_ids = (
+                            r[2]
+                            if isinstance(r[2], list)
+                            else json.loads(r[2])
+                            if isinstance(r[2], str)
+                            else []
+                        )
+                        resp_json = (
+                            r[3]
+                            if isinstance(r[3], dict)
+                            else json.loads(r[3])
+                            if isinstance(r[3], str)
+                            else {}
+                        )
+                        cached_entries_data[r[0]] = (r[1], doc_ids, resp_json)
+
+        missing = [e for e in entries if e not in cached_entries_data]
+        if missing and self.live_fallback:
+            live_gw = self.live_gateway
+            if live_gw is None and self.config.bearer_token:
+                live_gw = HttpAuditClueAdapter(
+                    base_url=self.config.base_url,
+                    bearer_token=self.config.bearer_token,
+                )
+            if live_gw is not None:
+                with db.connect(self.config) as live_conn:
+                    pbc.execute_pbc_request(
+                        live_conn,
+                        schema_name=self.source_schema,
+                        entry_numbers=missing,
+                        dry_run=False,
+                        gateway=live_gw,
+                        vault_dir=self.config.vault_dir,
+                        config=self.config,
+                    )
+                with db.connect(self.config) as conn:
+                    rows = conn.execute(
+                        sql.SQL(
+                            "SELECT entry_number, status, document_ids, response_json "
+                            "FROM {}.pbc_entry_cache WHERE entry_number = ANY(%s)"
+                        ).format(sql.Identifier(self.source_schema)),
+                        (missing,),
+                    ).fetchall()
+                    for r in rows:
+                        doc_ids = (
+                            r[2]
+                            if isinstance(r[2], list)
+                            else json.loads(r[2])
+                            if isinstance(r[2], str)
+                            else []
+                        )
+                        resp_json = (
+                            r[3]
+                            if isinstance(r[3], dict)
+                            else json.loads(r[3])
+                            if isinstance(r[3], str)
+                            else {}
+                        )
+                        cached_entries_data[r[0]] = (r[1], doc_ids, resp_json)
+
+        total_docs = sum(len(cached_entries_data[e][1]) for e in entries if e in cached_entries_data)
+        if total_docs > 50:
+            raise PbcTooBroadError("PBC request batch is too broad (422 too_broad).")
+
+        all_doc_ids: list[str] = []
+        for e in entries:
+            if e in cached_entries_data:
+                all_doc_ids.extend(cached_entries_data[e][1])
+
+        doc_meta: dict[str, tuple[str, str]] = {}
+        if all_doc_ids:
+            with db.connect(self.config) as conn:
+                if db.schema_exists(conn, self.source_schema):
+                    tables = db.existing_tables(conn, self.source_schema)
+                    if "pbc_documents" in tables:
+                        rows = conn.execute(
+                            sql.SQL(
+                                "SELECT document_id, filename, content_type "
+                                "FROM {}.pbc_documents WHERE document_id = ANY(%s)"
+                            ).format(sql.Identifier(self.source_schema)),
+                            (all_doc_ids,),
+                        ).fetchall()
+                        for r in rows:
+                            doc_meta[r[0]] = (r[1], r[2])
+
+        def _build_doc_dict(doc_id: str) -> dict[str, str]:
+            fn, ct = doc_meta.get(doc_id, (f"{doc_id}.bin", "application/octet-stream"))
+            return {
+                "document_id": doc_id,
+                "filename": fn,
+                "content_type": ct,
+                "download_path": f"/api/{dataset}/documents/{doc_id}",
+            }
+
+        if len(entries) == 1:
+            e = entries[0]
+            if e in cached_entries_data:
+                _, doc_ids, resp_json = cached_entries_data[e]
+                docs = [_build_doc_dict(d) for d in doc_ids]
+                unavail = resp_json.get("unavailable", [])
+            else:
+                docs = []
+                unavail = []
+            response: dict[str, Any] = {
+                "status": "ready",
+                "resolved_scope": {"transaction_ids": entries},
+                "documents": docs,
+                "unavailable": unavail,
+            }
+        else:
+            batch_entries: list[dict[str, Any]] = []
+            for e in entries:
+                if e in cached_entries_data:
+                    status, doc_ids, resp_json = cached_entries_data[e]
+                    docs = [_build_doc_dict(d) for d in doc_ids]
+                    unavail = resp_json.get("unavailable", [])
+                else:
+                    status = "no_evidence"
+                    docs = []
+                    unavail = []
+                batch_entries.append({
+                    "entry_number": e,
+                    "status": status,
+                    "documents": docs,
+                    "unavailable": unavail,
+                })
+            response = {
+                "status": "ready",
+                "resolved_scope": {"transaction_ids": entries},
+                "entries": batch_entries,
+            }
+
+        def _persist_and_update(state: dict[str, Any]) -> Mapping[str, Any]:
+            state["units_used"] += len(entries)
+            for doc_id in all_doc_ids:
+                if doc_id not in state["granted_doc_ids"]:
+                    state["granted_doc_ids"].append(doc_id)
+            state["idempotency_responses"][idempotency_key] = response
+            return response
+
+        return self._read_modify_write_state(_persist_and_update)
+
+    def download_document(self, dataset: str, document_id: str) -> tuple[bytes, Mapping[str, str]]:
+        safe_doc_id = _validate_document_id(document_id)
+        from psycopg import sql
+
+        from cortea import db
+
+        with db.connect(self.config) as conn:
+            row = None
+            if db.schema_exists(conn, self.source_schema):
+                tables = db.existing_tables(conn, self.source_schema)
+                if "pbc_documents" in tables:
+                    row = conn.execute(
+                        sql.SQL(
+                            "SELECT local_path, sha256, content_type "
+                            "FROM {}.pbc_documents WHERE document_id = %s"
+                        ).format(sql.Identifier(self.source_schema)),
+                        (safe_doc_id,),
+                    ).fetchone()
+
+        if row is not None:
+            local_path_str, sha256, content_type = row
+            p = Path(local_path_str)
+            if p.is_file():
+                content = p.read_bytes()
+                return content, {"X-Content-SHA256": sha256, "Content-Type": content_type}
+
+        vault_source = self.config.vault_dir.resolve() / self.source_schema
+        if vault_source.is_dir():
+            id_digest = hashlib.sha256(safe_doc_id.encode()).hexdigest()
+            for cand in vault_source.glob(f"{id_digest}_*"):
+                if cand.is_file() and not cand.name.endswith(".sha256"):
+                    content = cand.read_bytes()
+                    sha256 = hashlib.sha256(content).hexdigest()
+                    ct = mimetypes.guess_type(cand.name)[0] or "application/octet-stream"
+                    return content, {"X-Content-SHA256": sha256, "Content-Type": ct}
+
+        if self.live_gateway is not None:
+            return self.live_gateway.download_document(dataset, safe_doc_id)
+        if self.config.bearer_token:
+            live_gw = HttpAuditClueAdapter(
+                base_url=self.config.base_url,
+                bearer_token=self.config.bearer_token,
+            )
+            return live_gw.download_document(dataset, safe_doc_id)
+
+        raise GatewayError(f"PBC document {safe_doc_id!r} not found on disk or master vault.")
+
+    def download_dataset_archive(self, dataset: str, artifact: str) -> bytes:
+        safe_artifact = _validate_dataset_artifact(artifact)
+        if safe_artifact == "ledger.csv" and self.config.ledger_path and self.config.ledger_path.is_file():
+            return self.config.ledger_path.read_bytes()
+        if safe_artifact == "records.zip" and self.config.records_dir and self.config.records_dir.is_dir():
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for root, _, files in os.walk(self.config.records_dir):
+                    for file in files:
+                        full = Path(root) / file
+                        rel = full.relative_to(self.config.records_dir)
+                        zf.write(full, str(rel))
+            return buf.getvalue()
+        if self.live_gateway is not None:
+            return self.live_gateway.download_dataset_archive(dataset, safe_artifact)
+        if self.config.bearer_token:
+            live_gw = HttpAuditClueAdapter(
+                base_url=self.config.base_url,
+                bearer_token=self.config.bearer_token,
+            )
+            return live_gw.download_dataset_archive(dataset, safe_artifact)
+        raise GatewayError(f"Dataset artifact {safe_artifact!r} not available.")
+
+    def get_usage(self, dataset: str) -> Mapping[str, Any]:
+        state = self._read_modify_write_state(lambda s: s)
+        u = state["units_used"]
+        return {"metered_units": u, "units_used": u}
+
+    def submit_accusation(self, dataset: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        extra_keys = set(payload.keys()) - _ACCUSATION_FIELDS
+        if extra_keys:
+            raise GatewayError(f"Unexpected fields in accusation payload: {sorted(extra_keys)}", status_code=422)
+        missing_keys = _ACCUSATION_REQUIRED_FIELDS - set(payload.keys())
+        if missing_keys:
+            raise GatewayError(f"Missing required fields in accusation payload: {sorted(missing_keys)}", status_code=422)
+
+        name = str(payload["name"]).strip()
+        if not (2 <= len(name) <= 120):
+            raise GatewayError("name must be between 2 and 120 characters.", status_code=422)
+
+        raw_tx_ids = payload["transaction_ids"]
+        if not isinstance(raw_tx_ids, (list, tuple)) or not (1 <= len(raw_tx_ids) <= 100):
+            raise GatewayError("transaction_ids must be a list containing between 1 and 100 entries.", status_code=422)
+        tx_ids = [str(t).strip() for t in raw_tx_ids if str(t).strip()]
+        if not (1 <= len(tx_ids) <= 100):
+            raise GatewayError("transaction_ids must contain between 1 and 100 non-empty entries.", status_code=422)
+
+        raw_doc_ids = payload["document_ids"]
+        if not isinstance(raw_doc_ids, (list, tuple)) or not (1 <= len(raw_doc_ids) <= 20):
+            raise GatewayError("document_ids must be a list containing between 1 and 20 documents.", status_code=422)
+        doc_ids = [str(d).strip() for d in raw_doc_ids if str(d).strip()]
+        if not (1 <= len(doc_ids) <= 20):
+            raise GatewayError("document_ids must contain between 1 and 20 non-empty documents.", status_code=422)
+
+        reasoning = str(payload["reasoning"]).strip()
+        if not (50 <= len(reasoning) <= 4000):
+            raise GatewayError("reasoning must be between 50 and 4000 characters.", status_code=422)
+
+        employee_id = str(payload.get("employee_id") or "").strip()
+
+        def _handle_submission(state: dict[str, Any]) -> Mapping[str, Any]:
+            granted = set(state["granted_doc_ids"])
+            for d in doc_ids:
+                if d not in granted:
+                    raise GatewayError(f"Document ID {d!r} was not granted via PBC.", status_code=422)
+
+            for existing in state["accusations"]:
+                if existing.get("withdrawn"):
+                    continue
+                same_emp = bool(employee_id and existing.get("employee_id") == employee_id)
+                same_name = bool(name and existing.get("name") == name)
+                same_txs = sorted(existing.get("transaction_ids", [])) == sorted(tx_ids)
+                if (same_emp or same_name) and same_txs:
+                    return copy.deepcopy(existing)
+
+            correct = False
+            entries_matched = 0
+            matched_culprit_key: str | None = None
+            total_culprits = 6
+
+            if self.ground_truth_path and self.ground_truth_path.is_file():
+                gt = json.loads(self.ground_truth_path.read_text("utf-8"))
+                culprits = gt if isinstance(gt, list) else gt.get("culprits", [])
+                total_culprits = len(culprits)
+                for c in culprits:
+                    emp_match = bool(employee_id and (
+                        (c.get("employee_no") and employee_id.lower() == str(c["employee_no"]).lower())
+                        or (c.get("person_id") and employee_id.lower() == str(c["person_id"]).lower())
+                    ))
+                    name_match = bool(name and c.get("name") and name.lower() == str(c["name"]).lower())
+                    if emp_match or name_match:
+                        c_txs = set(c.get("transaction_ids") or [])
+                        if not c_txs or bool(set(tx_ids) & c_txs):
+                            correct = True
+                            entries_matched = len(set(tx_ids) & c_txs) if c_txs else len(tx_ids)
+                            matched_culprit_key = str(c.get("person_id") or c.get("employee_no") or c.get("name"))
+                            break
+            elif self.live_gateway is not None:
+                return self.live_gateway.submit_accusation(dataset, payload)
+            else:
+                correct = True
+                entries_matched = len(tx_ids)
+                matched_culprit_key = employee_id or name
+
+            all_matched_keys: set[str] = set()
+            wrong_count = 0
+            for a in state["accusations"]:
+                if a.get("withdrawn"):
+                    continue
+                if a.get("correct"):
+                    ckey = a.get("culprit_key")
+                    if ckey:
+                        all_matched_keys.add(ckey)
+                else:
+                    wrong_count += 1
+
+            if correct and matched_culprit_key:
+                all_matched_keys.add(matched_culprit_key)
+            elif not correct:
+                wrong_count += 1
+
+            found_count = len(all_matched_keys)
+
+            state["accusation_seq"] += 1
+            acc_id = f"acc-{state['accusation_seq']:04d}"
+            record: dict[str, Any] = {
+                "accusation_id": acc_id,
+                "id": acc_id,
+                "dataset": dataset,
+                "mode": "practice",
+                "name": name,
+                "employee_id": employee_id,
+                "transaction_ids": tx_ids,
+                "document_ids": doc_ids,
+                "reasoning": reasoning,
+                "status": "correct" if correct else "incorrect",
+                "correct": correct,
+                "entries_matched": entries_matched,
+                "entries_cited": len(tx_ids),
+                "found": found_count,
+                "culprits": total_culprits,
+                "wrong": wrong_count,
+                "submitted_at": datetime.now(UTC).isoformat(),
+                "withdrawn": False,
+                "culprit_key": matched_culprit_key,
+            }
+            state["accusations"].append(record)
+            return copy.deepcopy(record)
+
+        return self._read_modify_write_state(_handle_submission)
+
+    def list_accusations(self, dataset: str) -> Sequence[Mapping[str, Any]]:
+        state = self._read_modify_write_state(lambda s: s)
+        return [copy.deepcopy(a) for a in state["accusations"] if not a.get("withdrawn")]
+
+    def withdraw_accusation(self, dataset: str, accusation_id: str) -> Mapping[str, Any]:
+        safe_id = validate_accusation_id(accusation_id)
+
+        def _withdraw(state: dict[str, Any]) -> Mapping[str, Any]:
+            target = next(
+                (
+                    a
+                    for a in state["accusations"]
+                    if a.get("accusation_id") == safe_id or a.get("id") == safe_id
+                ),
+                None,
+            )
+            if target is None:
+                raise GatewayError(f"Accusation {safe_id!r} not found.", status_code=404)
+            if target.get("withdrawn") or target.get("status") == "withdrawn":
+                raise GatewayError(f"Accusation {safe_id!r} is already withdrawn.", status_code=409)
+            target["withdrawn"] = True
+            target["status"] = "withdrawn"
+            return {"status": "withdrawn", "id": safe_id, "accusation_id": safe_id, "withdrawn": True}
+
+        return self._read_modify_write_state(_withdraw)
