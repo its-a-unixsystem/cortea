@@ -77,19 +77,29 @@ def agent_step(step, show_preview: bool = False) -> None:
         st.dataframe(step.preview, hide_index=True, width="stretch")
 
 
-def confirm_dialog(title: str, body: str, cost_units: int, on_confirm: Callable[[], None]) -> None:
-    """Confirmation for metered or irreversible actions. States the cost before acting."""
+def confirm_dialog(title: str, body: str, cost_units: int, on_confirm: Callable[[], None],
+                   warning: str = "", details: str = "") -> None:
+    """Confirmation for metered or irreversible actions. States the cost (and any warning)
+    before acting, and shows a spinner while the action runs so it is clicked only once."""
 
     @st.dialog(title)
     def _dialog():
         st.markdown(body)
+        if details:
+            with st.expander("Exact command"):
+                st.code(details, language="bash", wrap_lines=True)
         if cost_units:
             status_badge("metered", f"Costs {cost_units} metered unit{'s' if cost_units != 1 else ''}")
+        elif title == "Request PBC documents":
+            status_badge("ok", "Free: already cached, no new metered units")
+        if warning:
+            st.warning(warning, icon=icon("warning"))
         left, right = st.columns(2)
         if left.button("Cancel", width="stretch"):
             st.rerun()
         if right.button("Confirm", type="primary", width="stretch", icon=icon("ok")):
-            on_confirm()
+            with st.spinner("Working… this can take a few seconds"):
+                on_confirm()
             st.rerun()
 
     _dialog()

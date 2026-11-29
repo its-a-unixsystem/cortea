@@ -183,6 +183,8 @@ class EngineCli:
         sub = args[0] if args else ""
         if any(a.split("=")[0] in _RESERVED_FLAGS for a in args):
             return "refuse"
+        if "--help" in args or "-h" in args:  # reading a command's usage is always safe
+            return "read"
         if sub in cls.DISCOVERY_ONLY.get(command, ()):
             return "refuse"
         if command in cls.READ_ONLY or sub in cls.READ_ONLY_SUB.get(command, ()):
@@ -250,6 +252,7 @@ class EngineBackend:
 
     def __init__(self):
         self.cli = EngineCli()
+        self.loaded = True  # set by status(): False while the dataset has no ledger yet
 
     def _data(self, args: list[str], timeout: int = 120):
         out = self.cli.run(args, timeout=timeout)
@@ -260,13 +263,14 @@ class EngineBackend:
 
     def status(self) -> tuple[bool, str]:
         try:
-            self._data(["status"], timeout=60)
+            data = self._data(["status"], timeout=60) or {}
+            self.loaded = bool(data.get("schema_exists")) and bool(data.get("journal_entries_count"))
             return True, f"Investigation engine · PostgreSQL · dataset {self.cli.dataset}"
         except EngineError as exc:
             return False, f"Engine not ready: {str(exc)[:200]}"
 
     def _tables(self, table: str | None = None) -> list[dict]:
-        return self._data(["schema", table] if table else ["schema"]) or []
+        return self._data(["schema", "--table", table] if table else ["schema"]) or []
 
     def list_tables(self) -> pd.DataFrame:
         rows = [{"table": t["table_name"], "rows": t.get("row_count", 0), "kind": t.get("kind", "")}
@@ -303,7 +307,55 @@ class EngineBackend:
         if not out.get("ok"):
             err = out.get("error") or {}
             return f"Loading failed: {err.get('message', 'engine error')}"
-        return "Loaded into the investigation engine: " + json.dumps(out.get("data"), default=str)[:3000]
+        return describe_ingest(out.get("data") or {})
+
+
+def describe_ingest(data: dict) -> str:
+    """A short, readable summary of `cortea ingest` (not the raw JSON)."""
+    tables = data.get("dynamic_tables_created") or []
+    sanity = ("all sanity checks passed" if data.get("sanity_passed")
+              else "some sanity checks need a look (ask: *run the sanity checks*)")
+    return "\n".join([
+        f"**Loaded into the investigation engine** (dataset `{data.get('dataset', '?')}`)",
+        "",
+        f"- {data.get('journal_entries_loaded', 0):,} journal entries "
+        f"({data.get('journal_lines_loaded', 0):,} lines)",
+        f"- {data.get('records_loaded', 0):,} company records in {len(tables)} tables",
+        f"- {data.get('company_documents_loaded', 0):,} company documents",
+        f"- {sanity}",
+    ])
+
+
+def describe_result(command: str, args: list[str], out: dict) -> tuple[bool, str]:
+    """(ok, readable markdown) for a command the auditor confirmed."""
+    label = f"`{command} {' '.join(args[:2])}`"
+    if not out.get("ok"):
+        err = out.get("error") or {}
+        return False, f"{label} failed: {err.get('message', 'engine error')}"
+    data = out.get("data") or {}
+    if command == "pbc":
+        docs = data.get("documents") or []
+        lines = [f"**Received {len(docs)} document{'s' if len(docs) != 1 else ''}** for "
+                 f"{', '.join(data.get('requested_entries') or args)} · "
+                 f"{data.get('net_new_units', 0)} new metered unit(s)"]
+        lines += [f"- {d.get('filename', '?')} (`{d.get('document_id', '?')}`)" for d in docs]
+        return True, "\n".join(lines)
+    if command == "accuse" and args[:1] == ["submit"]:
+        meta = data.get("metadata") or {}
+        verdict = {True: "**Correct.**", False: "**Not correct.**"}.get(
+            meta.get("correct"), "**Recorded** (the result is known after the event).")
+        found = f" Found {meta['found']} of {meta['culprits']}." if "found" in meta else ""
+        wrong = f" Wrong so far: {meta['wrong']}." if "wrong" in meta else ""
+        head = f"Accusation against **{data.get('actor_name', '?')}** submitted. {verdict}{found}{wrong}"
+        return True, (head + "\n\n" + str(meta.get("message", ""))).strip()
+    if command == "dossier":
+        tier = str(data.get("confidence_tier", "")).replace("_", " ").title()
+        gates = ("active proof: " + ("yes" if data.get("gate_active_proof") else "no") +
+                 " · innocent explanations checked: " + ("yes" if data.get("gate_exoneration_checked") else "no"))
+        return True, (f"Case file **{data.get('slug', '?')}** ({data.get('actor_name', '')}) updated: "
+                      f"{tier} · {gates} · {len(data.get('entry_numbers') or [])} entries, "
+                      f"{len(data.get('document_ids') or [])} documents")
+    return True, f"{label} done."
 
 
 def _records_dir(folder: Path) -> Path | None:
