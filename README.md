@@ -79,6 +79,10 @@ uv run --project app pytest          # run app/ tests
 python -m pip install -r requirements.txt   # optional: root agents/ dependencies
 python -m core.config                       # check root .env keys (redacted)
 
+# Chat app on http://localhost:8501 (with uv, no manual venv needed):
+uv run --python 3.12 --with-requirements agents/chat/requirements.txt python agents/chat/run.py
+
+# Or with pip:
 python -m pip install -r agents/chat/requirements.txt
 python agents/chat/run.py                   # chat app on http://localhost:8501
 ```

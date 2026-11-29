@@ -12,8 +12,13 @@ Design rules: [DESIGN.md](DESIGN.md) (colours, IBM Plex fonts, Material Symbols 
 ```bash
 uv sync --project app                               # the investigation engine
 uv run --project app cortea --dataset practice --ingest --json   # load data once (needs PostgreSQL)
-pip install -r agents/chat/requirements.txt         # the chat app (Python 3.12+)
-python agents/chat/run.py                           # opens http://localhost:8501
+
+# Start the chat app with uv (opens http://localhost:8501; pass extra Streamlit flags at the end):
+uv run --python 3.12 --with-requirements agents/chat/requirements.txt python agents/chat/run.py
+
+# Or with pip (Python 3.12+):
+pip install -r agents/chat/requirements.txt
+python agents/chat/run.py
 ```
 
 ## How it uses the engine
