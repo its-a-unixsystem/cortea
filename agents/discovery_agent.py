@@ -71,9 +71,9 @@ class DiscoveryConfig:
     """Configuration options for Stage 3 Discovery."""
 
     map_model: str = "gemini-4-hydrogen"
-    synth_model: str = "gemini-4-neon"
+    synth_model: str = "gemini-4-hydrogen"
     max_workers: int = 6
-    max_tool_turns: int = 8
+    max_tool_turns: int = 6
     max_rule_hit_ratio: float = 0.05
     max_rule_rows: int = 250
 

@@ -34,7 +34,7 @@ class RunnerConfig:
     dataset: str = "practice"
     env_file: Path | None = None
     max_units: int | None = None
-    workers: int = 6
+    workers: int = 12
     skip_discovery: bool = False
     allow_tier2: bool = True
     max_tier2: int = 4
@@ -178,7 +178,7 @@ def run_pipeline(
     stratified_pairs.sort(key=lambda item: (item[0], item[1]))
 
     target_hint = 6 if ("practice" in cfg.dataset or cfg.dataset.startswith("bench_")) else 20
-    max_wave1 = max(22, target_hint * 3)
+    max_wave1 = max(16, target_hint * 2 + 4)
     prioritized_clusters = [item[2] for item in stratified_pairs[:max_wave1]]
 
     outcomes: list[ClusterOutcome] = []
@@ -260,6 +260,7 @@ def run_pipeline(
                 if sr.get("actor_id") and sr.get("sample_entries"):
                     suspect_samples_map[str(sr["actor_id"])] = list(sr["sample_entries"])
 
+            wave2_clusters: list[dict[str, Any]] = []
             for s in suspects:
                 aid = str(s.get("actor_id") or "")
                 aname = str(s.get("name") or "")
@@ -273,25 +274,46 @@ def run_pipeline(
                 s_score = float(s.get("score") or 0.0)
                 if s_score < 45.0:
                     continue
-
-                synth_cluster = {
+                wave2_clusters.append({
                     "cluster_id": aid,
                     "score": s_score,
                     "buckets_hit": s.get("buckets_hit", ["B2_CONCEALMENT"]),
                     "actor_id": aid,
                     "sample_entries": suspect_samples_map.get(aid, []),
-                }
-                res = investigate_cluster(
-                    synth_cluster,
-                    cli,
-                    llm,
-                    budget,
-                    inv_cfg,
-                    export_dir=export_dataset_dir,
-                )
-                outcomes.append(res)
-                if budget.remaining_units <= 0:
+                })
+                if len(wave2_clusters) >= 10:
                     break
+
+            if wave2_clusters:
+                with ThreadPoolExecutor(max_workers=min(batch_size, len(wave2_clusters))) as pool:
+                    f_to_c = {
+                        pool.submit(
+                            investigate_cluster,
+                            sc,
+                            cli,
+                            llm,
+                            budget,
+                            inv_cfg,
+                            export_dir=export_dataset_dir,
+                        ): sc
+                        for sc in wave2_clusters
+                    }
+                    for f in as_completed(f_to_c):
+                        try:
+                            res = f.result()
+                            outcomes.append(res)
+                            logger.info(
+                                "[Wave2 %s] outcome=%s culprit=%s tier=%s units=%d",
+                                res.cluster_id,
+                                res.outcome,
+                                res.culprit_name or res.culprit_id or "-",
+                                res.confidence_tier or "-",
+                                res.units_spent,
+                            )
+                        except (CorteaCliError, OSError, ValueError, RuntimeError) as exc:
+                            cid = f_to_c[f].get("cluster_id", "unknown")
+                            logger.error("Wave 2 suspect %s raised exception: %s", cid, exc)
+                            outcomes.append(ClusterOutcome(cluster_id=cid, outcome="error", details=str(exc)))
         except (CorteaCliError, OSError, ValueError) as exc:
             logger.warning("Wave 2 suspect sweep failed: %s", exc)
 
