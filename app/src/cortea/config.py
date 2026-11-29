@@ -27,6 +27,7 @@ class AppConfig:
     base_url: str = "https://audit-clue.exe.xyz"
     gemini_api_key: str | None = field(default=None, repr=False)
     gemini_model: str = "gemini-4-hydrogen"
+    ocr_gemini_model: str = "gemini-4-hydrogen"
     vault_dir: Path = Path("data/documents")
     ledger_path: Path | None = None
     records_dir: Path | None = None
@@ -106,6 +107,7 @@ def load_config(env_file: Path | None = None, *, dataset: str | None = None) -> 
         base_url=base_url,
         gemini_api_key=_get("GEMINI_API_KEY"),
         gemini_model=_get("GEMINI_MODEL") or "gemini-4-hydrogen",
+        ocr_gemini_model=_get("OCR_GEMINI_MODEL") or "gemini-4-hydrogen",
         vault_dir=vault_dir,
         ledger_path=ledger_path,
         records_dir=records_dir,

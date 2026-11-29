@@ -7,6 +7,7 @@ import hashlib
 import json
 import mimetypes
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from bs4 import BeautifulSoup
 from psycopg import sql
 
 from cortea import db, ledger
+from cortea.adapters.ocr import OcrAdapter, detect_pdf_ocr_pages, slice_pdf_pages
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -573,7 +575,31 @@ def extract_layout_tables(page_texts: list[str]) -> list[list[dict[str, str]]]:
     return [rows for _, rows in tables if rows]
 
 
-def extract_pdf_document(path: Path, *, fallback_title: str = "") -> dict[str, Any]:
+def _normalize_tables_for_records(tables: Sequence[Any]) -> list[list[dict[str, str]]]:
+    norm: list[list[dict[str, str]]] = []
+    for tbl in tables:
+        if isinstance(tbl, dict) and "rows" in tbl:
+            rows = tbl["rows"]
+            if isinstance(rows, list):
+                if rows and isinstance(rows[0], dict):
+                    norm.append([{str(k): str(v) for k, v in r.items()} for r in rows if isinstance(r, dict)])
+                elif rows and isinstance(rows[0], list):
+                    headers = [str(h) for h in tbl.get("headers", [])]
+                    norm.append([dict(zip(headers, [str(c) for c in r])) for r in rows if isinstance(r, list)])
+        elif isinstance(tbl, list):
+            if tbl and isinstance(tbl[0], dict):
+                norm.append([{str(k): str(v) for k, v in r.items()} for r in tbl if isinstance(r, dict)])
+            elif tbl and isinstance(tbl[0], list):
+                norm.append(tbl)
+    return norm
+
+
+def extract_pdf_document(
+    path: Path,
+    *,
+    fallback_title: str = "",
+    ocr: OcrAdapter | None = None,
+) -> dict[str, Any]:
     """Extract raw text, best-effort key-value metadata and tables from a PDF Company Record."""
     reader = pypdf.PdfReader(str(path))
     pages_text = [(pg.extract_text() or "").strip() for pg in reader.pages]
@@ -609,15 +635,41 @@ def extract_pdf_document(path: Path, *, fallback_title: str = "") -> dict[str, A
         title = lines[0] if lines else path.stem
 
     layout_pages = [pg.extract_text(extraction_mode="layout") or "" for pg in reader.pages]
+    tables = extract_layout_tables(layout_pages)
+
+    if ocr is not None and ocr.is_enabled:
+        flagged = detect_pdf_ocr_pages(reader, pages_text)
+        if flagged:
+            content = path.read_bytes()
+            slice_bytes = (
+                slice_pdf_pages(content, flagged)
+                if len(reader.pages) > 5 and len(flagged) < len(reader.pages)
+                else content
+            )
+            ocr_res = ocr.extract_visual(slice_bytes, filename=path.name, mime_type="application/pdf")
+            for k, v in ocr_res.kv.items():
+                kv.setdefault(k, v)
+            if ocr_res.raw_text:
+                raw_text = (raw_text + "\n\n" + ocr_res.raw_text).strip() if raw_text else ocr_res.raw_text
+            if ocr_res.visual_notes:
+                raw_text = (raw_text + "\n\n" + "\n".join(ocr_res.visual_notes)).strip()
+            if ocr_res.tables:
+                tables.extend(_normalize_tables_for_records(ocr_res.tables))
+
     return {
         "title": title,
         "kv": kv,
-        "tables": extract_layout_tables(layout_pages),
+        "tables": tables,
         "raw_text": raw_text,
     }
 
 
-def extract_other_document(path: Path, *, fallback_title: str = "") -> dict[str, Any]:
+def extract_other_document(
+    path: Path,
+    *,
+    fallback_title: str = "",
+    ocr: OcrAdapter | None = None,
+) -> dict[str, Any]:
     """Index any other Company Record type (text, JSON, XML, images, binaries) for discovery."""
     from cortea.pbc import extract_document_content
 
@@ -632,10 +684,13 @@ def extract_other_document(path: Path, *, fallback_title: str = "") -> dict[str,
             "sha256": hashlib.sha256(content).hexdigest(),
         }
         raw_text = f"File: {path.name}\nContent type: {content_type}"
-        tables: list[Any] = []
+        tables: list[list[dict[str, str]]] = []
     else:
-        extracted = extract_document_content(content, filename=path.name, content_type=content_type)
-        kv, tables, raw_text = extracted.kv, extracted.tables, extracted.raw_text
+        extracted = extract_document_content(
+            content, filename=path.name, content_type=content_type, ocr=ocr,
+        )
+        kv, raw_text = extracted.kv, extracted.raw_text
+        tables = _normalize_tables_for_records(extracted.tables)
 
     title = fallback_title.strip() or next(
         (ln.strip() for ln in raw_text.splitlines() if ln.strip()), path.stem,
@@ -1651,6 +1706,8 @@ def ingest_records(
     conn: psycopg.Connection[Any],
     schema_name: str,
     records_dir: Path,
+    *,
+    ocr: OcrAdapter | None = None,
 ) -> RecordsIngestSummary:
     """Ingest all Company Records referenced by `records/index.csv` into the active dataset schema."""
     index_path = records_dir / "index.csv"
@@ -1779,9 +1836,9 @@ def ingest_records(
                 if suffix in {".html", ".htm"}:
                     extracted = extract_html_document(file_path, fallback_title=title)
                 elif suffix == ".pdf":
-                    extracted = extract_pdf_document(file_path, fallback_title=title)
+                    extracted = extract_pdf_document(file_path, fallback_title=title, ocr=ocr)
                 else:
-                    extracted = extract_other_document(file_path, fallback_title=title)
+                    extracted = extract_other_document(file_path, fallback_title=title, ocr=ocr)
                 doc_rows.append(
                     (
                         rel_path,

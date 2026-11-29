@@ -32,8 +32,15 @@ from cortea.adapters.briefing import (
 )
 from cortea.adapters.gateway import (
     AuditClueGateway,
+    CassetteAuditClueGateway,
+    FakeAuditClueAdapter,
     HttpAuditClueAdapter,
     validate_accusation_id,
+)
+from cortea.adapters.ocr import (
+    GeminiHydrogenOcrAdapter,
+    NoopOcrAdapter,
+    OcrAdapter,
 )
 from cortea.config import AppConfig
 from cortea.models import (
@@ -78,6 +85,7 @@ class InvestigationEngine:
         *,
         gateway: AuditClueGateway | None = None,
         briefing: LlmBriefingAdapter | None = None,
+        ocr: OcrAdapter | None = None,
     ) -> None:
         self.config = config
         self.gateway = gateway
@@ -88,6 +96,22 @@ class InvestigationEngine:
                 else StubLlmBriefingAdapter()
             )
         self.briefing: LlmBriefingAdapter = briefing
+        if ocr is None:
+            disable_live_ocr = (
+                os.environ.get("CORTEA_DISABLE_LIVE_OCR", "").strip().lower() in {"1", "true", "yes"}
+            )
+            if (
+                config.gemini_api_key
+                and not isinstance(gateway, FakeAuditClueAdapter)
+                and not disable_live_ocr
+            ):
+                ocr = GeminiHydrogenOcrAdapter(
+                    api_key=config.gemini_api_key,
+                    model=config.ocr_gemini_model,
+                )
+            else:
+                ocr = NoopOcrAdapter()
+        self.ocr: OcrAdapter = ocr
 
     def get_status(self) -> DatasetStatus:
         """Return schema and investigation status for the active dataset."""
@@ -128,6 +152,29 @@ class InvestigationEngine:
     def _get_gateway(self) -> AuditClueGateway:
         if self.gateway is not None:
             return self.gateway
+        if os.environ.get("CORTEA_GATEWAY_MODE", "").strip().lower() == "cassette":
+            source_schema = (
+                os.environ.get("CORTEA_CASSETTE_SOURCE_SCHEMA", "practice").strip() or "practice"
+            )
+            state_file_env = os.environ.get("CORTEA_CASSETTE_STATE_FILE")
+            if not state_file_env:
+                raise ValueError(
+                    "CORTEA_CASSETTE_STATE_FILE environment variable is required in cassette mode."
+                )
+            state_file = Path(state_file_env)
+            gt_env = os.environ.get("CORTEA_GROUND_TRUTH_PATH")
+            ground_truth_path = Path(gt_env) if gt_env and gt_env.strip() else None
+            live_fb = (
+                os.environ.get("CORTEA_CASSETTE_LIVE_FALLBACK", "true").strip().lower()
+                not in {"0", "false", "no"}
+            )
+            return CassetteAuditClueGateway(
+                config=self.config,
+                source_schema=source_schema,
+                state_file=state_file,
+                ground_truth_path=ground_truth_path,
+                live_fallback=live_fb,
+            )
         return HttpAuditClueAdapter(
             base_url=self.config.base_url,
             bearer_token=self.config.bearer_token,
@@ -249,7 +296,9 @@ class InvestigationEngine:
             db.ensure_schema(conn, schema_name, reset=reset_schema)
             static_rules.ensure_storage(conn)
             static_rules.clear_findings(conn)
-            records_summary = records.ingest_records(conn, schema_name, target_records)
+            records_summary = records.ingest_records(
+                conn, schema_name, target_records, ocr=self.ocr,
+            )
             entries_loaded, lines_loaded = ledger.ingest_ledger(conn, schema_name, target_ledger)
             records.classify_account_archetypes(conn, schema_name)
             sanity_report = ledger.run_ledger_sanity(conn, schema_name)
@@ -420,6 +469,7 @@ class InvestigationEngine:
                 gateway=gateway,
                 vault_dir=self.config.vault_dir,
                 config=self.config,
+                ocr=self.ocr,
             )
 
     def get_usage(self) -> UsageSummary:
