@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Cortea — Audit Clue Forensic Investigation Engine</title>
+  <desc id="banner-desc">Banner for Cortea Audit Clue: ingest the books, catch the culprits, clear the innocent clerks. No proof, no accusation.</desc>
+  <defs>
+    <clipPath id="banner-clip">
+      <rect x="1" y="1" width="1198" height="278" rx="12" ry="12"/>
+    </clipPath>
+    <style>
+      .sans { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Outer paper-canvas frame -->
+  <g clip-path="url(#banner-clip)">
+    <rect x="0" y="0" width="1200" height="280" fill="#F6F5F1"/>
+
+    <!-- Subtle forensic ledger rulings on right half -->
+    <g stroke="#E6E4DC" stroke-width="1">
+      <line x1="720" y1="0" x2="720" y2="280"/>
+      <line x1="840" y1="0" x2="840" y2="280"/>
+      <line x1="960" y1="0" x2="960" y2="280"/>
+      <line x1="1080" y1="0" x2="1080" y2="280"/>
+      <line x1="720" y1="56" x2="1200" y2="56"/>
+      <line x1="720" y1="112" x2="1200" y2="112"/>
+      <line x1="720" y1="168" x2="1200" y2="168"/>
+      <line x1="720" y1="224" x2="1200" y2="224"/>
+    </g>
+
+    <!-- Top ink-teal accent rule -->
+    <rect x="0" y="0" width="1200" height="6" fill="#0B6B63"/>
+
+    <!-- Left column: identity & tagline -->
+    <g transform="translate(52, 34)">
+      <!-- Eyebrow pill -->
+      <rect x="0" y="0" width="276" height="26" rx="6" fill="#E2F0EE" stroke="#B7DBD6" stroke-width="1"/>
+      <circle cx="15" cy="13" r="4" fill="#0B6B63"/>
+      <text x="27" y="17" class="mono" font-size="11.5" font-weight="500" fill="#0B6B63">BIG BERLIN HACK 2026 · AUDIT CLUE</text>
+
+      <!-- Logo mark + Wordmark -->
+      <g transform="translate(0, 44)">
+        <!-- Forensic magnifying-ledger emblem -->
+        <rect x="0" y="4" width="52" height="52" rx="8" fill="#0B6B63"/>
+        <rect x="11" y="15" width="20" height="3" rx="1.5" fill="#E2F0EE"/>
+        <rect x="11" y="23" width="14" height="3" rx="1.5" fill="#9ED1CB"/>
+        <rect x="11" y="31" width="10" height="3" rx="1.5" fill="#9ED1CB"/>
+        <circle cx="33" cy="34" r="8.5" fill="#0B6B63" stroke="#FFFFFF" stroke-width="2.5"/>
+        <line x1="39.5" y1="40.5" x2="45" y2="46" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+
+        <text x="68" y="48" class="sans" font-size="48" font-weight="600" fill="#1B1C1A">Cortea</text>
+        <text x="234" y="47" class="sans" font-size="22" font-weight="400" fill="#5E5D57">/ Who Cooked the Books?</text>
+      </g>
+
+      <!-- Subtitle -->
+      <text x="0" y="132" class="sans" font-size="17" font-weight="400" fill="#3D3D39">
+        Agent-driven forensic audit workbench for PostgreSQL ledgers.
+      </text>
+      <text x="0" y="156" class="sans" font-size="15" font-weight="400" fill="#5E5D57">
+        Screens millions of journal lines for free, fetches minimal evidence, and clears innocent clerks.
+      </text>
+
+      <!-- Three core guardrail pills -->
+      <g transform="translate(0, 182)">
+        <rect x="0" y="0" width="184" height="30" rx="6" fill="#FBEAE8" stroke="#E9BDB9" stroke-width="1"/>
+        <circle cx="15" cy="15" r="4" fill="#B3261E"/>
+        <text x="27" y="19" class="sans" font-size="12.5" font-weight="600" fill="#B3261E">No proof, no accusation</text>
+
+        <rect x="196" y="0" width="184" height="30" rx="6" fill="#FCEFDF" stroke="#E8C9A4" stroke-width="1"/>
+        <circle cx="211" cy="15" r="4" fill="#A14A06"/>
+        <text x="223" y="19" class="sans" font-size="12.5" font-weight="600" fill="#A14A06">Minimal metered units</text>
+
+        <rect x="392" y="0" width="218" height="30" rx="6" fill="#E6F3EA" stroke="#B6DEC2" stroke-width="1"/>
+        <circle cx="407" cy="15" r="4" fill="#17703B"/>
+        <text x="419" y="19" class="sans" font-size="12.5" font-weight="600" fill="#17703B">Zero code changes on final</text>
+      </g>
+    </g>
+
+    <!-- Right column: Forensic Case Dossier preview card -->
+    <g transform="translate(744, 34)">
+      <rect x="0" y="0" width="408" height="212" rx="8" fill="#FFFFFF" stroke="#DEDCD3" stroke-width="1"/>
+      <!-- Card header -->
+      <path d="M1,8 Q1,1 8,1 L400,1 Q407,1 407,8 L407,38 L1,38 Z" fill="#EEEDE7"/>
+      <line x1="0" y1="38" x2="408" y2="38" stroke="#DEDCD3" stroke-width="1"/>
+      <text x="16" y="24" class="mono" font-size="11.5" font-weight="500" fill="#1B1C1A">CASE DOSSIER · 3-GATE CHECK</text>
+      <rect x="294" y="9" width="98" height="20" rx="4" fill="#E2F0EE"/>
+      <text x="304" y="23" class="mono" font-size="10.5" font-weight="500" fill="#0B6B63">0 DUP COST</text>
+
+      <!-- Row 1: Entry score -->
+      <g transform="translate(16, 54)">
+        <text x="0" y="13" class="mono" font-size="12" font-weight="500" fill="#1B1C1A">GJ-2025-00419</text>
+        <text x="122" y="13" class="sans" font-size="12" fill="#5E5D57">3 buckets · 2.0× synergy</text>
+        <rect x="308" y="0" width="68" height="20" rx="4" fill="#FCEFDF"/>
+        <text x="319" y="14" class="mono" font-size="10.5" font-weight="500" fill="#A14A06">210 pts</text>
+        <rect x="0" y="24" width="376" height="5" rx="2.5" fill="#EEEDE7"/>
+        <rect x="0" y="24" width="318" height="5" rx="2.5" fill="#0B6B63"/>
+      </g>
+
+      <line x1="16" y1="98" x2="392" y2="98" stroke="#EEEDE7" stroke-width="1"/>
+
+      <!-- Row 2: Active culprit proven -->
+      <g transform="translate(16, 112)">
+        <text x="0" y="13" class="mono" font-size="12" font-weight="500" fill="#1B1C1A">PBC-DOC-088</text>
+        <text x="122" y="13" class="sans" font-size="12" fill="#5E5D57">override_user matched</text>
+        <rect x="302" y="0" width="74" height="20" rx="4" fill="#FBEAE8"/>
+        <text x="315" y="14" class="mono" font-size="10.5" font-weight="600" fill="#B3261E">PROVEN</text>
+      </g>
+
+      <line x1="16" y1="146" x2="392" y2="146" stroke="#EEEDE7" stroke-width="1"/>
+
+      <!-- Row 3: Preparer trap cleared -->
+      <g transform="translate(16, 160)">
+        <text x="0" y="13" class="mono" font-size="12" font-weight="500" fill="#1B1C1A">AP Clerk</text>
+        <text x="122" y="13" class="sans" font-size="12" fill="#5E5D57">412 entries · 0.30× guard</text>
+        <rect x="302" y="0" width="74" height="20" rx="4" fill="#E6F3EA"/>
+        <text x="312" y="14" class="mono" font-size="10.5" font-weight="600" fill="#17703B">CLEARED</text>
+      </g>
+
+      <!-- Footer micro-status -->
+      <text x="16" y="200" class="mono" font-size="10.5" fill="#5E5D57">Gate 1: PASS  ·  Gate 2: PASS  ·  Gate 3: PASS</text>
+    </g>
+  </g>
+
+  <!-- Crisp outer hairline border -->
+  <rect x="1" y="1" width="1198" height="278" rx="12" ry="12" fill="none" stroke="#DEDCD3" stroke-width="1.5"/>
+</svg>
