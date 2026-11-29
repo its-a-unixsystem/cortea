@@ -1,6 +1,6 @@
 # Cortea CLI Reference (`cortea`)
 
-Complete command reference for the `cortea` investigation CLI (`app/`). Every command is self-discoverable via `--help` and runs against an isolated per-dataset PostgreSQL schema.
+Complete command reference for the `cortea` investigation CLI (`app/`). Every command is self-discoverable via `--help` and runs against an isolated per-dataset schema in the database on ClickHouse.
 
 > **Tip:** Run commands from the repository root with `uv run --project app cortea ...` (or activate `app/.venv` to invoke `cortea` directly).
 
@@ -14,7 +14,7 @@ uv run --project app cortea [GLOBAL OPTIONS] <command> [COMMAND OPTIONS]
 
 | Global Flag | Default | Description |
 | --- | --- | --- |
-| `--dataset DATASET` | `DATASET` in `.env` (fallback: `practice`) | Target **Dataset** schema (`practice`, `final`, or custom schema name). Maps to `data/<dataset>/` and its own PostgreSQL schema. |
+| `--dataset DATASET` | `DATASET` in `.env` (fallback: `practice`) | Target **Dataset** schema (`practice`, `final`, or custom schema name). Maps to `data/<dataset>/` and its own schema in the database on ClickHouse. |
 | `--env-file PATH` | Repo-root `.env` | Override path to the `.env` configuration file. |
 | `--json` | `false` | Emit a deterministic machine-readable JSON envelope on `stdout`. Can be placed before or after any subcommand. |
 | `--ingest` | `false` | Shorthand for Stage 1 `ingest` (loads `data/<dataset>/ledger.csv` and `data/<dataset>/records/`). |
@@ -51,7 +51,7 @@ Pass `--json` for scripted or agent calls:
 
 ### `cortea status`
 
-Show PostgreSQL dataset schema counts (journal entries, lines, dynamic `rec_*` tables, company documents, dynamic rules, findings, clusters, cached PBC entries, and dossiers).
+Show dataset schema counts from the database on ClickHouse (journal entries, lines, dynamic `rec_*` tables, company documents, dynamic rules, findings, clusters, cached PBC entries, and dossiers).
 
 ```bash
 uv run --project app cortea --dataset practice status --json
@@ -143,7 +143,7 @@ Browse, search, and read extracted HTML/PDF **Company Records**.
 | Subcommand | Arguments & Flags | Description |
 | --- | --- | --- |
 | `docs list` | `[--kind KIND]` | List extracted Company Records, optionally filtered by `doc_kind` (e.g., `policy`, `board_resolution`). |
-| `docs search` | `<query> [--limit N]` | PostgreSQL full-text search across Company Records (`--limit` defaults to `20`). |
+| `docs search` | `<query> [--limit N]` | Full-text search across Company Records in the database on ClickHouse (`--limit` defaults to `20`). |
 | `docs show` | `<doc_path>` | Read full extracted text, key-value metadata, and parsed tables for a relative `records/` path. |
 
 ```bash
@@ -154,7 +154,7 @@ uv run --project app cortea --dataset practice docs show policy/POL-EXP.html --j
 
 ### `cortea query`
 
-Executes a validated, read-only PostgreSQL `SELECT` or `WITH` query inside a `READ ONLY` transaction.
+Executes a validated, read-only SQL `SELECT` or `WITH` query inside a `READ ONLY` transaction on the database on ClickHouse.
 
 | Argument / Flag | Default | Description |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ uv run --project app cortea --dataset practice query \
 
 ### `cortea rules`
 
-Manage live `rule_config` policy overrides and custom SQL **Dynamic Rules** persisted in PostgreSQL.
+Manage live `rule_config` policy overrides and custom SQL **Dynamic Rules** persisted in the database on ClickHouse.
 
 | Subcommand | Arguments & Flags | Description |
 | --- | --- | --- |
@@ -239,7 +239,7 @@ uv run --project app cortea --dataset practice suspects --limit 15 --json
 
 ### `cortea pbc`
 
-Previews or fetches metered **PBC Documents** through the local PostgreSQL deduplicating vault and automatically triggers actor extraction and blame re-attribution.
+Previews or fetches metered **PBC Documents** through the local deduplicating vault in the database on ClickHouse and automatically triggers actor extraction and blame re-attribution.
 
 | Argument / Flag | Default | Description |
 | --- | --- | --- |
