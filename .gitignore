@@ -21,3 +21,7 @@ data/final/
 .worktrees/
 # chat app upload copies
 data/uploads/
+# benchmark & dossier outputs (keep ground truth out of git)
+data/practice/ground_truth.json
+data/benchmark_runs/
+dossiers_out/
