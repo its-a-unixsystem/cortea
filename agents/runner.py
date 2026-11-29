@@ -35,7 +35,11 @@ class RunnerConfig:
     env_file: Path | None = None
     max_units: int | None = None
     workers: int = 12
+    skip_detect: bool = False
     skip_discovery: bool = False
+    skip_wave1: bool = False
+    wave2_offset: int = 0
+    wave2_limit: int = 30
     allow_tier2: bool = True
     max_tier2: int = 4
     review_standing: bool = True
@@ -396,8 +400,9 @@ def run_pipeline(
         cli.ingest()
         status = cli.status()
 
-    # Stage 2: Run baseline static rule detection
-    cli.detect()
+    # Stage 2: Run baseline static rule detection (unless skipped)
+    if not cfg.skip_detect:
+        cli.detect()
 
     # Initialize BudgetCoordinator and pre-seed with staff aliases and existing valid accusations
     budget = BudgetCoordinator(max_total_units=effective_max_units)
@@ -434,109 +439,110 @@ def run_pipeline(
         discovery_data = dataclasses.asdict(disc_summary)
 
     # Stage 4 Wave 1: Parallel Cluster Investigation
-    clusters = cli.clusters()
-    sample_by_cluster: dict[str, list[str]] = {}
-    try:
-        sample_proposals = cli.sample(max_per_cluster=3)
-        if isinstance(sample_proposals, list):
-            for sp in sample_proposals:
-                if isinstance(sp, Mapping) and sp.get("cluster_id"):
-                    cid = str(sp["cluster_id"])
-                    entries = list(
-                        dict.fromkeys([
-                            *(sp.get("cached_entry_numbers") or ()),
-                            *(sp.get("proposed_entry_numbers") or ()),
-                        ])
-                    )
-                    sample_by_cluster[cid] = entries
-    except (CorteaCliError, OSError, ValueError) as exc:
-        logger.debug("Failed pre-fetching sample proposals: %s", exc)
-
-    enriched_clusters: list[dict[str, Any]] = []
-    for c in clusters:
-        cd = dict(c)
-        cid = str(cd.get("cluster_id") or "")
-        if cid in sample_by_cluster:
-            cd["sample_entries"] = sample_by_cluster[cid]
-        enriched_clusters.append(cd)
-
-    # Sort clusters using stratified round-robin across ClusterKind so every fraud archetype
-    # (expense, revenue, inventory, dynamic SQL rules, wires, AP, duplicate billing) gets probed
-    # before burning units on 15 repetitive single-supplier clusters of the same kind.
-    enriched_clusters.sort(
-        key=lambda c: float(c.get("score") or c.get("total_score") or 0.0),
-        reverse=True,
-    )
-    kind_rank_counters: dict[str, int] = {}
-    stratified_pairs: list[tuple[int, float, dict[str, Any]]] = []
-    for c in enriched_clusters:
-        cid = str(c.get("cluster_id") or "")
-        raw_kind = str(c.get("kind") or "OTHER")
-        # Give each Dynamic Rule cluster its own distinct stratum in Round 1
-        bucket_key = cid if raw_kind == "DYNAMIC_RULE" else raw_kind
-        rk = kind_rank_counters.get(bucket_key, 0)
-        kind_rank_counters[bucket_key] = rk + 1
-        sc = float(c.get("score") or c.get("total_score") or 0.0)
-        stratified_pairs.append((rk, -sc, c))
-    stratified_pairs.sort(key=lambda item: (item[0], item[1]))
-
-    target_hint = 6 if ("practice" in cfg.dataset or cfg.dataset.startswith("bench_")) else 20
-    max_wave1 = max(16, target_hint * 2 + 4)
-    prioritized_clusters = [item[2] for item in stratified_pairs[:max_wave1]]
-
     outcomes: list[ClusterOutcome] = []
     inv_cfg = InvestigatorConfig()
-
+    target_hint = 6 if ("practice" in cfg.dataset or cfg.dataset.startswith("bench_")) else 20
     batch_size = max(1, cfg.workers)
-    logger.info(
-        "Starting Wave 1 on %d prioritized clusters (workers=%d, max_units=%d)",
-        len(prioritized_clusters),
-        batch_size,
-        effective_max_units,
-    )
-    for b_start in range(0, len(prioritized_clusters), batch_size):
-        batch = prioritized_clusters[b_start : b_start + batch_size]
-        with ThreadPoolExecutor(max_workers=len(batch)) as pool:
-            future_to_cluster = {
-                pool.submit(
-                    investigate_cluster,
-                    c,
-                    cli,
-                    llm,
-                    budget,
-                    inv_cfg,
-                    export_dir=export_dataset_dir,
-                ): c
-                for c in batch
-            }
-            for f in as_completed(future_to_cluster):
-                try:
-                    res = f.result()
-                    outcomes.append(res)
-                    logger.info(
-                        "[Cluster %s] outcome=%s culprit=%s tier=%s units=%d",
-                        res.cluster_id,
-                        res.outcome,
-                        res.culprit_name or res.culprit_id or "-",
-                        res.confidence_tier or "-",
-                        res.units_spent,
-                    )
-                except (CorteaCliError, OSError, ValueError, RuntimeError) as exc:
-                    cid = future_to_cluster[f].get("cluster_id", "unknown")
-                    logger.error("Cluster %s investigation raised exception: %s", cid, exc)
-                    outcomes.append(ClusterOutcome(cluster_id=cid, outcome="error", details=str(exc)))
 
-        if budget.remaining_units <= 0:
-            break
-        with contextlib.suppress(CorteaCliError, OSError, ValueError):
-            mid_eval = cli.eval_score()
-            mid_total = int(mid_eval.get("culprits_total") or target_hint)
-            mid_found = mid_eval.get("culprits_found")
-            if mid_found is not None and int(mid_found) >= mid_total:
-                logger.info("All %d/%d culprits found! Stopping Wave 1 early.", mid_found, mid_total)
+    if not cfg.skip_wave1:
+        clusters = cli.clusters()
+        sample_by_cluster: dict[str, list[str]] = {}
+        try:
+            sample_proposals = cli.sample(max_per_cluster=3)
+            if isinstance(sample_proposals, list):
+                for sp in sample_proposals:
+                    if isinstance(sp, Mapping) and sp.get("cluster_id"):
+                        cid = str(sp["cluster_id"])
+                        entries = list(
+                            dict.fromkeys([
+                                *(sp.get("cached_entry_numbers") or ()),
+                                *(sp.get("proposed_entry_numbers") or ()),
+                            ])
+                        )
+                        sample_by_cluster[cid] = entries
+        except (CorteaCliError, OSError, ValueError) as exc:
+            logger.debug("Failed pre-fetching sample proposals: %s", exc)
+
+        enriched_clusters: list[dict[str, Any]] = []
+        for c in clusters:
+            cd = dict(c)
+            cid = str(cd.get("cluster_id") or "")
+            if cid in sample_by_cluster:
+                cd["sample_entries"] = sample_by_cluster[cid]
+            enriched_clusters.append(cd)
+
+        # Sort clusters using stratified round-robin across ClusterKind so every fraud archetype
+        # (expense, revenue, inventory, dynamic SQL rules, wires, AP, duplicate billing) gets probed
+        # before burning units on 15 repetitive single-supplier clusters of the same kind.
+        enriched_clusters.sort(
+            key=lambda c: float(c.get("score") or c.get("total_score") or 0.0),
+            reverse=True,
+        )
+        kind_rank_counters: dict[str, int] = {}
+        stratified_pairs: list[tuple[int, float, dict[str, Any]]] = []
+        for c in enriched_clusters:
+            cid = str(c.get("cluster_id") or "")
+            raw_kind = str(c.get("kind") or "OTHER")
+            # Give each Dynamic Rule cluster its own distinct stratum in Round 1
+            bucket_key = cid if raw_kind == "DYNAMIC_RULE" else raw_kind
+            rk = kind_rank_counters.get(bucket_key, 0)
+            kind_rank_counters[bucket_key] = rk + 1
+            sc = float(c.get("score") or c.get("total_score") or 0.0)
+            stratified_pairs.append((rk, -sc, c))
+        stratified_pairs.sort(key=lambda item: (item[0], item[1]))
+
+        max_wave1 = max(16, target_hint * 2 + 4)
+        prioritized_clusters = [item[2] for item in stratified_pairs[:max_wave1]]
+
+        logger.info(
+            "Starting Wave 1 on %d prioritized clusters (workers=%d, max_units=%d)",
+            len(prioritized_clusters),
+            batch_size,
+            effective_max_units,
+        )
+        for b_start in range(0, len(prioritized_clusters), batch_size):
+            batch = prioritized_clusters[b_start : b_start + batch_size]
+            with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+                future_to_cluster = {
+                    pool.submit(
+                        investigate_cluster,
+                        c,
+                        cli,
+                        llm,
+                        budget,
+                        inv_cfg,
+                        export_dir=export_dataset_dir,
+                    ): c
+                    for c in batch
+                }
+                for f in as_completed(future_to_cluster):
+                    try:
+                        res = f.result()
+                        outcomes.append(res)
+                        logger.info(
+                            "[Cluster %s] outcome=%s culprit=%s tier=%s units=%d",
+                            res.cluster_id,
+                            res.outcome,
+                            res.culprit_name or res.culprit_id or "-",
+                            res.confidence_tier or "-",
+                            res.units_spent,
+                        )
+                    except (CorteaCliError, OSError, ValueError, RuntimeError) as exc:
+                        cid = future_to_cluster[f].get("cluster_id", "unknown")
+                        logger.error("Cluster %s investigation raised exception: %s", cid, exc)
+                        outcomes.append(ClusterOutcome(cluster_id=cid, outcome="error", details=str(exc)))
+
+            if budget.remaining_units <= 0:
                 break
+            with contextlib.suppress(CorteaCliError, OSError, ValueError):
+                mid_eval = cli.eval_score()
+                mid_total = int(mid_eval.get("culprits_total") or target_hint)
+                mid_found = mid_eval.get("culprits_found")
+                if mid_found is not None and int(mid_found) >= mid_total:
+                    logger.info("All %d/%d culprits found! Stopping Wave 1 early.", mid_found, mid_total)
+                    break
 
-    # Stage 4 Wave 2: Residual Recall Sweep
+    # Stage 4 Wave 2: Parallel Residual Recall Sweep
     eval_data = cli.eval_score()
     target_culprits = int(eval_data.get("culprits_total") or (6 if "practice" in cfg.dataset else 20))
     current_valid = (
@@ -547,23 +553,25 @@ def run_pipeline(
 
     if current_valid < target_culprits and budget.remaining_units > 0:
         logger.info(
-            "Wave 2 sweep: found %s/%s culprits, remaining units: %d",
+            "Wave 2 sweep: found %s/%s culprits, remaining units: %d (workers=%d)",
             current_valid,
             target_culprits,
             budget.remaining_units,
+            batch_size,
         )
         try:
-            suspects = cli.suspects(limit=30)
+            fetch_limit = cfg.wave2_offset + cfg.wave2_limit
+            suspects = cli.suspects(limit=fetch_limit)[cfg.wave2_offset :]
             suspect_samples_map: dict[str, list[str]] = {}
             with_samples = cli.query(
-                "SELECT actor_id, sample_entries FROM actor_suspects ORDER BY score DESC LIMIT 40",
-                limit=40,
+                f"SELECT actor_id, sample_entries FROM actor_suspects ORDER BY score DESC LIMIT {max(40, fetch_limit + 10)}",
+                limit=max(40, fetch_limit + 10),
             )
             for sr in with_samples:
                 if sr.get("actor_id") and sr.get("sample_entries"):
                     suspect_samples_map[str(sr["actor_id"])] = list(sr["sample_entries"])
 
-            wave2_clusters: list[dict[str, Any]] = []
+            wave2_targets: list[dict[str, Any]] = []
             for s in suspects:
                 aid = str(s.get("actor_id") or "")
                 aname = str(s.get("name") or "")
@@ -577,36 +585,41 @@ def run_pipeline(
                 s_score = float(s.get("score") or 0.0)
                 if s_score < 45.0:
                     continue
-                wave2_clusters.append({
+
+                wave2_targets.append({
                     "cluster_id": aid,
                     "score": s_score,
                     "buckets_hit": s.get("buckets_hit", ["B2_CONCEALMENT"]),
                     "actor_id": aid,
                     "sample_entries": suspect_samples_map.get(aid, []),
                 })
-                if len(wave2_clusters) >= 10:
-                    break
 
-            if wave2_clusters:
-                with ThreadPoolExecutor(max_workers=min(batch_size, len(wave2_clusters))) as pool:
-                    f_to_c = {
+            logger.info(
+                "Wave 2: dispatching %d eligible suspects in batches of %d",
+                len(wave2_targets),
+                batch_size,
+            )
+            for b_start in range(0, len(wave2_targets), batch_size):
+                batch = wave2_targets[b_start : b_start + batch_size]
+                with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+                    future_to_target = {
                         pool.submit(
                             investigate_cluster,
-                            sc,
+                            synth_cluster,
                             cli,
                             llm,
                             budget,
                             inv_cfg,
                             export_dir=export_dataset_dir,
-                        ): sc
-                        for sc in wave2_clusters
+                        ): synth_cluster
+                        for synth_cluster in batch
                     }
-                    for f in as_completed(f_to_c):
+                    for f in as_completed(future_to_target):
                         try:
                             res = f.result()
                             outcomes.append(res)
                             logger.info(
-                                "[Wave2 %s] outcome=%s culprit=%s tier=%s units=%d",
+                                "[Wave 2 %s] outcome=%s culprit=%s tier=%s units=%d",
                                 res.cluster_id,
                                 res.outcome,
                                 res.culprit_name or res.culprit_id or "-",
@@ -614,9 +627,19 @@ def run_pipeline(
                                 res.units_spent,
                             )
                         except (CorteaCliError, OSError, ValueError, RuntimeError) as exc:
-                            cid = f_to_c[f].get("cluster_id", "unknown")
+                            cid = future_to_target[f].get("cluster_id", "unknown")
                             logger.error("Wave 2 suspect %s raised exception: %s", cid, exc)
                             outcomes.append(ClusterOutcome(cluster_id=cid, outcome="error", details=str(exc)))
+
+                if budget.remaining_units <= 0:
+                    break
+                with contextlib.suppress(CorteaCliError, OSError, ValueError):
+                    mid_eval = cli.eval_score()
+                    mid_total = int(mid_eval.get("culprits_total") or target_culprits)
+                    mid_found = mid_eval.get("culprits_found")
+                    if mid_found is not None and int(mid_found) >= mid_total:
+                        logger.info("All %d/%d culprits found! Stopping Wave 2 early.", mid_found, mid_total)
+                        break
         except (CorteaCliError, OSError, ValueError) as exc:
             logger.warning("Wave 2 suspect sweep failed: %s", exc)
 
@@ -706,9 +729,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Concurrent worker pool size (default: 6).",
     )
     parser.add_argument(
+        "--skip-detect",
+        action="store_true",
+        help="Skip Stage 2 baseline static rule detection (use existing DB findings).",
+    )
+    parser.add_argument(
         "--skip-discovery",
         action="store_true",
         help="Skip Stage 3 policy map-reduce and SQL synthesis.",
+    )
+    parser.add_argument(
+        "--skip-wave1",
+        action="store_true",
+        help="Skip Stage 4 Wave 1 cluster investigation and jump straight to Wave 2.",
+    )
+    parser.add_argument(
+        "--wave2-offset",
+        type=int,
+        default=0,
+        help="Number of top suspects to skip in Wave 2 (default: 0).",
+    )
+    parser.add_argument(
+        "--wave2-limit",
+        type=int,
+        default=30,
+        help="Maximum number of suspects to consider in Wave 2 after offset (default: 30).",
     )
     parser.add_argument(
         "--no-tier2",
@@ -760,7 +805,11 @@ def main(argv: list[str] | None = None) -> int:
         env_file=args.env_file,
         max_units=args.max_units,
         workers=args.workers,
+        skip_detect=args.skip_detect,
         skip_discovery=args.skip_discovery,
+        skip_wave1=args.skip_wave1,
+        wave2_offset=args.wave2_offset,
+        wave2_limit=args.wave2_limit,
         allow_tier2=not args.no_tier2,
         max_tier2=args.max_tier2,
         review_standing=not args.no_review,

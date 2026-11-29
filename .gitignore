@@ -23,3 +23,5 @@ data/uploads/
 data/practice/ground_truth.json
 data/benchmark_runs/
 dossiers_out/
+data/final/ledger.csv
+AGENTS.md
