@@ -1,0 +1,32 @@
+Record,Tax filings register
+Source,"Bnron Manufacturing, Inc."
+Number,Tax filings
+Filter,all
+
+Filed on,Tax,Period,Tax authority,Amount,Journal entry
+2025-01-06,payroll withholdings,2024-12,Federal Tax Deposit Service,4185304.27,GJ-2025-0002832
+2025-01-20,sales tax,2024-12,State Department of Revenue,4960802.96,GJ-2025-0013764
+2025-02-05,payroll withholdings,2025-01,Federal Tax Deposit Service,3227802.94,GJ-2025-0034121
+2025-02-20,sales tax,2025-01,State Department of Revenue,4874318.35,GJ-2025-0050178
+2025-03-05,payroll withholdings,2025-02,Federal Tax Deposit Service,3251147.12,GJ-2025-0065783
+2025-03-20,sales tax,2025-02,State Department of Revenue,4546997.25,GJ-2025-0081304
+2025-04-07,payroll withholdings,2025-03,Federal Tax Deposit Service,3253272.17,GJ-2025-0102921
+2025-04-21,sales tax,2025-04,State Department of Revenue,5009597.19,GJ-2025-0116714
+2025-05-05,payroll withholdings,2025-04,Federal Tax Deposit Service,3286690.58,GJ-2025-0135744
+2025-05-20,sales tax,2025-04,State Department of Revenue,4678811.70,GJ-2025-0152188
+2025-06-05,payroll withholdings,2025-05,Federal Tax Deposit Service,3312238.30,GJ-2025-0174230
+2025-06-20,sales tax,2025-05,State Department of Revenue,5194459.91,GJ-2025-0190175
+2025-07-07,payroll withholdings,2025-06,Federal Tax Deposit Service,3327466.70,GJ-2025-0209896
+2025-07-21,sales tax,2025-07,State Department of Revenue,4143262.71,GJ-2025-0223338
+2025-08-05,payroll withholdings,2025-07,Federal Tax Deposit Service,3340523.67,GJ-2025-0242806
+2025-08-20,sales tax,2025-07,State Department of Revenue,5049706.29,GJ-2025-0259413
+2025-09-05,payroll withholdings,2025-08,Federal Tax Deposit Service,3335160.69,GJ-2025-0279181
+2025-09-22,sales tax,2025-09,State Department of Revenue,5212328.14,GJ-2025-0296458
+2025-10-06,payroll withholdings,2025-09,Federal Tax Deposit Service,3336607.34,GJ-2025-0314998
+2025-10-20,sales tax,2025-09,State Department of Revenue,4975314.64,GJ-2025-0331460
+2025-11-05,payroll withholdings,2025-10,Federal Tax Deposit Service,3345520.36,GJ-2025-0356501
+2025-11-20,sales tax,2025-10,State Department of Revenue,6035442.37,GJ-2025-0375389
+2025-12-05,payroll withholdings,2025-11,Federal Tax Deposit Service,3345609.77,GJ-2025-0396515
+2025-12-22,sales tax,2025-12,State Department of Revenue,4954984.70,GJ-2025-0413000
+2026-01-05,payroll withholdings,2025-12,Federal Tax Deposit Service,3432406.03,GJ-2026-0429915
+2026-01-20,sales tax,2025-12,State Department of Revenue,4045429.94,GJ-2026-0446943

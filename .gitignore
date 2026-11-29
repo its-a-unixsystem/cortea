@@ -10,8 +10,6 @@ __pycache__/
 .DS_Store
 # requested documents (metered, keep local)
 data/documents/
-# large datasets (GitHub rejects files > 100 MB)
-data/final/
 
 .agents/
 .claude/
@@ -21,3 +19,7 @@ data/final/
 .worktrees/
 # chat app upload copies
 data/uploads/
+# benchmark & dossier outputs (keep ground truth out of git)
+data/practice/ground_truth.json
+data/benchmark_runs/
+dossiers_out/
