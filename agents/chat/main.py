@@ -21,7 +21,7 @@ import theme
 import voice
 import voice_ui
 from agent import ChatAgent, PendingAction, Turn
-from backends import ROOT, EngineCli, get_backend
+from backends import ROOT, EngineCli, describe_result, get_backend
 from theme import icon
 
 APP_NAME = "Audit Clue"
@@ -116,18 +116,23 @@ def sidebar() -> None:
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def backend_status() -> tuple[bool, str]:
-    """Checked at most once a minute, not on every click (a network round trip)."""
-    return backend().status()
+def backend_status() -> tuple[bool, str, bool]:
+    """(reachable, message, data loaded). Checked at most once a minute, not on every
+    click (a network round trip)."""
+    be = backend()
+    ok, message = be.status()
+    return ok, message, ok and getattr(be, "loaded", True)
 
 
-def health() -> None:
-    """Only shown when something is wrong; a working app stays clean."""
-    ok, message = backend_status()
+def health() -> bool:
+    """Only shown when something is wrong; a working app stays clean. Returns whether
+    data is loaded (the welcome hides the example questions until it is)."""
+    ok, message, loaded = backend_status()
     if not ok:
         ui.error_box(f"{message}. Check the database settings in .env.")
     if not os.getenv("GEMINI_API_KEY"):
         ui.error_box("GEMINI_API_KEY is missing in .env")
+    return loaded
 
 
 # ---------------------------------------------------------------- actions
@@ -237,16 +242,18 @@ def run_stage(job: dict) -> None:
         elif stage != "speak":  # speech is quiet: the answer is already on screen
             with st.chat_message("assistant", avatar=icon("agent")):
                 with st.spinner(STAGE_LABEL[stage]):
-                    wait_for(future)
+                    wait_for(future, elapsed(st.empty(), job, "Loading into the investigation "
+                                             "engine · about 1 minute per 100,000 ledger lines"))
         else:
             wait_for(future)
         if state().job is not job:  # stopped while waiting: drop the late result
             return
         result = job.pop("future").result()
         if stage == "ingest":
-            add_message("assistant", result, Turn())
+            add_message("assistant", result, Turn(), system=True)
             get_agent().note(f"Files were ingested. Summary: {result[:2000]}")
             get_agent().refresh_layout()
+            backend_status.clear()  # data is loaded now: show the example questions again
             job["files"] = []
             job["stage"] = "answer" if job["text"] else "done"
         elif stage == "answer":
@@ -264,6 +271,7 @@ def run_stage(job: dict) -> None:
             job["stage"] = "done"
     if job["stage"] == "done":
         state().job = None
+        st.session_state.scroll_down = True  # bring the finished answer into view
 
 
 def wait_for(future, on_tick=None) -> None:
@@ -275,6 +283,34 @@ def wait_for(future, on_tick=None) -> None:
         if on_tick:
             on_tick()
         time.sleep(0.25)
+
+
+def elapsed(area, job: dict, text: str):
+    """A ticking "… 42 s" caption for slow steps that cannot report their own progress."""
+    job.setdefault("started", time.monotonic())
+    last = -1
+
+    def tick():
+        nonlocal last
+        seconds = int(time.monotonic() - job["started"])
+        if seconds != last:
+            last = seconds
+            area.caption(f"{text} · {seconds} s")
+    return tick
+
+
+def scroll_to_bottom() -> None:
+    """Keep the newest message in view (Streamlit does not follow a growing chat)."""
+    st.html("<script>setTimeout(() => { let best = document.querySelector("
+            "'[data-testid=\"stAppScrollToBottomContainer\"]') || document.scrollingElement; "
+            "if (best === document.scrollingElement) for (const el of document.querySelectorAll("
+            "'section, main, div')) { "
+            "const oy = getComputedStyle(el).overflowY; "
+            "if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 10 "
+            "&& el.clientHeight > best.clientHeight / 2 "
+            "&& !el.closest('[data-testid=\"stSidebar\"]')) { best = el; break; } } "
+            "best.scrollTo({top: best.scrollHeight, behavior: 'smooth'}); }, 200);</script>",
+            unsafe_allow_javascript=True)
 
 
 def live_steps(box, area, steps: list):
@@ -331,23 +367,58 @@ def render_turn(turn: Turn, key: str) -> None:
         render_pending(action, f"{key}-p{i}")
 
 
+ACTION_LABEL = {
+    ("pbc", ""): "Request PBC documents",
+    ("accuse", "submit"): "Submit accusation",
+    ("accuse", "withdraw"): "Withdraw accusation",
+    ("dossier", "create"): "Create case file",
+    ("dossier", "update"): "Add evidence to case file",
+    ("dossier", "exonerate"): "Clear a bystander",
+    ("dossier", "draft-reasoning"): "Draft the reasoning",
+    ("dossier", "export"): "Export case file",
+}
+ACCUSE_WARNING = ("This is final. Wrong accusations count against the team (in the Final, "
+                  "you only learn the result after the event).")
+
+
+def action_label(action: PendingAction) -> str:
+    sub = "" if action.command == "pbc" else (action.args[0] if action.args else "")
+    return ACTION_LABEL.get((action.command, sub), f"Run {action.command} {sub}".strip())
+
+
 def render_pending(action: PendingAction, key: str) -> None:
+    label = action_label(action)
     with st.container(border=True):
-        label = "Request PBC documents" if action.command == "pbc" else f"Run {action.command}"
+        if action.done:  # confirmed already: no second Review (it could charge again)
+            ui.status_badge("ok", f"{label} · done")
+            return
         ui.status_badge("metered" if action.units else "warning", f"{label} · needs your confirmation")
-        st.markdown(" ".join(f"`{a}`" for a in action.args) or "(no arguments)")
+        command_line = " ".join(action.args)
+        if len(command_line) > 160:  # long reasoning texts go into a fold, not a wall of code
+            st.markdown(" ".join(f"`{a}`" for a in action.args[:2]))
+            with st.expander("Full command"):
+                st.code(command_line, language="bash", wrap_lines=True)
+        else:
+            st.markdown(" ".join(f"`{a}`" for a in action.args) or "(no arguments)")
         if action.reason:
             st.caption(action.reason)
         if st.button("Review", key=key, icon=icon("evidence")):
-            body = f"**{label}**: {' '.join(action.args)}\n\n{action.reason}"
-            ui.confirm_dialog(label, body, action.units, lambda: execute(action))
+            body = action.reason or label
+            warning = ACCUSE_WARNING if (action.command, action.args[:1]) == ("accuse", ["submit"]) else ""
+            ui.confirm_dialog(label, body, action.units, lambda: execute(action), warning=warning,
+                              details=command_line)
 
 
 def execute(action: PendingAction) -> None:
-    result = EngineCli().run(EngineCli.confirmed(action.command, action.args))
-    add_message("assistant", f"Confirmed `{action.command} {' '.join(action.args)}`.\n\n"
-                             f"```json\n{str(result)[:3000]}\n```", Turn())
-    get_agent().note(f"The auditor confirmed {action.command} {action.args}. Result: {str(result)[:3000]}")
+    out = EngineCli().run(EngineCli.confirmed(action.command, action.args))
+    ok, text = describe_result(action.command, action.args, out)
+    action.done = ok
+    if ok:
+        add_message("assistant", text, Turn(), system=True)
+    else:
+        add_message("assistant", "", error=text)
+    get_agent().note(f"The auditor confirmed {action.command} {action.args}. Result: {text[:3000]}")
+    st.session_state.scroll_down = True
 
 
 def user_marker() -> None:
@@ -374,7 +445,7 @@ def render_history() -> None:
                 voice_ui.read_along(f"read-{conv_id()}-{n}", f"{conv_id()}-{n}", sp["audio"], sp["mime"],
                                     sp["words"], autoplay=msg.get("autoplay", False))
                 msg["autoplay"] = False  # play once, not on every rerun
-            elif msg["role"] == "assistant" and msg["text"] and not msg.get("error"):
+            elif msg["role"] == "assistant" and msg["text"] and not msg.get("error") and not msg.get("system"):
                 if st.button("Listen", key=f"listen-{n}", icon=icon("voice"), type="tertiary",
                              disabled=state().job is not None):
                     state().job = {"stage": "speak", "msg_index": n, "spoken": True, "files": [],
@@ -386,11 +457,15 @@ def render_history() -> None:
                 render_turn(msg["turn"], f"m{n}")
 
 
-def welcome() -> None:
+def welcome(loaded: bool = True) -> None:
     st.markdown(f"# {icon('app')} {APP_NAME}")
     st.markdown(f"**{TAGLINE}** Ask about the company's ledger, people and suppliers. "
                 "Attach the ledger and records with the paperclip to get started.")
     st.caption("Every answer names the tables and IDs it is based on. No proof, no accusation.")
+    if not loaded:  # example questions cannot work on an empty database
+        st.info("No data loaded yet. Attach the ledger CSV and the records zip with **+** below "
+                "and send them.", icon=icon("upload"))
+        return
     st.pills("Try", EXAMPLES, label_visibility="collapsed", key="example", on_change=pick_example,
              disabled=state().job is not None)
 
@@ -416,16 +491,23 @@ def main() -> None:
     sidebar()
     # Fixed slots at the top: when the first question is sent, the welcome slot is
     # emptied in the same instant (no faded welcome lingering while the agent works).
+    # The page is drawn first and the database status (a network call) is filled into
+    # its slot afterwards, so the app never shows a blank page while it connects.
     health_slot, welcome_slot = st.empty(), st.empty()
-    with health_slot.container():
-        health()
     if conv()["messages"]:
         welcome_slot.empty()
     else:
         with welcome_slot.container():
             welcome()
     render_history()
+    with health_slot.container():
+        loaded = health()
+    if not loaded and not conv()["messages"]:
+        with welcome_slot.container():
+            welcome(loaded=False)
     job = state().job
+    if job or st.session_state.pop("scroll_down", False):
+        scroll_to_bottom()
     if job and job.get("conv") in state().convs and job["conv"] != conv_id():
         state().current = job["conv"]  # a job always finishes in the chat it started in
         st.rerun()

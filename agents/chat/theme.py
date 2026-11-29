@@ -100,7 +100,11 @@ p, li {{ text-wrap: pretty; }}
 [data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] {{
   max-width: 1080px; padding-left: 24px; padding-right: 24px;
 }}
-[data-testid="stMainBlockContainer"] {{ padding-top: 32px; padding-bottom: 16px; }}
+[data-testid="stMainBlockContainer"] {{ padding-top: 32px; padding-bottom: 16px; overflow-x: clip; }}
+/* Long code lines (commands, IDs) wrap instead of widening the page. */
+[data-testid="stChatMessage"] pre, [data-testid="stChatMessage"] code {{
+  white-space: pre-wrap !important; overflow-wrap: anywhere;
+}}
 [data-testid="stBottomBlockContainer"] {{ padding-top: 8px; padding-bottom: 20px; }}
 /* Composer: grows to ~5 lines, then scrolls inside; long words wrap instead of
    stretching the box. */

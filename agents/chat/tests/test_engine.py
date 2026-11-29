@@ -137,3 +137,26 @@ def test_describe_one_table_uses_the_table_option():
     be.cli = FakeCli({"schema": {"ok": True, "data": [{"table_name": "suppliers", "columns": [["name", "text"]]}]}})
     be.describe("suppliers")
     assert be.cli.calls[-1] == ["schema", "--table", "suppliers"]
+
+
+def test_help_is_always_readable():
+    assert EngineCli.access("dossier", ["--help"]) == "read"
+    assert EngineCli.access("accuse", ["submit", "--help"]) == "read"
+
+
+def test_failed_engine_command_is_an_error_step():
+    a = object.__new__(agent.ChatAgent)
+    a.cli = FakeCli({"sample": {"ok": False, "error": {"type": "SystemExit", "message": "unrecognized arguments"}}})
+    out = a._cli({"command": "sample", "args": ["--max-per-cluster", "1"]}, agent.Turn())
+    assert out.startswith("ERROR") and "unrecognized" in out
+
+
+def test_confirmed_results_are_readable():
+    ok, text = backends.describe_result("pbc", ["GJ-1"], {"ok": True, "data": {
+        "requested_entries": ["GJ-1"], "net_new_units": 1,
+        "documents": [{"filename": "invoice-1.html", "document_id": "doc-1"}]}})
+    assert ok and "Received 1 document" in text and "invoice-1.html" in text and "{" not in text
+    ok, text = backends.describe_result("accuse", ["submit", "x"], {"ok": False, "error": {
+        "type": "ValueError", "message": "Blocked: failed Gate 3"}})
+    assert not ok and "Gate 3" in text
+    assert "45,165 journal entries" in backends.describe_ingest({"journal_entries_loaded": 45165})
