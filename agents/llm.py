@@ -106,7 +106,7 @@ class LiveGeminiInteractionsClient:
         self,
         api_key: str | None = None,
         env_file: Path | None = None,
-        timeout: float = 75.0,
+        timeout: float = 120.0,
     ) -> None:
         resolved_key = api_key
         if not resolved_key:

@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -95,51 +96,65 @@ class CorteaCliClient:
         ]
 
         env = {**os.environ, **self.extra_env}
-        try:
-            proc = subprocess.run(
-                full_cmd,
-                capture_output=True,
-                text=True,
-                timeout=180,
-                env=env,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise CorteaCliError(
-                command=" ".join(args),
-                error_type="TimeoutExpired",
-                message=f"Command timed out after 180s: {exc}",
-                returncode=-1,
-            ) from exc
+        can_retry = not (args and args[0] == "accuse")
+        max_attempts = 3 if can_retry else 1
+        last_err: CorteaCliError | None = None
 
-        stdout = proc.stdout.strip()
-        stderr = proc.stderr.strip()
+        for attempt in range(1, max_attempts + 1):
+            try:
+                proc = subprocess.run(
+                    full_cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=180,
+                    env=env,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise CorteaCliError(
+                    command=" ".join(args),
+                    error_type="TimeoutExpired",
+                    message=f"Command timed out after 180s: {exc}",
+                    returncode=-1,
+                ) from exc
 
-        if proc.returncode != 0:
-            err_type = "CommandError"
-            err_msg = stderr or stdout or f"Exited with return code {proc.returncode}"
-            if stderr:
-                try:
-                    payload = json.loads(stderr)
-                    if isinstance(payload, dict) and "error" in payload:
-                        err_type = payload["error"].get("type", err_type)
-                        err_msg = payload["error"].get("message", err_msg)
-                except json.JSONDecodeError:
-                    pass
-            elif stdout:
-                try:
-                    payload = json.loads(stdout)
-                    if isinstance(payload, dict) and "error" in payload:
-                        err_type = payload["error"].get("type", err_type)
-                        err_msg = payload["error"].get("message", err_msg)
-                except json.JSONDecodeError:
-                    pass
-            raise CorteaCliError(
-                command=" ".join(args),
-                error_type=err_type,
-                message=err_msg,
-                returncode=proc.returncode,
-            )
+            stdout = proc.stdout.strip()
+            stderr = proc.stderr.strip()
+
+            if proc.returncode != 0:
+                err_type = "CommandError"
+                err_msg = stderr or stdout or f"Exited with return code {proc.returncode}"
+                if stderr:
+                    try:
+                        payload = json.loads(stderr)
+                        if isinstance(payload, dict) and "error" in payload:
+                            err_type = payload["error"].get("type", err_type)
+                            err_msg = payload["error"].get("message", err_msg)
+                    except json.JSONDecodeError:
+                        pass
+                elif stdout:
+                    try:
+                        payload = json.loads(stdout)
+                        if isinstance(payload, dict) and "error" in payload:
+                            err_type = payload["error"].get("type", err_type)
+                            err_msg = payload["error"].get("message", err_msg)
+                    except json.JSONDecodeError:
+                        pass
+                last_err = CorteaCliError(
+                    command=" ".join(args),
+                    error_type=err_type,
+                    message=err_msg,
+                    returncode=proc.returncode,
+                )
+                is_transient = err_type == "OperationalError" or any(
+                    tok in err_msg.lower()
+                    for tok in ("name or service not known", "failed to resolve host", "connection refused", "server closed the connection")
+                )
+                if is_transient and attempt < max_attempts:
+                    time.sleep(float(attempt))
+                    continue
+                raise last_err
+            break
 
         try:
             payload = json.loads(stdout)

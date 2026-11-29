@@ -742,14 +742,28 @@ def _evaluate_three_gates(
                     corrob_sources.add(f"signal:{code_str}")
 
     if suspect_pid and "company_documents" in tables:
-        for doc_path, doc_kind, subj_ids in conn.execute(
-            "SELECT doc_path, doc_kind, subject_ids FROM company_documents WHERE subject_ids IS NOT NULL"
+        cited_rec_set = {p.strip() for p in dossier.record_paths if p}
+        name_low = suspect_name.strip().lower()
+        for doc_path, doc_kind, subj_ids, raw_text in conn.execute(
+            "SELECT doc_path, doc_kind, subject_ids, raw_text FROM company_documents"
         ):
-            if str(doc_kind) == "board_resolution":
+            dk = str(doc_kind or "")
+            if dk == "board_resolution":
                 continue
-            tokens = {t.strip().lower() for t in str(subj_ids).split("|") if t.strip()}
+            tokens = {t.strip().lower() for t in str(subj_ids or "").split("|") if t.strip()}
             if suspect_pid.lower() in tokens:
                 corrob_sources.add(f"doc:{doc_path}")
+            if (
+                str(doc_path) in cited_rec_set
+                and dk in ("covenant_certificate", "tax_filing", "financial_statement")
+                and (
+                    suspect_pid.lower() in tokens
+                    or suspect_pid.lower() in str(raw_text or "").lower()
+                    or (name_low and name_low in str(raw_text or "").lower())
+                )
+            ):
+                corrob_sources.add(f"certified_doc:{doc_path}")
+                has_actor_active_control_breach = True
 
     # Load Preparer Trap flag from actor_suspects when available.
     is_preparer_trap = False

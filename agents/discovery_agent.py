@@ -71,9 +71,9 @@ class DiscoveryConfig:
     """Configuration options for Stage 3 Discovery."""
 
     map_model: str = "gemini-4-hydrogen"
-    synth_model: str = "gemini-4-carbon"
+    synth_model: str = "gemini-4-neon"
     max_workers: int = 6
-    max_tool_turns: int = 12
+    max_tool_turns: int = 8
     max_rule_hit_ratio: float = 0.05
     max_rule_rows: int = 250
 
@@ -220,6 +220,7 @@ def run_discovery(
     for i in range(0, len(gov_docs), batch_size):
         batches.append(gov_docs[i:i + batch_size])
 
+    logger.info("Discovery: mapping %d governance docs in %d batches (%s)", len(gov_docs), len(batches), cfg.map_model)
     map_results: list[dict[str, Any]] = []
     if batches:
         workers = min(cfg.max_workers, len(batches))
@@ -230,6 +231,7 @@ def run_discovery(
                     map_results.append(f.result())
                 except (RuntimeError, ValueError, KeyError) as exc:
                     logger.error("Failed batch map execution: %s", exc)
+    logger.info("Discovery: map pass complete; starting SQL rule synthesis (%s, max_turns=%d)", cfg.synth_model, cfg.max_tool_turns)
 
     all_config_candidates: list[dict[str, str]] = []
     all_sql_invariants: list[dict[str, Any]] = []

@@ -1154,45 +1154,11 @@ def score_entries(
                         actor_id=emp_to_pid.get(emp_low),
                     )
 
-    # 2I. Void-storm AP supplier (abnormal repeated AP voids indicating unlogged/phantom goods deliveries).
-    void_bills_by_party: dict[str, list[EntryRecord]] = defaultdict(list)
-    nonvoid_bills_by_party: dict[str, list[EntryRecord]] = defaultdict(list)
-    for b in ap_entries:
-        pkey = _party_key(b)
-        if not pkey:
+    # 2I. Large inventory shrinkage write-offs and manual expense reclassifications.
+    for entry in entries:
+        if entry.entry_number in resolved_map:
             continue
-        if b.memo.lower().startswith("void"):
-            void_bills_by_party[pkey].append(b)
-        elif b.entry_number not in resolved_map:
-            nonvoid_bills_by_party[pkey].append(b)
-    void_counts = sorted((len(v) for v in void_bills_by_party.values()), reverse=True)
-    second_max_voids = void_counts[1] if len(void_counts) >= 2 else 0
-    for pkey, vlist in void_bills_by_party.items():
-        if len(vlist) >= 5 and len(vlist) >= max(5, second_max_voids * 3):
-            nv_list = nonvoid_bills_by_party.get(pkey, [])
-            v_dates = sorted(v.posting_date for v in vlist if v.posting_date is not None)
-            min_vd = v_dates[0] if v_dates else date.min
-            max_vd = v_dates[-1] if v_dates else date.max
-            in_window = [
-                b
-                for b in nv_list
-                if b.posting_date is not None
-                and min_vd <= b.posting_date <= max_vd
-                and b.total_debit_cents >= 1_000_000
-            ]
-            targets = in_window or nv_list
-            label = (targets[0].extracted_party if targets else vlist[0].extracted_party) or pkey
-            for b in targets:
-                add_signal(
-                    b.entry_number,
-                    RuleBucket.B2_CONCEALMENT,
-                    "B2_VOID_STORM_SUPPLIER",
-                    68.0,
-                    f"Supplier {label} has {len(vlist)} voided AP entries (next highest peer: {second_max_voids}); "
-                    f"verify physical goods receipt & stores log.",
-                    actor_id=b.preparer_id,
-                )
-        elif (
+        if (
             inv_accounts
             and bool(set(entry.credit_accounts) & inv_accounts)
             and _SHRINKAGE_MEMO_RE.search(entry.memo)

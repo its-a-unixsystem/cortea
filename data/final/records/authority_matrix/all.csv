@@ -1,0 +1,28 @@
+Record,Authority matrix
+Source,"Bnron Manufacturing, Inc."
+Number,Authority matrix
+
+Role,Title,Approval limit,Scope
+ceo,Chief executive officer,Unlimited,all
+cfo,Chief financial officer,Unlimited,all
+coo,Operations director,250000.00,own function
+controller,Financial controller,250000.00,own function
+fin_mgr,Finance manager,50000.00,own function
+gl,General ledger accountant,0.00,own function
+ap_sup,Accounts payable supervisor,10000.00,own function
+ap,Accounts payable specialist,0.00,own function
+ar,Accounts receivable specialist,0.00,own function
+treasury,Treasury manager,250000.00,own function
+pay_mgr,Payroll manager,50000.00,own function
+pay,Payroll administrator,0.00,own function
+hr,HR business partner,0.00,own function
+proc_dir,Procurement director,250000.00,own function
+buyer,Buyer,5000.00,own function
+wh_sup,Stores supervisor,5000.00,own function
+wh,Stores operative,0.00,own function
+sales_dir,Sales director,250000.00,own function
+sales_mgr,Regional sales manager,25000.00,own function
+rep,Account executive,0.00,own function
+dept_mgr,Department manager,10000.00,own function
+staff,Production and technical staff,0.00,none
+field,Field service technician,0.00,none

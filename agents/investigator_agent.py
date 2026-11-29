@@ -27,8 +27,8 @@ class InvestigatorConfig:
     """Configuration options for Stage 4 Cluster Investigator."""
 
     fast_model: str = "gemini-4-hydrogen"
-    deep_model: str = "gemini-4-carbon"
-    max_turns: int = 16
+    deep_model: str = "gemini-4-neon"
+    max_turns: int = 10
     base_cluster_units: int = 1
     high_synergy_cluster_units: int = 2
     umbrella_cluster_units: int = 3
@@ -558,13 +558,17 @@ def investigate_cluster(
         "beneficial owner, kickback recipient, or scheme instigator.\n"
         "2. OPERATIONAL DISPUTES & DECLARED LOOK-ALIKES: Check `disclosures`, `delegations`, `board_resolution`, and "
         "`meeting_minutes` before accusing. Formally disclosed relationships, board-approved transactions, legitimate daily "
-        "whole-dollar travel allowances, and routine clerical overrides (e.g., AP duplicate-check overrides paying the real "
-        "supplier account, or AR billing-hold releases without personal benefit) are NOT fraud — call `mark_cluster_innocent`! "
-        "Conversely, DO accuse when primary PBC documents prove: (a) unauthorized supplier bank diversion, (b) self-approved "
-        "off-master wire outside written delegation to the actor's own bank account, (c) undisclosed related-party supplier "
-        "or false covenant certification, (d) expense claim total inflated above attached receipts, (e) HR creation of ghost "
-        "employees paid to the actor's or household member's account, or (f) goods POs with `Stores log entry: None recorded` "
-        "where the requester falsely claims direct-to-site delivery when challenged by stores.\n"
+        "whole-dollar travel allowances, direct-to-site goods deliveries without a stores log entry (unless kickback or "
+        "undisclosed supplier ownership is proven), routine clerical overrides (e.g., AP duplicate-check overrides paying "
+        "the real supplier account, or AR billing-hold releases without personal benefit), benign revenue timing/credit notes "
+        "without personal incentive gain, and passive family minority ownership in a long-established supplier where the "
+        "employee never onboarded or approved the supplier are NOT fraud — call `mark_cluster_innocent`! "
+        "Conversely, DO accuse when primary documents prove: (a) unauthorized supplier bank diversion, (b) self-approved "
+        "off-master wire outside written delegation to the actor's own bank account, (c) off-master wire with a forged "
+        "approval (`Changed by p-A` recording `approved as p-B` where `p-A != p-B`) or payee setup `Address as keyed` "
+        "matching the actor's `Home address` instead of the entity's registered address, (d) undisclosed related-party "
+        "supplier where the actor actively onboarded/approved/directed payments, (e) expense claim total inflated above "
+        "attached receipts, or (f) HR creation of ghost employees paid to the actor's or household member's account.\n"
         "3. PROBE LADDER (0 -> 1 -> 2..3): First inspect context and SQL (0 units). Then request PBC (`fetch_pbc`) for "
         "1 decisive unresolved operational journal entry (GJ-...). Stop fetching PBC as soon as active documentary proof "
         "identifies the true culprit or clears the cluster.\n"

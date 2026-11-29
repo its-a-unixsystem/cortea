@@ -844,6 +844,7 @@ def extract_pbc_document_actors(
     staff_by_pid = {s.person_id: s for s in staff_refs}
     acct_owners: dict[str, tuple[_StaffRef, str]] = {}
     household_to_staff: dict[str, tuple[_StaffRef, str]] = {}
+    home_addr_to_staff: dict[str, tuple[_StaffRef, str]] = {}
     docs_by_entry: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
 
     for did, en, fn, txt in all_docs:
@@ -858,11 +859,17 @@ def extract_pbc_document_actors(
             if owner is not None:
                 for acct in set(re.findall(r"\bACCT-\d+\b", txt_s)):
                     acct_owners[acct] = (owner, fn_s)
-                if fn_low.startswith("personnel_file-") and "Emergency contacts and household" in txt_s:
-                    hh_sec = txt_s.split("Emergency contacts and household", 1)[1].split("HR actions", 1)[0]
-                    for nm in re.findall(r"\b([A-Z][a-z]+ [A-Z]\. [A-Z][a-z]+)\b", hh_sec):
-                        if nm.lower() != owner.name.lower():
-                            household_to_staff[nm.lower()] = (owner, fn_s)
+                if fn_low.startswith("personnel_file-"):
+                    m_home = re.search(r"Home\s+address\s*\n\s*([^\n]+)", txt_s, re.IGNORECASE)
+                    if m_home:
+                        h_norm = re.sub(r"\s+", " ", m_home.group(1)).strip().lower()
+                        if len(h_norm) >= 10:
+                            home_addr_to_staff[h_norm] = (owner, fn_s)
+                    if "Emergency contacts and household" in txt_s:
+                        hh_sec = txt_s.split("Emergency contacts and household", 1)[1].split("HR actions", 1)[0]
+                        for nm in re.findall(r"\b([A-Z][a-z]+ [A-Z]\. [A-Z][a-z]+)\b", hh_sec):
+                            if nm.lower() != owner.name.lower():
+                                household_to_staff[nm.lower()] = (owner, fn_s)
 
     seen_cross: set[tuple[str, str, str, str]] = set()
     for en_s, edocs in docs_by_entry.items():
@@ -874,8 +881,6 @@ def extract_pbc_document_actors(
         claimant_ref: _StaffRef | None = None
         rcpt_sum = 0.0
         rcpt_cnt = 0
-        phantom_grn = False
-        po_requester: tuple[str, _StaffRef] | None = None
 
         for did, fn_s, txt_s in edocs:
             fn_low = fn_s.lower()
@@ -911,6 +916,39 @@ def extract_pbc_document_actors(
                                     True, cp_id, cp_name,
                                     json.dumps({"filename": fn_s, "household_contact": nm, "source_doc": src_fn}),
                                 ))
+            # Check staff Home address keyed as Payee / Holder address on off-master wire or vendor
+            if fn_low.startswith(("payee_setup", "account_holder")) and home_addr_to_staff:
+                m_pa = re.search(r"(?:Address\s+as\s+keyed|Holder\s+address)\s*\n\s*([^\n]+)", txt_s, re.IGNORECASE)
+                if m_pa:
+                    pa_norm = re.sub(r"\s+", " ", m_pa.group(1)).strip().lower()
+                    if pa_norm in home_addr_to_staff:
+                        owner, src_fn = home_addr_to_staff[pa_norm]
+                        ckey = (did, en_s, owner.person_id, "bank_beneficiary")
+                        if ckey not in seen_cross:
+                            seen_cross.add(ckey)
+                            rows_to_copy.append((
+                                did, en_s, owner.person_id, owner.name, "bank_beneficiary",
+                                f"Payee address {m_pa.group(1).strip()!r} on {fn_s} matches Home address of {owner.name} ({src_fn}).",
+                                True, cp_id, cp_name,
+                                json.dumps({"filename": fn_s, "matched_home_address": m_pa.group(1).strip(), "source_doc": src_fn}),
+                            ))
+            # Check forged approval in entry_change_history (Changed by p-A | New value=approved as p-B where A != B)
+            if fn_low.startswith("entry_change_history"):
+                for line in txt_s.splitlines():
+                    m_by = re.search(r"Changed\s+by=[^\(|]*\((p-\d+)\)", line, re.IGNORECASE)
+                    m_as = re.search(r"approved\s+as\s+(p-\d+)", line, re.IGNORECASE)
+                    if m_by and m_as and m_by.group(1).lower() != m_as.group(1).lower():
+                        forger = staff_by_pid.get(m_by.group(1).lower())
+                        if forger is not None:
+                            ckey = (did, en_s, forger.person_id, "override_user")
+                            if ckey not in seen_cross:
+                                seen_cross.add(ckey)
+                                rows_to_copy.append((
+                                    did, en_s, forger.person_id, forger.name, "override_user",
+                                    f"Forged approval: {forger.name} ({forger.person_id}) recorded 'approved as {m_as.group(1)}' on {en_s}.",
+                                    True, cp_id, cp_name,
+                                    json.dumps({"filename": fn_s, "forged_as": m_as.group(1)}),
+                                ))
             # Track claim_form vs expense_receipts
             if fn_low.startswith("claim_form"):
                 claim_doc_id = did
@@ -925,14 +963,6 @@ def extract_pbc_document_actors(
                 if m_rt:
                     rcpt_sum += float(m_rt[-1].replace(",", ""))
                     rcpt_cnt += 1
-            # Track phantom goods receipt vs PO requester
-            elif fn_low.startswith("goods_receipt"):
-                if re.search(r"Category[\s.:]+(?:goods|equipment)\b", txt_s, re.IGNORECASE) and "None recorded" in txt_s:
-                    phantom_grn = True
-            elif fn_low.startswith("purchase_order"):
-                m_req = re.search(r"Requested\s+by\s+[^\n]*?\((p-\d+)\)", txt_s, re.IGNORECASE)
-                if m_req and m_req.group(1).lower() in staff_by_pid:
-                    po_requester = (did, staff_by_pid[m_req.group(1).lower()])
 
         if claim_doc_id and claim_total is not None and claimant_ref is not None and rcpt_cnt >= 1:
             diff = round(claim_total - rcpt_sum, 2)
@@ -946,17 +976,6 @@ def extract_pbc_document_actors(
                         True, cp_id, cp_name,
                         json.dumps({"receipt_inflation_usd": diff, "claim_total": claim_total, "receipt_sum": rcpt_sum}),
                     ))
-        if phantom_grn and po_requester is not None:
-            po_did, req_ref = po_requester
-            ckey = (po_did, en_s, req_ref.person_id, "requester")
-            if ckey not in seen_cross:
-                seen_cross.add(ckey)
-                rows_to_copy.append((
-                    po_did, en_s, req_ref.person_id, req_ref.name, "requester",
-                    f"Goods PO requested by {req_ref.name} ({req_ref.person_id}) has no stores log entry recorded on goods receipt.",
-                    True, cp_id, cp_name,
-                    json.dumps({"phantom_goods_no_stores_log": True}),
-                ))
 
     if rows_to_copy:
         with conn.cursor() as cur:

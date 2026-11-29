@@ -508,14 +508,30 @@ def rollup_and_cluster(
             party_label = entry.extracted_party or entry.extracted_party_norm or "Unknown"
             off_master_groups[party_label].append((en, res, entry))
 
-    def _off_master_priority(items: list[tuple[str, EntryRiskResult, EntryRecord]]) -> tuple[int, float, float]:
+    # Count how many recurring (>= 3 entries) off-master payees each sole preparer handles
+    # so we can distinguish a routine bulk wire preparer from a staffer running a private recurring payee.
+    sole_prep_recurring_payees: dict[str, int] = defaultdict(int)
+    for _items in off_master_groups.values():
+        if len(_items) >= 3:
+            _preps = {x[2].preparer_id for x in _items if x[2].preparer_id}
+            if len(_preps) == 1:
+                sole_prep_recurring_payees[next(iter(_preps))] += 1
+
+    def _off_master_priority(items: list[tuple[str, EntryRiskResult, EntryRecord]]) -> tuple[int, int, float, float]:
         has_unauth_self = any(
             "A_SELF_APPROVAL" in x[1].rule_codes
             and "A_AUTHORITY_LIMIT_EXCEEDED" in x[1].rule_codes
             for x in items
         )
+        preps = {x[2].preparer_id for x in items if x[2].preparer_id}
+        is_private_recurring = (
+            len(items) >= 4
+            and len(preps) == 1
+            and sole_prep_recurring_payees.get(next(iter(preps)), 0) <= 2
+        )
         return (
             1 if has_unauth_self else 0,
+            1 if is_private_recurring else 0,
             max(x[1].final_score for x in items),
             sum(x[2].total_debit_cents for x in items) / 100.0,
         )
@@ -526,14 +542,20 @@ def rollup_and_cluster(
             -_off_master_priority(kv[1])[0],
             -_off_master_priority(kv[1])[1],
             -_off_master_priority(kv[1])[2],
+            -_off_master_priority(kv[1])[3],
             kv[0],
         ),
     )[:8]:
         items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
         tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
         max_s = max(x[1].final_score for x in items)
-        unauth_self_bonus = 120.0 if _off_master_priority(items)[0] else 0.0
-        rank_score = round(min(max_s, 180.0) + unauth_self_bonus + min(tot_d / 10000.0, 25.0), 2)
+        prio = _off_master_priority(items)
+        unauth_self_bonus = 120.0 if prio[0] else 0.0
+        private_recurring_bonus = 95.0 if (prio[1] and not prio[0]) else 0.0
+        rank_score = round(
+            min(max_s, 180.0) + unauth_self_bonus + private_recurring_bonus + min(tot_d / 10000.0, 25.0),
+            2,
+        )
         en_list = [x[0] for x in items]
         sample_ids = _dedupe_preserve(en_list[:2])
         clustered_entries.update(en_list)
@@ -689,7 +711,13 @@ def rollup_and_cluster(
         )
     ]
     if rev_items:
-        rev_items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        rev_items.sort(
+            key=lambda x: (
+                -x[1].final_score,
+                -x[2].total_debit_cents,
+                x[0],
+            )
+        )
         tot_d = sum(x[2].total_debit_cents for x in rev_items) / 100.0
         max_s = max(x[1].final_score for x in rev_items)
         en_list = [x[0] for x in rev_items]
@@ -715,7 +743,7 @@ def rollup_and_cluster(
                     candidate_actor_ids=collect_actor_ids(rev_items),
                 ),
                 sample_ids,
-                "Unshipped manual sale + post-period credit note pair to identify billing-hold override or cutoff abuse.",
+                "Outlier sales-rep cutoff sale + post-period credit note pair to identify premature billing pressure.",
             )
         )
 
@@ -760,55 +788,52 @@ def rollup_and_cluster(
             )
         )
 
-    # 5B. PHANTOM_GOODS_PROCUREMENT (void-storm AP suppliers with potential unlogged direct-to-site goods)
-    void_storm_groups: dict[str, list[tuple[str, EntryRiskResult, EntryRecord]]] = defaultdict(list)
-    for en, res in risk_results.items():
-        if res.is_resolved:
-            continue
-        if "B2_VOID_STORM_SUPPLIER" in res.rule_codes:
-            entry = entry_map[en]
-            label = entry.extracted_party or entry.matched_supplier_id or "Unknown"
-            void_storm_groups[label].append((en, res, entry))
-    for sup_label, items in sorted(
-        void_storm_groups.items(),
-        key=lambda kv: (-sum(x[2].total_debit_cents for x in kv[1]), kv[0]),
-    )[:3]:
-        # Sample mid-window goods invoices (median posting date) to maximize hitting active scheme window.
-        items_by_date = sorted(items, key=lambda x: (x[2].posting_date or date.min, x[0]))
-        mid_idx = len(items_by_date) // 2
-        sample_candidates = [items_by_date[mid_idx][0]]
-        if mid_idx > 0:
-            sample_candidates.append(items_by_date[mid_idx - 1][0])
-        elif len(items_by_date) > 1:
-            sample_candidates.append(items_by_date[1][0])
-        tot_d = sum(x[2].total_debit_cents for x in items) / 100.0
-        max_s = max(x[1].final_score for x in items)
-        en_list = [x[0] for x in items_by_date]
+    # 6A. SELF_APPROVED_EXPENSES (executives/managers self-approving their own expense claims)
+    self_ec_items = [
+        (en, res, entry_map[en])
+        for en, res in risk_results.items()
+        if not res.is_resolved
+        and en not in clustered_entries
+        and "B1_EXPENSE_CLAIMANT_SELF_APPROVED" in res.rule_codes
+    ]
+    if self_ec_items:
+        self_ec_items.sort(key=lambda x: (-x[1].final_score, -x[2].total_debit_cents, x[0]))
+        tot_d = sum(x[2].total_debit_cents for x in self_ec_items) / 100.0
+        max_s = max(x[1].final_score for x in self_ec_items)
+        en_list = [x[0] for x in self_ec_items]
+        self_sample: list[str] = []
+        seen_self: set[str] = set()
+        for en, _, je in self_ec_items:
+            ckey = (je.preparer_id or je.extracted_emp_no or en).lower()
+            if ckey not in seen_self:
+                seen_self.add(ckey)
+                self_sample.append(en)
+            if len(self_sample) >= 2:
+                break
         clustered_entries.update(en_list)
         clusters_meta.append(
             (
                 HypothesisCluster(
-                    cluster_id=unique_cid(f"PHANTOM_GOODS::{_slug(sup_label)}"),
-                    kind=ClusterKind.RAPID_PAID_INSIDER_SUPPLIER.value,
-                    title=f"Void-storm procurement supplier {sup_label!r} ({len(items)} entries, ${tot_d:,.2f})",
-                    score=round(max_s + 160.0, 2),
+                    cluster_id=unique_cid("SELF_APPROVED_EXPENSES"),
+                    kind=ClusterKind.EXPENSE_REIMBURSEMENT_FRAUD.value,
+                    title=f"Self-approved expense claims ({len(self_ec_items)} entries, ${tot_d:,.2f})",
+                    score=round(min(max_s, 140.0) + 120.0, 2),
                     entry_numbers=tuple(en_list),
-                    candidate_actor_ids=collect_actor_ids(items),
+                    candidate_actor_ids=collect_actor_ids(self_ec_items),
                 ),
-                _dedupe_preserve(sample_candidates)[:2],
-                "Mid-window AP goods vouchers to inspect PO requester, goods receipt stores log, and correspondence.",
+                self_sample or en_list[:2],
+                "Self-approved expense claims to verify personnel file, related-party ties, and receipts.",
             )
         )
 
-    # 6. EXPENSE_REIMBURSEMENT_FRAUD
+    # 6B. EXPENSE_REIMBURSEMENT_FRAUD (sub-threshold structuring & outlier non-whole-dollar claimants)
     ec_items = [
         (en, res, entry_map[en])
         for en, res in risk_results.items()
         if not res.is_resolved
         and en not in clustered_entries
         and (
-            "B1_EXPENSE_CLAIMANT_SELF_APPROVED" in res.rule_codes
-            or "B2_OUTLIER_EXPENSE_CLAIMANT" in res.rule_codes
+            "B2_OUTLIER_EXPENSE_CLAIMANT" in res.rule_codes
             or "B2_SPLIT_EXPENSE_CLAIMS" in res.rule_codes
             or "B2_UNDER_EXPENSE_THRESHOLD" in res.rule_codes
             or (
@@ -820,7 +845,6 @@ def rollup_and_cluster(
     if ec_items:
         ec_items.sort(
             key=lambda x: (
-                -int("B1_EXPENSE_CLAIMANT_SELF_APPROVED" in x[1].rule_codes),
                 -int("B2_OUTLIER_EXPENSE_CLAIMANT" in x[1].rule_codes),
                 -x[1].final_score,
                 -x[2].total_debit_cents,
@@ -830,7 +854,6 @@ def rollup_and_cluster(
         tot_d = sum(x[2].total_debit_cents for x in ec_items) / 100.0
         max_s = max(x[1].final_score for x in ec_items)
         en_list = [x[0] for x in ec_items]
-        # Sample 1 decisive entry per distinct top claimant (captures both self-approving execs and receipt-inflating structurers).
         ec_sample: list[str] = []
         seen_claimants: set[str] = set()
         for en, _, je in ec_items:
@@ -838,7 +861,7 @@ def rollup_and_cluster(
             if ckey not in seen_claimants:
                 seen_claimants.add(ckey)
                 ec_sample.append(en)
-            if len(ec_sample) >= 3:
+            if len(ec_sample) >= 2:
                 break
         clustered_entries.update(en_list)
         clusters_meta.append(
@@ -846,13 +869,13 @@ def rollup_and_cluster(
                 HypothesisCluster(
                     cluster_id=unique_cid("EXPENSE_CLAIM_ABUSE"),
                     kind=ClusterKind.EXPENSE_REIMBURSEMENT_FRAUD.value,
-                    title=f"Self-approved, split & outlier expense claims ({len(ec_items)} entries, ${tot_d:,.2f})",
+                    title=f"Structured & outlier non-whole-dollar expense claims ({len(ec_items)} entries, ${tot_d:,.2f})",
                     score=round(min(max_s, 140.0) + 115.0, 2),
                     entry_numbers=tuple(en_list),
                     candidate_actor_ids=collect_actor_ids(ec_items),
                 ),
-                ec_sample or en_list[:3],
-                "Top self-approved and sub-threshold non-whole-dollar expense claims per distinct claimant to compare against original receipts.",
+                ec_sample or en_list[:2],
+                "Top sub-threshold non-whole-dollar expense claims per distinct claimant to compare against original receipts.",
             )
         )
 

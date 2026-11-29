@@ -1,0 +1,45 @@
+Record,Chart of accounts
+Source,"Bnron Manufacturing, Inc."
+Number,Chart of accounts
+
+Account,Name
+ACCRUED 001,Accrued expenses
+ACCRUED INTEREST 001,Accrued interest payable
+ACCUM DEPR 001,Accumulated depreciation
+AP 001,Accounts payable
+AR 001,Accounts receivable
+BANK FEES 001,Bank charges
+BUILDINGS 001,Buildings
+CAPITAL 001,Retained earnings
+CASH 001,Cash
+CASH 002,Payroll bank account
+COGS 001,Cost of goods sold
+DEPR EXPENSE 001,Depreciation expense
+DIVIDENDS PAYABLE 001,Dividends payable
+FIXED ASSET 001,Property and equipment
+FREIGHT 001,Freight and logistics
+INSURANCE 001,Insurance
+INTEREST 001,Interest income
+INTEREST EXPENSE 001,Interest expense
+INVENTORY 001,Inventory
+INVENTORY ADJ 001,Stock count variance
+LAND 001,Land
+LOAN 001,Term loan payable
+LOAN 002,Revolving credit facility
+MARKETING 001,Marketing
+MEALS 001,Meals and entertainment
+OFFICE 001,Office and supplies
+PAYROLL TAX 001,Employer payroll taxes
+PROF FEES 001,Professional fees
+PROPERTY TAX 001,Property tax
+RENT 001,Rent and occupancy
+REPAIRS 001,Repairs and maintenance
+SALES TAX 001,Sales tax payable
+SERVICE REVENUE 001,Product sales
+SERVICE REVENUE 002,Installation and service revenue
+SHARE CAPITAL 001,Share capital
+SHARE PREMIUM 001,Additional paid-in capital
+TRAVEL 001,Travel
+UTILITIES 001,Utilities
+WAGES 001,Wages and salaries
+WH PAYABLE 001,Payroll withholdings payable

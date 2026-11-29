@@ -1,0 +1,16 @@
+Record,Rent payment schedule
+Source,"Bnron Manufacturing, Inc."
+Lease,LS-04
+Lessor,Quordale Properties LLC
+Premises,"Spares depot (SITE-06), 7671 Canal Road, Brightwater"
+Term starts,2022-08-13
+Term ends,2025-06-30
+Monthly rent,170000.00
+
+Period,Paid on,Amount,Journal entry
+2025-01,2025-01-02,170000.00,GJ-2025-0000462
+2025-02,2025-02-03,170000.00,GJ-2025-0030667
+2025-03,2025-03-03,170000.00,GJ-2025-0062757
+2025-04,2025-04-01,170000.00,GJ-2025-0096838
+2025-05,2025-05-01,170000.00,GJ-2025-0132244
+2025-06,2025-06-02,170000.00,GJ-2025-0169213

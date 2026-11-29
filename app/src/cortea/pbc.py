@@ -29,6 +29,7 @@ from cortea.adapters.gateway import (
 )
 from cortea.adapters.ocr import (
     OcrAdapter,
+    OcrError,
     detect_pdf_ocr_pages,
     slice_pdf_pages,
 )
@@ -363,21 +364,25 @@ def _extract_pdf(
                 if len(reader.pages) > 5 and len(flagged) < len(reader.pages)
                 else content
             )
-            ocr_res = ocr.extract_visual(slice_bytes, filename=filename, mime_type="application/pdf")
-            for k, v in ocr_res.kv.items():
-                kv.setdefault(k, v)
-            if ocr_res.raw_text and ocr_res.raw_text not in raw_text:
-                raw_text = (raw_text + "\n\n" + ocr_res.raw_text).strip() if raw_text else ocr_res.raw_text
-            if ocr_res.visual_notes:
-                notes_str = "\n".join(ocr_res.visual_notes)
-                raw_text = (raw_text + "\n\n" + notes_str).strip() if raw_text else notes_str
-            if ocr_res.tables:
-                for tbl in ocr_res.tables:
-                    if isinstance(tbl, dict) and "headers" in tbl and "rows" in tbl:
-                        tables.append(tbl)
-                    elif isinstance(tbl, list) and tbl and isinstance(tbl[0], dict):
-                        h = sorted({k for r in tbl for k in r})
-                        tables.append({"headers": h, "rows": tbl})
+            try:
+                ocr_res = ocr.extract_visual(slice_bytes, filename=filename, mime_type="application/pdf")
+            except OcrError:
+                ocr_res = None
+            if ocr_res is not None:
+                for k, v in ocr_res.kv.items():
+                    kv.setdefault(k, v)
+                if ocr_res.raw_text and ocr_res.raw_text not in raw_text:
+                    raw_text = (raw_text + "\n\n" + ocr_res.raw_text).strip() if raw_text else ocr_res.raw_text
+                if ocr_res.visual_notes:
+                    notes_str = "\n".join(ocr_res.visual_notes)
+                    raw_text = (raw_text + "\n\n" + notes_str).strip() if raw_text else notes_str
+                if ocr_res.tables:
+                    for tbl in ocr_res.tables:
+                        if isinstance(tbl, dict) and "headers" in tbl and "rows" in tbl:
+                            tables.append(tbl)
+                        elif isinstance(tbl, list) and tbl and isinstance(tbl[0], dict):
+                            h = sorted({k for r in tbl for k in r})
+                            tables.append({"headers": h, "rows": tbl})
 
     return ExtractedDocumentContent(kv=kv, tables=tables, raw_text=raw_text)
 
@@ -747,7 +752,10 @@ def extract_document_content(
                 if ext in {".tif", ".tiff"}
                 else "image/png"
             )
-            ocr_res = ocr.extract_visual(content, filename=filename, mime_type=resolved_mime)
+            try:
+                ocr_res = ocr.extract_visual(content, filename=filename, mime_type=resolved_mime)
+            except OcrError:
+                return base
             kv = dict(base.kv)
             for k, v in ocr_res.kv.items():
                 kv.setdefault(k, v)

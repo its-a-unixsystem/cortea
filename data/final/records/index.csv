@@ -1,0 +1,95 @@
+path,kind,subject ids,title
+access_rights/all.csv,access_rights,all,System access rights listing
+authority_matrix/all.csv,authority_matrix,all,Authority matrix
+board_resolution/BR-2025-01.html,board_resolution,BR-2025-01,Board resolution
+board_resolution/BR-2025-02.html,board_resolution,BR-2025-02,Board resolution
+capital_event/CE-2025-01.html,capital_event,CE-2025-01,Dividend and capital event record
+chart_of_accounts/all.csv,chart_of_accounts,all,Chart of accounts
+company/access-rights.csv,company,,Access rights
+company/authority-matrix.csv,company,,Authority matrix
+company/customer-list.csv,company,,Customer list
+company/organisation-manual.pdf,company,,Organisation manual
+company/policy-cap.pdf,company,,Capital expenditure policy
+company/policy-doa.pdf,company,,Delegation of authority policy
+company/policy-exp.pdf,company,,Travel and expenses policy
+company/policy-pay.pdf,company,,Payments and bank details policy
+company/policy-proc.pdf,company,,Procurement policy
+company/policy-rev.pdf,company,,Revenue recognition policy
+company/policy-stk.pdf,company,,Stock counts policy
+company/staff-directory.csv,company,,Staff directory
+company/supplier-list.csv,company,,Supplier list
+covenant_certificate/RCF-01-2025-Q1.html,covenant_certificate,RCF-01|2025-Q1,Covenant compliance certificate
+covenant_certificate/RCF-01-2025-Q2.html,covenant_certificate,RCF-01|2025-Q2,Covenant compliance certificate
+covenant_certificate/RCF-01-2025-Q3.html,covenant_certificate,RCF-01|2025-Q3,Covenant compliance certificate
+covenant_certificate/RCF-01-2025-Q4.html,covenant_certificate,RCF-01|2025-Q4,Covenant compliance certificate
+covenant_certificate/TL-01-2025-Q1.html,covenant_certificate,TL-01|2025-Q1,Covenant compliance certificate
+covenant_certificate/TL-01-2025-Q2.html,covenant_certificate,TL-01|2025-Q2,Covenant compliance certificate
+covenant_certificate/TL-01-2025-Q3.html,covenant_certificate,TL-01|2025-Q3,Covenant compliance certificate
+covenant_certificate/TL-01-2025-Q4.html,covenant_certificate,TL-01|2025-Q4,Covenant compliance certificate
+delegations/all.csv,delegations,all,Register of delegated approval authority
+disclosures/all.csv,disclosures,all,Register of disclosed outside interests
+insurance_policy/POL-131760.html,insurance_policy,POL-131760,Insurance policy schedule
+insurance_policy/POL-186825.pdf,insurance_policy,POL-186825,Insurance policy schedule
+insurance_policy/POL-238841.html,insurance_policy,POL-238841,Insurance policy schedule
+item_master/list.csv,item_master,list,Item master data
+lease_agreement/LS-01.html,lease_agreement,LS-01,Lease agreement
+lease_agreement/LS-02.html,lease_agreement,LS-02,Lease agreement
+lease_agreement/LS-03.html,lease_agreement,LS-03,Lease agreement
+lease_agreement/LS-04.html,lease_agreement,LS-04,Lease agreement
+lease_agreement/LS-04R.html,lease_agreement,LS-04R,Lease agreement
+loan_agreement/RCF-01.pdf,loan_agreement,RCF-01,Loan facility agreement
+loan_agreement/TL-01.html,loan_agreement,TL-01,Loan facility agreement
+loan_statement/RCF-01.csv,loan_statement,RCF-01,Loan account statement
+loan_statement/TL-01.csv,loan_statement,TL-01,Loan account statement
+meeting_minutes/BM-2025-1.html,meeting_minutes,BM-2025-1,Meeting minutes
+meeting_minutes/BM-2025-2.html,meeting_minutes,BM-2025-2,Meeting minutes
+meeting_minutes/BM-2025-3.html,meeting_minutes,BM-2025-3,Meeting minutes
+meeting_minutes/BM-2025-4.html,meeting_minutes,BM-2025-4,Meeting minutes
+meeting_minutes/MM-2025-01.html,meeting_minutes,MM-2025-01,Meeting minutes
+meeting_minutes/MM-2025-02.html,meeting_minutes,MM-2025-02,Meeting minutes
+meeting_minutes/MM-2025-03.html,meeting_minutes,MM-2025-03,Meeting minutes
+meeting_minutes/MM-2025-04.html,meeting_minutes,MM-2025-04,Meeting minutes
+meeting_minutes/MM-2025-05.pdf,meeting_minutes,MM-2025-05,Meeting minutes
+meeting_minutes/MM-2025-06.pdf,meeting_minutes,MM-2025-06,Meeting minutes
+meeting_minutes/MM-2025-07.html,meeting_minutes,MM-2025-07,Meeting minutes
+meeting_minutes/MM-2025-08.html,meeting_minutes,MM-2025-08,Meeting minutes
+meeting_minutes/MM-2025-09.html,meeting_minutes,MM-2025-09,Meeting minutes
+meeting_minutes/MM-2025-10.html,meeting_minutes,MM-2025-10,Meeting minutes
+meeting_minutes/MM-2025-11.html,meeting_minutes,MM-2025-11,Meeting minutes
+meeting_minutes/MM-2025-12.html,meeting_minutes,MM-2025-12,Meeting minutes
+opening_items/all.csv,opening_items,all,Opening receivables and payables
+policy/POL-CAP.html,policy,POL-CAP,Company policy
+policy/POL-DOA.html,policy,POL-DOA,Company policy
+policy/POL-EXP.html,policy,POL-EXP,Company policy
+policy/POL-PAY.html,policy,POL-PAY,Company policy
+policy/POL-PROC.html,policy,POL-PROC,Company policy
+policy/POL-REV.html,policy,POL-REV,Company policy
+policy/POL-STK.html,policy,POL-STK,Company policy
+property_purchase_file/PT-01.html,property_purchase_file,PT-01,Property purchase file
+property_title/SITE-02.html,property_title,SITE-02,Property title record
+property_title/SITE-03.html,property_title,SITE-03,Property title record
+property_title/SITE-07.html,property_title,SITE-07,Property title record
+property_title/SITE-08.pdf,property_title,SITE-08,Property title record
+property_title/SITE-09.html,property_title,SITE-09,Property title record
+property_title/SITE-10.html,property_title,SITE-10,Property title record
+rent_schedule/LS-01.csv,rent_schedule,LS-01,Rent payment schedule
+rent_schedule/LS-02.csv,rent_schedule,LS-02,Rent payment schedule
+rent_schedule/LS-03.csv,rent_schedule,LS-03,Rent payment schedule
+rent_schedule/LS-04.csv,rent_schedule,LS-04,Rent payment schedule
+rent_schedule/LS-04R.csv,rent_schedule,LS-04R,Rent payment schedule
+share_register/all.csv,share_register,all,Share register
+tax_filings/all.csv,tax_filings,all,Tax filings register
+trial_balance/2025-01.csv,trial_balance,2025-01,Trial balance
+trial_balance/2025-02.csv,trial_balance,2025-02,Trial balance
+trial_balance/2025-03.csv,trial_balance,2025-03,Trial balance
+trial_balance/2025-04.csv,trial_balance,2025-04,Trial balance
+trial_balance/2025-05.csv,trial_balance,2025-05,Trial balance
+trial_balance/2025-06.csv,trial_balance,2025-06,Trial balance
+trial_balance/2025-07.csv,trial_balance,2025-07,Trial balance
+trial_balance/2025-08.csv,trial_balance,2025-08,Trial balance
+trial_balance/2025-09.csv,trial_balance,2025-09,Trial balance
+trial_balance/2025-10.csv,trial_balance,2025-10,Trial balance
+trial_balance/2025-11.csv,trial_balance,2025-11,Trial balance
+trial_balance/2025-12.csv,trial_balance,2025-12,Trial balance
+trial_balance/2025.csv,trial_balance,2025,Trial balance
+trial_balance/2026-01.csv,trial_balance,2026-01,Trial balance

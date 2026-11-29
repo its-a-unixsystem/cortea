@@ -74,13 +74,27 @@ def _clone_schema_stage1(base_cfg: AppConfig, src_schema: str, dst_schema: str) 
                         )
                     )
                     cur.execute(
-                        sql.SQL("INSERT INTO {}.{} SELECT * FROM {}.{}").format(
-                            sql.Identifier(dst_schema),
-                            sql.Identifier(t),
-                            sql.Identifier(src_schema),
-                            sql.Identifier(t),
-                        )
+                        """
+                        SELECT column_name
+                        FROM information_schema.columns
+                        WHERE table_schema = %s AND table_name = %s AND is_generated = 'NEVER'
+                        ORDER BY ordinal_position
+                        """,
+                        (src_schema, t),
                     )
+                    cols = [r[0] for r in cur.fetchall()]
+                    if cols:
+                        col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+                        cur.execute(
+                            sql.SQL("INSERT INTO {}.{} ({}) SELECT {} FROM {}.{}").format(
+                                sql.Identifier(dst_schema),
+                                sql.Identifier(t),
+                                col_sql,
+                                col_sql,
+                                sql.Identifier(src_schema),
+                                sql.Identifier(t),
+                            )
+                        )
         conn.commit()
 
 
